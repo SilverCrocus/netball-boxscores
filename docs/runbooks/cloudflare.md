@@ -9,6 +9,7 @@ Active service as of 26 December 2026. The site is [www.centrepass.io](https://w
 | Registrar | Porkbun. Keep the registration and renewal there. |
 | Zone | Cloudflare full setup for `centrepass.io`. Delegation goes to `harlan.ns.cloudflare.com` and `sara.ns.cloudflare.com`. Preserve the Google verification TXT record. |
 | Hostnames | Cloudflare Worker Custom Domains for `centrepass.io` and `www.centrepass.io`. Cloudflare manages their proxied DNS records and certificates. HTTP upgrades to HTTPS. The Worker redirects apex page requests to www with a 308. |
+| Browser analytics | The zone configuration rule `centrepass_disable_rum` disables automatic RUM script injection for the two CentrePass hostnames. Keep the Worker’s script policy restricted to its own origin. Check in a real browser with an HTML navigation request. |
 | Deployment | Worker `centrepass` and Workers Static Assets. [cloudflare.config.ts](../../cloudflare.config.ts) holds public IDs and bindings. Direct deployments use the same script name. The workers.dev endpoint serves that release with indexing disabled. |
 | Database | Supabase project `netpulse` in Sydney. Hyperdrive `centrepass-web` connects to the session pooler over port 5432 with certificate and hostname verification, caching disabled and five origin connections. |
 | Public data | `ASSETS` for the normalised archive and `PUBLIC_MATCHES` for the rebuildable KV cache `centrepass-public-match-cache`. Never store private data there. |

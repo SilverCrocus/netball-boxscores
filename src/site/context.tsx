@@ -43,7 +43,27 @@ export function submitJson<T>(path: string, body: unknown, method = 'POST') {
   });
 }
 type Resource<T> = { key: string; value?: T; error?: string };
-export function useResource<T>(key: string | undefined, pollMs = 0) {
+type Read<T> = (key: string, options: { signal: AbortSignal }) => Promise<T>;
+
+// Public box scores are used by several screens. Keep only a pending read for
+// the exact edition and history scope, never its result or any account data.
+// A tap that changes screens unsubscribes the old component immediately but
+// allows the next view to receive the same response. Effects run in the browser.
+const pendingLines = new Map<string, Promise<WireLine[]>>();
+function readLines(key: string) {
+  const request = pendingLines.get(key);
+  if (request) return request;
+  const controller = new AbortController();
+  const expiry = window.setTimeout(() => controller.abort(), 15000);
+  const pending = fetchJson<WireLine[]>(key, { signal: controller.signal }).finally(() => {
+    window.clearTimeout(expiry);
+    pendingLines.delete(key);
+  });
+  pendingLines.set(key, pending);
+  return pending;
+}
+
+export function useResource<T>(key: string | undefined, pollMs = 0, read: Read<T> = fetchJson) {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<Resource<T>>();
   useEffect(() => {
@@ -53,7 +73,7 @@ export function useResource<T>(key: string | undefined, pollMs = 0) {
     const load = () => {
       if (pending) return;
       pending = true;
-      return fetchJson<T>(key, { signal: controller.signal })
+      return read(key, { signal: controller.signal })
         .then((value) => {
           if (!controller.signal.aborted) setState({ key, value });
         })
@@ -74,7 +94,7 @@ export function useResource<T>(key: string | undefined, pollMs = 0) {
       controller.abort();
       if (timer) window.clearInterval(timer);
     };
-  }, [key, revision, pollMs]);
+  }, [key, revision, pollMs, read]);
   const active = state?.key === key ? state : undefined;
   return {
     value: active?.value,
@@ -99,6 +119,8 @@ export function useLines(enabled = true, history: 'all' | 'series' | 'one' = 'on
     stats && enabled
       ? '/api/lines?edition=' + e.id + (history === 'one' ? '' : '&history=' + history)
       : undefined,
+    0,
+    readLines,
   );
   const lines = useMemo(() => resource.value ?? [], [resource.value]);
   return { ...resource, lines, stats };

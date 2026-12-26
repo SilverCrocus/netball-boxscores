@@ -4,7 +4,7 @@ Updated 26 December 2026. The [Worker runbook](runbooks/cloudflare.md) is the op
 
 ## What happens on a page load
 
-The Worker serves React HTML with a public sports directory. Navigation runs in the browser. Images and bundled files use Workers Static Assets. Stats tables, account state and match details load separately. Rankings use season summaries. Timed shooting questions load a dedicated shot index. The browser fetches newer scores while the page is visible and a match is active or close to starting.
+The Worker serves React HTML with a public sports directory. Navigation runs in the browser. Images and bundled files use Workers Static Assets. Stats tables, account state and match details load separately. Rankings use season summaries. When a fan switches screens before a summary arrives, the browser [shares the pending read](../src/site/context.tsx) only for the exact edition and history selection. It discards it on completion or after a 15-second timeout. This avoids cancelling and reissuing the same request on fast taps. Timed shooting questions load a dedicated shot index. The browser fetches newer scores while the page is visible and a match is active or close to starting.
 
 [The publication query](../src/edge/catalogue.ts) builds the current PostgreSQL directory in a single statement and checks its digest. When nothing has changed, the database sends only the revision and a null payload. A local rehearsal measured about 125 kB for a directory and 96 bytes for a confirmation before the additional coverage metadata. This comparison measures the database response, not the HTML size.
 
