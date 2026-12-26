@@ -521,57 +521,67 @@ export async function executeProductionSmoke(
       if (database.ok !== true) {
         throw new Error('database does not satisfy readiness');
       }
-      if (worker.ok !== true
-        || worker.enabled !== true
-        || worker.required !== true
-        || worker.state !== 'healthy'
-        || worker.satisfiesReadiness !== true
-        || worker.isHealthy !== true) {
-        throw new Error('worker is not enabled, required, healthy, and readiness-satisfying');
-      }
-      if (!['success', 'empty'].includes(String(worker.lastPollStatus))) {
-        throw new Error('worker lastPollStatus is not success or empty');
-      }
-      if (!Number.isSafeInteger(worker.currentIntervalMs)
-        || Number(worker.currentIntervalMs) <= 0
-        || Number(worker.currentIntervalMs) > Number.MAX_SAFE_INTEGER / 2) {
-        throw new Error('worker currentIntervalMs is not a positive integer');
-      }
-      if (!isoTimestamp(worker.lastPollAt)) {
-        throw new Error('worker lastPollAt is not a valid timestamp');
-      }
-      const readinessAt = Date.parse(String(body.timestamp));
-      const lastPollAt = Date.parse(String(worker.lastPollAt));
-      const freshnessMs = Number(worker.currentIntervalMs) * 2;
-      if (typeof worker.pollInProgress !== 'boolean') {
-        throw new Error('worker pollInProgress is not a boolean');
-      }
-      if (worker.maxActivePollMs !== EXPECTED_MAX_ACTIVE_POLL_MS) {
-        throw new Error('worker maxActivePollMs does not match the release policy');
-      }
-      if (worker.pollInProgress) {
-        if (!isoTimestamp(worker.pollStartedAt)) {
-          throw new Error('worker pollStartedAt is not a valid timestamp');
-        }
-        if (!Number.isSafeInteger(worker.pollElapsedMs) || Number(worker.pollElapsedMs) < 0) {
-          throw new Error('worker pollElapsedMs is not a non-negative integer');
-        }
-        const pollStartedAt = Date.parse(String(worker.pollStartedAt));
-        const activePollIsValid =
-          lastPollAt <= pollStartedAt &&
-          pollStartedAt < lastPollAt + freshnessMs &&
-          pollStartedAt <= readinessAt &&
-          readinessAt - pollStartedAt < EXPECTED_MAX_ACTIVE_POLL_MS &&
-          Number(worker.pollElapsedMs) < EXPECTED_MAX_ACTIVE_POLL_MS;
-        if (!activePollIsValid) {
-          throw new Error('worker active poll is stale or invalid');
+      if (body.runtime === 'cloudflare') {
+        const release = objectValue(body.release);
+        if (context.phase !== 'published' || release.commit !== context.expectedCommit
+          || worker.ok !== true || worker.mode !== 'request-driven'
+          || worker.state !== 'healthy' || worker.satisfiesReadiness !== true
+          || analytics.ok !== true || operations.ok !== true) {
+          throw new Error('Cloudflare Worker, release, or read boundaries are not ready');
         }
       } else {
-        if (worker.pollStartedAt !== null || worker.pollElapsedMs !== null) {
-          throw new Error('worker inactive poll state is inconsistent');
+        if (worker.ok !== true
+          || worker.enabled !== true
+          || worker.required !== true
+          || worker.state !== 'healthy'
+          || worker.satisfiesReadiness !== true
+          || worker.isHealthy !== true) {
+          throw new Error('worker is not enabled, required, healthy, and readiness-satisfying');
         }
-        if (lastPollAt > readinessAt || readinessAt - lastPollAt >= freshnessMs) {
-          throw new Error('worker lastPollAt is stale or later than readiness time');
+        if (!['success', 'empty'].includes(String(worker.lastPollStatus))) {
+          throw new Error('worker lastPollStatus is not success or empty');
+        }
+        if (!Number.isSafeInteger(worker.currentIntervalMs)
+          || Number(worker.currentIntervalMs) <= 0
+          || Number(worker.currentIntervalMs) > Number.MAX_SAFE_INTEGER / 2) {
+          throw new Error('worker currentIntervalMs is not a positive integer');
+        }
+        if (!isoTimestamp(worker.lastPollAt)) {
+          throw new Error('worker lastPollAt is not a valid timestamp');
+        }
+        const readinessAt = Date.parse(String(body.timestamp));
+        const lastPollAt = Date.parse(String(worker.lastPollAt));
+        const freshnessMs = Number(worker.currentIntervalMs) * 2;
+        if (typeof worker.pollInProgress !== 'boolean') {
+          throw new Error('worker pollInProgress is not a boolean');
+        }
+        if (worker.maxActivePollMs !== EXPECTED_MAX_ACTIVE_POLL_MS) {
+          throw new Error('worker maxActivePollMs does not match the release policy');
+        }
+        if (worker.pollInProgress) {
+          if (!isoTimestamp(worker.pollStartedAt)) {
+            throw new Error('worker pollStartedAt is not a valid timestamp');
+          }
+          if (!Number.isSafeInteger(worker.pollElapsedMs) || Number(worker.pollElapsedMs) < 0) {
+            throw new Error('worker pollElapsedMs is not a non-negative integer');
+          }
+          const pollStartedAt = Date.parse(String(worker.pollStartedAt));
+          const activePollIsValid =
+            lastPollAt <= pollStartedAt &&
+            pollStartedAt < lastPollAt + freshnessMs &&
+            pollStartedAt <= readinessAt &&
+            readinessAt - pollStartedAt < EXPECTED_MAX_ACTIVE_POLL_MS &&
+            Number(worker.pollElapsedMs) < EXPECTED_MAX_ACTIVE_POLL_MS;
+          if (!activePollIsValid) {
+            throw new Error('worker active poll is stale or invalid');
+          }
+        } else {
+          if (worker.pollStartedAt !== null || worker.pollElapsedMs !== null) {
+            throw new Error('worker inactive poll state is inconsistent');
+          }
+          if (lastPollAt > readinessAt || readinessAt - lastPollAt >= freshnessMs) {
+            throw new Error('worker lastPollAt is stale or later than readiness time');
+          }
         }
       }
       if (context.phase === 'published') {

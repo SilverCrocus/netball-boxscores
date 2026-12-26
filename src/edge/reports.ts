@@ -1,0 +1,314 @@
+import reportIndex from '../../data/results/index.json';
+import type {
+  ProviderLine,
+  ProviderMatch,
+  ProviderSummary,
+  ProviderTimeline,
+  ReportIndex,
+} from '../lib/sport/provider';
+import {
+  byDate,
+  fields,
+  isResult,
+  type Directory,
+  type Edition,
+  type Fixture,
+  type Player,
+  type Team,
+  type Timeline,
+  type WireLine,
+} from '../lib/sport/data';
+import { calculateStandings } from '../lib/sport/standings';
+
+export const publications = reportIndex as ReportIndex[];
+const participants: Record<number, [string, string, string, string, string[]]> = {
+  801: [
+    'Adelaide Thunderbirds',
+    'adelaide-thunderbirds',
+    'THU',
+    '#ce2567',
+    ['Thunderbirds', 'Tbirds', 'T birds'],
+  ],
+  804: ['Melbourne Vixens', 'melbourne-vixens', 'VIX', '#008478', ['Vixens']],
+  806: ['NSW Swifts', 'nsw-swifts', 'SWI', '#d1243a', ['Swifts', 'New South Wales Swifts', 'NSW']],
+  807: [
+    'Queensland Firebirds',
+    'queensland-firebirds',
+    'FIR',
+    '#572383',
+    ['Firebirds', 'QLD Firebirds', 'QLD'],
+  ],
+  810: ['West Coast Fever', 'west-coast-fever', 'FEV', '#10833a', ['Fever', 'WCF', 'West Coast']],
+  8117: [
+    'Sunshine Coast Lightning',
+    'sunshine-coast-lightning',
+    'LIG',
+    '#eeab00',
+    ['Lightning', 'SCL', 'Sunshine Coast'],
+  ],
+  8118: ['GIANTS Netball', 'giants-netball', 'GIA', '#ec6c20', ['Giants']],
+  9698: ['Melbourne Mavericks', 'melbourne-mavericks', 'MAV', '#3378b9', ['Mavericks', 'Mavs']],
+  10216: ['Sydney Sirens', 'sydney-sirens', 'SS', '#1c3276', ['Sirens', 'Sydney']],
+  811: [
+    'Australia',
+    'australia',
+    'AUS',
+    '#006648',
+    ['Diamonds', 'Aussies', 'Australian Diamonds', 'Origin Diamonds', 'Australian'],
+  ],
+  813: ['New Zealand', 'new-zealand', 'NZL', '#151820', ['Silver Ferns', 'Ferns', 'NZ', 'Kiwis']],
+  815: ['Jamaica', 'jamaica', 'JAM', '#118350', ['Sunshine Girls', 'Jamaican']],
+  833: ['South Africa', 'south-africa', 'RSA', '#096b43', ['Proteas', 'South African']],
+};
+function resolveTeam(d: Directory, id: number) {
+  const [name, slug, abbreviation, color, aliases] = participants[id] ?? [];
+  if (!name) throw new Error('Unmapped team');
+  let team = d.teams.find((t) => t.slug === slug);
+  if (!team) {
+    team = { name, slug, abbreviation, color, aliases: [], id: 'squad-' + id };
+    d.teams.push(team);
+  }
+  team.providerId = id;
+  team.color = team.color || color;
+  team.aliases = [...new Set([...team.aliases, ...aliases])];
+  return team;
+}
+function newMatch(m: ProviderMatch, e: Edition, home: Team, away: Team): Fixture {
+  const result = m.status === 'COMPLETED';
+  const test = e.kind === 'SERIES';
+  return {
+    id: 'cd-' + m.id,
+    game: m.id,
+    feed: m.feed,
+    edition: e.id,
+    home: home.id,
+    away: away.id,
+    start: m.start,
+    venue: m.venue,
+    zone: home.abbreviation === 'NZL' ? 'Pacific/Auckland' : undefined,
+    status: m.status,
+    quality: result ? 'OFFICIAL_FINAL' : m.status === 'LIVE' ? 'PROVISIONAL' : 'UNKNOWN',
+    hs: m.hs,
+    aws: m.aws,
+    period: m.period,
+    clock: m.clock,
+    round: m.round,
+    final: m.final,
+    label: test ? 'Test ' + m.round : null,
+    pool: null,
+    phase: m.final ? 'FINALS' : test ? 'SERIES' : 'REGULAR_SEASON',
+    stage: m.final ? 'Finals' : test ? 'Series' : 'Regular Season',
+    caps: { FINAL_SCORE: 'AVAILABLE' },
+  };
+}
+export function markVerified(m: Fixture, doubles: boolean) {
+  m.verified = true;
+  for (const field of [
+    'PLAYER_BOX_SCORE',
+    'TEAM_BOX_SCORE',
+    'PERIOD_SCORES',
+    'SCORE_FLOW',
+    'NET_POINTS',
+    'MATCH_EVENTS',
+  ]) {
+    m.caps[field] = 'AVAILABLE';
+  }
+  if (doubles) m.caps.SUPER_SHOTS = 'AVAILABLE';
+}
+export function attachReports(d: Directory, indexes = publications): Directory {
+  const clubs = new Map(d.teams.filter((t) => t.providerId).map((t) => [t.providerId, t]));
+  const people = new Map(d.players.filter((p) => p.providerId).map((p) => [p.providerId, p]));
+  for (const e of d.editions) {
+    if (e.series === 'commonwealth-games-netball')
+      e.source = 'https://netball.sport/events-and-results/commonwealth-games/';
+  }
+  for (const pack of indexes) {
+    let e = d.editions.find((x) => x.series === pack.series && x.slug === String(pack.year));
+    if (pack.linked && !e) continue;
+    // The provider may only supplement a published edition. Prefer an existing
+    // competition over adding a second copy of the same season.
+    if (!e) {
+      e = {
+        id: 'feed-' + pack.feeds[0],
+        series: pack.series,
+        slug: String(pack.year),
+        season: pack.year,
+        label: String(pack.year),
+        name: pack.name,
+        kind: pack.kind,
+        doubles: pack.kind === 'LEAGUE',
+        zone: 'Australia/Sydney',
+      };
+      d.editions.push(e);
+    }
+    const linked = !e.id.startsWith('feed-');
+    e.source = pack.source;
+    e.provider = pack.feeds;
+    const squads = new Map<number, Team>();
+    const usable = new Set<number>();
+    for (const game of pack.games) {
+      let m: Fixture;
+      if (linked) {
+        const found = d.matches.find(
+          (item) => item.edition === e.id && item.game === game.id && item.feed === game.feed,
+        );
+        if (
+          !found ||
+          !isResult(found) ||
+          found.quality !== 'OFFICIAL_FINAL' ||
+          found.hs !== game.hs ||
+          found.aws !== game.aws ||
+          found.home !== clubs.get(game.home)?.id ||
+          found.away !== clubs.get(game.away)?.id ||
+          !found.caps.PLAYER_BOX_SCORE ||
+          !found.caps.TEAM_BOX_SCORE
+        )
+          continue;
+        m = found;
+      } else {
+        m = newMatch(game, e, resolveTeam(d, game.home), resolveTeam(d, game.away));
+        d.matches.push(m);
+      }
+      for (const id of [game.home, game.away]) {
+        if (!squads.has(id)) squads.set(id, resolveTeam(d, id));
+      }
+      if (game.status === 'COMPLETED') {
+        if (
+          !linked ||
+          (m.caps.FINAL_SCORE &&
+            m.caps.MATCH_EVENTS &&
+            m.caps.SCORE_FLOW &&
+            m.caps.PERIOD_SCORES &&
+            m.caps.NET_POINTS &&
+            (!e.doubles || m.caps.SUPER_SHOTS))
+        ) {
+          markVerified(m, e.doubles);
+          if (!linked) m.caps.LINEUPS = 'AVAILABLE';
+          usable.add(game.id);
+        }
+      }
+    }
+    if (!linked) {
+      for (const team of squads.values()) d.entries.push({ edition: e.id, team: team.id });
+      d.standings.push(...calculateStandings(d, e));
+    }
+    const members = new Map(
+      d.players.filter((p) => p.edition === e.id && p.providerId).map((p) => [p.providerId, p]),
+    );
+    for (const [id, squad, name, position] of pack.athletes) {
+      const team = squads.get(squad);
+      if (!team) continue;
+      const existing = members.get(id);
+      if (existing) {
+        if (existing.name !== name && !existing.aliases.includes(name)) existing.aliases.push(name);
+        continue;
+      }
+      // No accidental disclosure of a participant if a linked game is removed.
+      if (linked && usable.size !== pack.games.length) continue;
+      const prior = people.get(id);
+      const p: Player = {
+        id: prior?.id ?? 'athlete-' + id,
+        providerId: id,
+        team: team.id,
+        edition: e.id,
+        name,
+        aliases: prior && prior.name !== name ? [prior.name] : [],
+        position: position || prior?.position || '',
+        photoUrl: prior?.photoUrl,
+        photoCredit: prior?.photoCredit,
+        photoLicense: prior?.photoLicense,
+        photoSourceUrl: prior?.photoSourceUrl,
+        nationality: prior?.nationality,
+        height: prior?.height,
+      };
+      d.players.push(p);
+      members.set(id, p);
+      if (!prior) people.set(id, p);
+    }
+  }
+  // The 2026 West Coast Fever roster includes an older spelling as a
+  // second, unlinked squad entry. Keep deep links without double-counting.
+  // https://westcoastfever.com.au/player/romelda-aiken-george
+  const ssn = d.editions.find((e) => e.series === 'suncorp-super-netball' && e.season === 2026);
+  const player = d.players.find((p) => p.edition === ssn?.id && p.providerId === 80078);
+  if (player && d.teams.some((t) => t.id === player.team && t.slug === 'west-coast-fever')) {
+    const alias = d.players.find(
+      (p) => p.edition === ssn?.id && p.team === player.team && !p.providerId && p.name === 'Romelda Aiken',
+    );
+    if (alias) {
+      player.legacyIds = [alias.id];
+      player.aliases = [...new Set([...player.aliases, alias.name])];
+      d.players = d.players.filter((p) => p !== alias);
+    }
+  }
+  d.matches.sort(byDate);
+  return d;
+}
+export function idMap(d: Directory, e: Edition) {
+  const teams = new Map(d.teams.map((t) => [t.providerId, t.id]));
+  const players = new Map(d.players.filter((p) => p.edition === e.id).map((p) => [p.providerId, p.id]));
+  const team = (id: number) => teams.get(id);
+  const person = (id: number) => players.get(id) ?? null;
+  function convert(m: Fixture, rows: ProviderLine[]): WireLine[] {
+    const lines: WireLine[] = [];
+    for (const [s, p, ...values] of rows) {
+      const t = team(s);
+      const player = p === null ? null : person(p);
+      if (!t || (p !== null && !player) || (m.home !== t && m.away !== t)) continue;
+      if ((player && !m.caps.PLAYER_BOX_SCORE) || (!player && !m.caps.TEAM_BOX_SCORE)) continue;
+      if (!m.caps.NET_POINTS) values[fields.indexOf('netPoints')] = null;
+      if (!m.caps.SUPER_SHOTS) {
+        values[fields.indexOf('twos')] = null;
+        values[fields.indexOf('twoAttempts')] = null;
+      }
+      lines.push([m.id, t, player, ...values]);
+    }
+    return lines;
+  }
+  return { team, person, convert };
+}
+
+export function reportLines(d: Directory, e: Edition, reports: ProviderSummary): WireLine[] {
+  const { convert } = idMap(d, e);
+  const matches = d.matches.filter((m) => m.edition === e.id && m.verified && isResult(m));
+  return matches.flatMap((m) => convert(m, reports[m.game!] ?? []));
+}
+
+export function timeline(d: Directory, e: Edition, m: Fixture, detail: ProviderTimeline): Timeline {
+  const ids = idMap(d, e);
+  let home = 0,
+    away = 0;
+  return {
+    quarters: m.caps.PERIOD_SCORES ? detail.quarters : null,
+    flow: m.caps.SCORE_FLOW
+      ? detail.shots.map(([q, sec, side, id, pts, zone, dist, attempt]) => {
+          const scoring = ids.team(side)!;
+          if (scoring === m.home) home += pts;
+          if (scoring === m.away) away += pts;
+          return [q, sec, home, away, pts, ids.person(id), scoring, zone, dist, attempt];
+        })
+      : null,
+    events: m.caps.MATCH_EVENTS
+      ? detail.changes.map(([q, sec, s, p, from, to]) => [
+          q,
+          sec,
+          (from === 'S' ? 'Bench' : from) + ' → ' + (to === 'S' ? 'Bench' : to),
+          ids.person(p),
+          ids.team(s) ?? null,
+        ])
+      : null,
+    periods: m.caps.PERIOD_SCORES ? detail.periods.map((rows) => ids.convert(m, rows)) : undefined,
+    lengths: m.caps.PERIOD_SCORES ? detail.lengths : undefined,
+    lines: ids.convert(m, detail.lines),
+    starters:
+      m.caps.LINEUPS && m.caps.PLAYER_BOX_SCORE
+        ? detail.starters?.flatMap(([s, p, bib]) => {
+            const t = ids.team(s),
+              player = ids.person(p);
+            return t && player && (t === m.home || t === m.away)
+              ? [[t, player, bib] as [string, string, string]]
+              : [];
+          })
+        : undefined,
+  };
+}

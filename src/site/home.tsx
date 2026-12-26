@@ -1,0 +1,387 @@
+import { ArrowUpRight, ChevronRight, Trophy } from 'lucide-react';
+import { useState } from 'react';
+import { editionPath, editionTitle, isResult, shortTeam, type Fixture, type Standing } from '../lib/sport/data';
+import { buildRows, labels, rankRows, show, type Metric } from '../lib/sport/metrics';
+import { champion, deciderLabel } from '../lib/sport/standings';
+import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
+import { AskBar, CompetitionBar } from './navigation';
+import { useLines, useSite } from './context';
+import {
+  Athlete,
+  Avatar,
+  Badge,
+  ClubLink,
+  dateOf,
+  EditionMark,
+  Empty,
+  Loading,
+  MatchRow,
+  ResultDot,
+  Retry,
+  SectionTitle,
+  Tabs,
+} from './common';
+
+function Table({ rows, compact = false }: { rows: Standing[]; compact?: boolean }) {
+  const { d, e, club } = useSite();
+  const series = e.kind === 'SERIES',
+    knockout = e.kind === 'TOURNAMENT';
+  const games = d.matches
+    .filter((m) => m.edition === e.id && !m.final && (!knockout || m.phase === 'POOL'))
+    .filter(isResult);
+  const draws = rows.some((s) => s.draws > 0);
+  return (
+    <div className={'standings-scroll' + (compact ? ' mini-table' : '')}>
+      <table className="standings">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Team</th>
+            <th title="Played">P</th>
+            <th title="Won">W</th>
+            {(draws || !compact) && <th title="Drawn">D</th>}
+            <th title="Lost">L</th>
+            {!compact && (
+              <>
+                <th title="Points for">For</th>
+                <th title="Points against">Ag</th>
+                <th title="Score differential">+/−</th>
+                <th title="Scoring percentage">%</th>
+              </>
+            )}
+            <th>{series ? 'Diff' : 'Pts'}</th>
+            {!compact && <th>Form</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((s) => {
+            const team = club(s.team);
+            const top = e.series === 'suncorp-super-netball' ? 4 : knockout ? 2 : 1;
+            return (
+              <tr key={s.team} className={s.rank <= top ? 'qualified' : ''}>
+                <td>{s.rank}</td>
+                <th scope="row">
+                  <ClubLink team={team} size={compact ? 27 : 33} short={compact} />
+                </th>
+                <td>{s.played}</td>
+                <td>{s.wins}</td>
+                {(draws || !compact) && <td>{s.draws}</td>}
+                <td>{s.losses}</td>
+                {!compact && (
+                  <>
+                    <td>{s.gf}</td>
+                    <td>{s.ga}</td>
+                    <td>
+                      {s.gf > s.ga ? '+' : ''}
+                      {s.gf - s.ga}
+                    </td>
+                    <td>{s.pct.toFixed(1)}</td>
+                  </>
+                )}
+                <td className="strong">{series ? (s.gf > s.ga ? '+' : '') + (s.gf - s.ga) : s.points}</td>
+                {!compact && (
+                  <td>
+                    <div className="form-results">
+                      {games
+                        .filter((m) => m.home === s.team || m.away === s.team)
+                        .slice(0, 5)
+                        .reverse()
+                        .map((m) => {
+                          const delta = (m.home === s.team ? 1 : -1) * (m.hs - m.aws);
+                          return (
+                            <a
+                              key={m.id}
+                              title={
+                                dateOf(m, e) +
+                                ' · ' +
+                                club(m.home).name +
+                                ' ' +
+                                m.hs +
+                                '–' +
+                                m.aws +
+                                ' ' +
+                                club(m.away).name
+                              }
+                              href={matchUrl(m)}
+                            >
+                              <ResultDot value={delta > 0 ? 'W' : delta < 0 ? 'L' : 'D'} />
+                            </a>
+                          );
+                        })}
+                    </div>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function Ladder({ compact = false }: { compact?: boolean }) {
+  const { d, e, link } = useSite();
+  const rows = d.standings.filter((s) => s.edition === e.id);
+  const pools = [...new Set(rows.map((s) => s.pool ?? 'Table'))];
+  const [pool, select] = useState(pools[0]);
+  const series = e.kind === 'SERIES';
+  const title = series ? 'Series standings' : pools.length > 1 ? 'Pool standings' : 'Standings';
+  const decider = deciderLabel(e);
+  return (
+    <section className={'card ladder-card' + (compact ? ' compact' : '')}>
+      <SectionTitle
+        as={compact ? 'h2' : 'h1'}
+        action={compact ? 'Full table' : undefined}
+        href={compact ? link('standings') : undefined}
+      >
+        {title}
+      </SectionTitle>
+      {!rows.length && (
+        <Empty
+          title="The first round is still to come"
+          action={
+            <a href={link('matches')} className="outline">
+              See fixtures <ArrowUpRight size={17} />
+            </a>
+          }
+        >
+          The ladder will appear after the first results.
+        </Empty>
+      )}
+      {compact && pools.length > 1 && (
+        <Tabs items={pools.map((p) => [p, p])} value={pool} onChange={select} label="Pool" />
+      )}
+      {pools
+        .filter((name) => !compact || pool === name)
+        .map((name) => (
+          <div className="pool-table" key={name}>
+            {pools.length > 1 && !compact && <h2>{name}</h2>}
+            <Table rows={rows.filter((s) => (s.pool ?? 'Table') === name)} compact={compact} />
+          </div>
+        ))}
+      {rows.length > 0 && !compact && (
+        <p className="caption">
+          {series
+            ? 'Teams are ordered by Test wins. Diff is points scored minus points conceded.'
+            : e.kind === 'TOURNAMENT'
+              ? 'The top two in each pool advance to the semi-finals. A win is worth two points and a draw one.'
+              : 'Regular season only. A win earns four points and a draw two. The top four qualify for finals.'}{' '}
+          Form reads from oldest to newest.
+        </p>
+      )}
+      {decider && (
+        <p className="caption">
+          {decider} <a href={e.source}>Series report</a>
+        </p>
+      )}
+      {series && compact && <Winner />}
+    </section>
+  );
+}
+export function Winner() {
+  const { d, e, club } = useSite();
+  const id = champion(d, e);
+  if (!id) return null;
+  return (
+    <div className="winner">
+      <Trophy size={25} />
+      <div>
+        <small>
+          {e.kind === 'TOURNAMENT'
+            ? 'Gold medallists'
+            : e.kind === 'SERIES'
+              ? 'Series winners'
+              : e.season + ' premiers'}
+        </small>
+        <a href={teamUrl(club(id), e)}>
+          {club(id).name} <ArrowUpRight size={18} />
+        </a>
+      </div>
+    </div>
+  );
+}
+export function StandingsPage() {
+  const { link, d, e } = useSite();
+  const finals = d.matches.some((m) => m.edition === e.id && (m.final || m.phase === 'MEDAL_MATCHES'));
+  return (
+    <div className="stack">
+      <Ladder />
+      {finals && (
+        <section className="card">
+          <SectionTitle href={link('bracket')} action="All finals">
+            Finals
+          </SectionTitle>
+          {d.matches
+            .filter((m) => m.edition === e.id && (m.final || m.phase === 'MEDAL_MATCHES'))
+            .slice(0, 2)
+            .map((m) => (
+              <MatchRow key={m.id} m={m} venue />
+            ))}
+        </section>
+      )}
+      {e.kind === 'TOURNAMENT' && <Winner />}
+    </div>
+  );
+}
+function Leaders() {
+  const { d, e, person, club, link } = useSite();
+  const { lines, stats, loading, error, retry } = useLines();
+  if (!stats) return null;
+  const rows = buildRows(d, [e.id], lines, 'player');
+  return (
+    <section className="leaders">
+      <SectionTitle href={link('rankings')} action="All rankings">
+        Player leaders
+      </SectionTitle>
+      {loading ? (
+        <Loading name="player leaders" />
+      ) : error ? (
+        <Retry error={error} retry={retry} />
+      ) : (
+        <div className="leader-grid">
+          {(['goals', 'assists', 'intercepts', 'netPoints'] as Metric[]).map((k) => {
+            const list = rankRows(rows, k).slice(0, 3);
+            if (!list.length) return null;
+            const first = person(list[0].id)!;
+            return (
+              <section key={k} className="card leader">
+                <a className="leader-heading" href={link('rankings') + '?stat=' + k}>
+                  {labels[k]}
+                  <ChevronRight size={19} />
+                </a>
+                <a href={playerUrl(first)} className="first-leader">
+                  <div>
+                    <strong>{show(list[0].result)}</strong>
+                    <b>{first.name}</b>
+                    <small>
+                      {shortTeam(club(first.team))} · {list[0].rows.length} matches
+                    </small>
+                  </div>
+                  <Avatar p={first} size={80} />
+                </a>
+                {list.slice(1).map((r) => (
+                  <div key={r.id} className="leader-row">
+                    <span>{r.rank}</span>
+                    <Athlete p={person(r.id)!} size={30} detail={false} />
+                    <b>{show(r.result)}</b>
+                  </div>
+                ))}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+export function ExploreDraws() {
+  const { d, e } = useSite();
+  const draws = d.editions.filter((a) => a.id !== e.id).sort((a, b) => b.season - a.season);
+  return (
+    <section className="leaders">
+      <SectionTitle action="All competitions" href="/competitions">
+        More competitions
+      </SectionTitle>
+      <div className="draw-grid">
+        {draws.slice(0, 3).map((x) => (
+          <a className="card draw-link" key={x.id} href={editionPath(x)}>
+            <EditionMark e={x} />
+            <span>
+              {editionTitle(x)}
+              <small>
+                {x.series === 'commonwealth-games-netball'
+                  ? x.name
+                  : d.matches.filter((m) => m.edition === x.id).length + ' matches'}
+              </small>
+            </span>
+            <ChevronRight size={21} />
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+export function Home() {
+  const { d, e, link, club, user } = useSite();
+  const selected = d.matches.filter((m) => m.edition === e.id);
+  const results = selected.filter((m) => m.status === 'COMPLETED');
+  const upcoming = selected.filter((m) => m.status === 'SCHEDULED').reverse();
+  const live = selected.filter((m) => m.status === 'LIVE');
+  const latest = results.length > 0 ? results : upcoming;
+  const favourite = user?.teams.map((id) => selected.find((m) => m.home === id || m.away === id)).find(Boolean);
+  return (
+    <>
+      <AskBar hero />
+      <CompetitionBar />
+      {live.length > 0 && (
+        <section className="card live-panel">
+          <SectionTitle href={link('live')} action="Match centre">
+            Live now
+          </SectionTitle>
+          {live.map((m) => (
+            <MatchRow m={m} key={m.id} />
+          ))}
+        </section>
+      )}
+      {favourite && (
+        <div className="follow-bar">
+          <a href="/settings">
+            My teams <ChevronRight size={16} />
+          </a>
+          {user?.teams
+            .filter((id) => d.entries.some((x) => x.team === id && x.edition === e.id))
+            .map((id) => (
+              <ClubLink key={id} team={club(id)} short />
+            ))}
+        </div>
+      )}
+      <div className="home-grid">
+        <section className="card result-card">
+          <SectionTitle href={link('matches')} action="All matches">
+            {results.length ? 'Latest results' : 'Upcoming matches'}
+          </SectionTitle>
+          {latest.slice(0, 4).map((m: Fixture) => (
+            <MatchRow key={m.id} m={m} />
+          ))}
+          {!latest.length && <Empty title="No fixtures available">Check the full draw for updates.</Empty>}
+        </section>
+        <Ladder compact />
+      </div>
+      {results.length > 0 && upcoming.length > 0 && (
+        <section className="card coming">
+          <SectionTitle action="Fixtures" href={link('matches') + '?view=fixtures'}>
+            Coming up
+          </SectionTitle>
+          {upcoming.slice(0, 2).map((m) => (
+            <MatchRow key={m.id} m={m} venue />
+          ))}
+        </section>
+      )}
+      <Leaders />
+      {e.kind === 'TOURNAMENT' && (
+        <section className="card podium">
+          <SectionTitle action="Finals" href={link('bracket')}>
+            Medallists
+          </SectionTitle>
+          <div>
+            {['Gold', 'Silver', 'Bronze'].map((label, i) => {
+              const m = results.find((m) => m.label?.includes(i === 2 ? 'Bronze' : 'Gold'));
+              if (!m || !isResult(m)) return null;
+              const id = m.hs > m.aws !== (i === 1) ? m.home : m.away;
+              return (
+                <a className="medal" key={id} href={teamUrl(club(id), e)}>
+                  <Badge team={club(id)} size={42} />
+                  <span>
+                    <small>{label}</small>
+                    {club(id).name}
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <ExploreDraws />
+    </>
+  );
+}

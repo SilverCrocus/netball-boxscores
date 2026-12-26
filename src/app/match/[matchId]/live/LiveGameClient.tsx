@@ -346,7 +346,7 @@ export function LiveGameClient({
       return aSeconds - bSeconds;
     });
     return combined;
-  }, [allScoreFlow, capabilities.matchEvents, hasScoreFlowSnapshot, hasStatEventsSnapshot, homePlayers, awayPlayers, match.homeTeam, match.awayTeam, match.initialScoreFlow, match.initialMatchEvents, statEvents]);
+  }, [allScoreFlow, capabilities.matchEvents, hasScoreFlowSnapshot, hasStatEventsSnapshot, homePlayers, awayPlayers, match, statEvents]);
 
   // ── Score breakdown (goals vs super shots) ──
   const { homeBreakdown, awayBreakdown } = useMemo(() => {

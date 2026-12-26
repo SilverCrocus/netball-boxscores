@@ -11,7 +11,8 @@ export function formatMatchStage(
   stageName?: string | null,
 ): string {
   const explicitLabel = roundLabel?.trim();
-  if (explicitLabel) return explicitLabel;
+  // Some imported finals carry a generic "Round 3" alongside GRAND.
+  if (explicitLabel && !(finalCode && /^round\s+\d+$/i.test(explicitLabel))) return explicitLabel;
 
   if (finalCode) {
     return FINALS_LABELS[finalCode.toUpperCase()] ?? finalCode;
