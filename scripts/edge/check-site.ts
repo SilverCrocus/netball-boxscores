@@ -168,6 +168,21 @@ async function check(browser: Browser, mobile: boolean) {
     await main.locator('.stat-feature h1').filter({ hasText: 'Shamera Sterling-Humphrey' }).waitFor();
     await main.locator('.result-context').getByText('Q1', { exact: true }).waitFor();
     await verify('quarter breakdown, season comparison and single-quarter record');
+    await ask('Alice Teague-Neeld CentrePass Impact in 2026');
+    const result = main.locator('.rating-results li').first();
+    await result.filter({ hasText: '58.40' }).waitFor();
+    assert.match(await result.innerText(), /577:06 played · 12 of 13 matches/);
+    await click(result.getByRole('link'));
+    const impact = main.getByRole('region', { name: 'CentrePass Impact' });
+    await impact.getByText('58.40', { exact: true }).waitFor();
+    assert.match(await impact.innerText(), /-0\.17/);
+    await click(impact.getByRole('link', { name: 'Rankings' }));
+    await main
+      .locator('.leaders-table tr')
+      .filter({ hasText: 'Alice Teague-Neeld' })
+      .filter({ hasText: '58.40' })
+      .waitFor();
+    await verify('same verified time and rating across search, profile and rankings');
     await visit('/match/cd-131790104/court');
     await main.getByRole('heading', { name: 'Lineup replay' }).waitFor();
     await visit('/match/cd-132430101');

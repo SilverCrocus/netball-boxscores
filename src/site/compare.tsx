@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronRight } from 'lucide-react';
+import { impactBoard, ratingNames, type ImpactResult, type RatingKey } from '../lib/sport/impact';
+import { sumTimes } from '../lib/sport/court';
+import { elapsed } from '../lib/sport/game';
+import { signed } from './impact';
 import { type Player } from '../lib/sport/data';
 import { words } from '../lib/sport/language';
 import { playerUrl } from '../lib/sport/routes';
@@ -19,7 +23,15 @@ import {
 } from '../lib/sport/metrics';
 import { Avatar, ClubLink, Dialog, Empty, Loading, Pick, Retry, Share, Tabs } from './common';
 import { useLines, useSite } from './context';
-import { modes, SearchField, segments, specialities, StatsUnavailable, teamTint, useRoster } from './profiles';
+import {
+  modes,
+  SearchField,
+  segments,
+  specialities,
+  StatsUnavailable,
+  teamTint,
+  useRoster,
+} from './profiles';
 import { parseMode, positive, windowItems } from './rankings';
 
 function SelectPerson({
@@ -67,7 +79,17 @@ function SelectPerson({
     </Dialog>
   );
 }
-function CompareHead({ p, rows, edit }: { p: Player; rows: StatRow[]; edit: () => void }) {
+function CompareHead({
+  p,
+  rows,
+  edit,
+  rating,
+}: {
+  p: Player;
+  rows: StatRow[];
+  edit: () => void;
+  rating?: ImpactResult | null;
+}) {
   const { club } = useSite();
   return (
     <div className="card compared-person" style={teamTint(club(p.team))}>
@@ -82,9 +104,13 @@ function CompareHead({ p, rows, edit }: { p: Player; rows: StatRow[]; edit: () =
         <ClubLink team={club(p.team)} short size={22} />
         <small>
           {[
-            p.position,
-            rows.length + (rows.length === 1 ? ' match' : ' matches'),
-            show(total(rows, 'minutes')) + ' min',
+            rating?.position ?? p.position,
+            rating === undefined ? rows.length + (rows.length === 1 ? ' match' : ' matches') : undefined,
+            rating === undefined
+              ? show(total(rows, 'minutes')) + ' min'
+              : rating
+                ? elapsed(sumTimes(rating.seconds)) + ' verified'
+                : 'No verified time',
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -102,13 +128,74 @@ function percentiles(rows: StatRow[], k: Metric, mode: Mode, last: number) {
     ascending: lowerBetter.includes(k),
   });
   const scores = new Map<string, number>();
-  for (let i = 0; i < groups.length;) {
+  for (let i = 0; i < groups.length; ) {
     let to = i + 1;
     while (to < groups.length && groups[to].rank === groups[i].rank) to++;
     const pct = 100 * (1 - (i + to) / (2 * groups.length));
     while (i < to) scores.set(groups[i++].id, pct);
   }
   return scores;
+}
+function ImpactComparison({
+  left,
+  right,
+  last,
+  adjusted,
+}: {
+  left?: ImpactResult;
+  right?: ImpactResult;
+  last: number;
+  adjusted: boolean;
+}) {
+  const keys: RatingKey[] = ['impact', 'attackImpact', 'defenceImpact'];
+  if (adjusted && !last) keys.push('adjusted');
+  const time = (r?: ImpactResult) => (r ? elapsed(sumTimes(r.seconds)) : '–');
+  const matches = (r?: ImpactResult) => (r ? r.games + ' / ' + r.appearances : '–');
+  const number = (r: ImpactResult | undefined, k: RatingKey) =>
+    k === 'adjusted' ? signed(r?.[k]) : (r?.[k]?.toFixed(2) ?? '–');
+  return (
+    <>
+      <table className="compare-scores impact-pair">
+        <tbody>
+          <tr>
+            <td>{matches(left)}</td>
+            <th scope="row">Verified matches</th>
+            <td>{matches(right)}</td>
+          </tr>
+          <tr>
+            <td>{time(left)}</td>
+            <th scope="row">Court time</th>
+            <td>{time(right)}</td>
+          </tr>
+          <tr>
+            <td>{left?.position ?? '–'}</td>
+            <th scope="row">Most played</th>
+            <td>{right?.position ?? '–'}</td>
+          </tr>
+          {keys.map((k) => (
+            <tr key={k}>
+              <td>{number(left, k)}</td>
+              <th scope="row">{k === 'adjusted' ? 'Adjusted / 60' : ratingNames[k]}</th>
+              <td>{number(right, k)}</td>
+            </tr>
+          ))}
+          <tr>
+            <td>{signed(left?.raw)}</td>
+            <th scope="row">Raw +/−</th>
+            <td>{signed(right?.raw)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="caption">
+        Court time is in minutes and seconds. A rating needs 30 verified minutes. Each position has a
+        benchmark of 50. Raw plus-minus can swing quickly in a short appearance.
+        {adjusted && !last && ' Adjusted plus-minus needs 120 minutes and three matches.'}{' '}
+        <a className="text-link" href="/about#impact">
+          How it works
+        </a>
+      </p>
+    </>
+  );
 }
 function CompareValues({
   candidates,
@@ -123,10 +210,17 @@ function CompareValues({
   swap: () => void;
   pick: (side: 'a' | 'b') => void;
 }) {
-  const { v, e, person, link } = useSite();
+  const { v, d, e, person, link } = useSite();
   const [mode, setMode] = useState<Mode>(parseMode(v.params.get('mode'), 'average'));
   const [last, setLast] = useState(positive(v.params.get('lastN')));
-  const [view, setView] = useState(v.params.get('percentiles') === '1' ? 'pct' : 'stats');
+  const supportsImpact = candidates.some((g) => g.rows.some((r) => r.bibSeconds));
+  const [view, setView] = useState(
+    v.params.get('impact') === '1' && supportsImpact
+      ? 'impact'
+      : v.params.get('percentiles') === '1'
+        ? 'pct'
+        : 'stats',
+  );
   const [category, setCategory] = useState('');
   const one = person(a.id)!,
     two = person(b.id)!;
@@ -149,7 +243,19 @@ function CompareValues({
   const columns = metrics.filter(
     (k) => available.includes(k) && (total(left, k) !== null || total(right, k) !== null),
   );
-  const all = candidates.flatMap((g) => g.rows);
+  const all = useMemo(() => candidates.flatMap((g) => g.rows), [candidates]);
+  const useImpact = view === 'impact' && supportsImpact;
+  const board = useMemo(
+    () =>
+      useImpact
+        ? impactBoard(
+            d.players.filter((p) => p.edition === e.id),
+            all,
+            last,
+          )
+        : undefined,
+    [d, e.id, all, last, useImpact],
+  );
   const pct = view === 'pct';
   const params = new URLSearchParams({
     left: one.id,
@@ -157,15 +263,26 @@ function CompareValues({
     mode,
     lastN: String(last),
     percentiles: pct ? '1' : '0',
+    ...(useImpact ? { impact: '1' } : {}),
   });
   return (
     <div className="stack">
       <div className="compare-pair">
-        <CompareHead p={one} rows={left} edit={() => pick('a')} />
+        <CompareHead
+          p={one}
+          rows={left}
+          rating={board ? (board.get(one.id) ?? null) : undefined}
+          edit={() => pick('a')}
+        />
         <button aria-label="Swap players" className="swap" onClick={swap}>
           <ArrowLeftRight size={20} />
         </button>
-        <CompareHead p={two} rows={right} edit={() => pick('b')} />
+        <CompareHead
+          p={two}
+          rows={right}
+          rating={board ? (board.get(two.id) ?? null) : undefined}
+          edit={() => pick('b')}
+        />
       </div>
       <section className="card comparison">
         <div className="toolbar">
@@ -176,16 +293,25 @@ function CompareValues({
             items={[
               ['stats', 'Stats'],
               ['pct', 'Percentiles'],
+              ...(supportsImpact ? [['impact', 'Impact'] as const] : []),
             ]}
           />
           <div className="control-row">
-            <Pick
-              value={category}
-              select={setCategory}
-              items={[['', 'Key stats'], ...segments.map(([key]) => [key, key] as const), ['all', 'All stats']]}
-              label="Category"
-            />
-            <Pick value={mode} select={setMode} items={modes} label="Calculation" />
+            {!useImpact && (
+              <>
+                <Pick
+                  value={category}
+                  select={setCategory}
+                  items={[
+                    ['', 'Key stats'],
+                    ...segments.map(([key]) => [key, key] as const),
+                    ['all', 'All stats'],
+                  ]}
+                  label="Category"
+                />
+                <Pick value={mode} select={setMode} items={modes} label="Calculation" />
+              </>
+            )}
             <Pick
               value={String(last)}
               select={(s) => setLast(+s)}
@@ -199,29 +325,45 @@ function CompareValues({
           <span>{one.name}</span>
           <span>{two.name}</span>
         </div>
-        <table className="compare-scores">
-          <tbody>
-            {columns.map((k) => {
-              const scores = pct ? percentiles(all, k, mode, last) : undefined;
-              const x = pct ? scores?.get(one.id) : value(left, k, mode),
-                y = pct ? scores?.get(two.id) : value(right, k, mode);
-              const direction = !pct && lowerBetter.includes(k) ? -1 : 1;
-              const different = x != null && y != null && (Math.round(x * 10) - Math.round(y * 10)) * direction;
-              return (
-                <tr key={k}>
-                  <td className={different && different > 0 ? 'better' : ''}>{show(x, pct ? undefined : k)}</td>
-                  <th scope="row">{labels[k]}</th>
-                  <td className={different && different < 0 ? 'better' : ''}>{show(y, pct ? undefined : k)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <p className="caption">
-          {pct
-            ? 'A percentile of 90 means the player ranks above roughly 90% of the eligible field. Players need 30 minutes, plus ten attempts for shooting percentages. Lower penalties and turnovers rank higher.'
-            : 'Green marks the better of the two recorded figures, with fewer penalties, turnovers and misses favoured. Rates use combined totals. A dash means too little data.'}
-        </p>
+        {board ? (
+          <ImpactComparison
+            left={board.get(one.id)}
+            right={board.get(two.id)}
+            last={last}
+            adjusted={d.players.some((p) => p.edition === e.id && p.adjusted != null)}
+          />
+        ) : (
+          <>
+            <table className="compare-scores">
+              <tbody>
+                {columns.map((k) => {
+                  const scores = pct ? percentiles(all, k, mode, last) : undefined;
+                  const x = pct ? scores?.get(one.id) : value(left, k, mode),
+                    y = pct ? scores?.get(two.id) : value(right, k, mode);
+                  const direction = !pct && lowerBetter.includes(k) ? -1 : 1;
+                  const different =
+                    x != null && y != null && (Math.round(x * 10) - Math.round(y * 10)) * direction;
+                  return (
+                    <tr key={k}>
+                      <td className={different && different > 0 ? 'better' : ''}>
+                        {show(x, pct ? undefined : k)}
+                      </td>
+                      <th scope="row">{labels[k]}</th>
+                      <td className={different && different < 0 ? 'better' : ''}>
+                        {show(y, pct ? undefined : k)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="caption">
+              {pct
+                ? 'A percentile of 90 means the player ranks above roughly 90% of the eligible field. Players need 30 minutes, plus ten attempts for shooting percentages. Lower penalties and turnovers rank higher.'
+                : 'Green marks the better of the two recorded figures, with fewer penalties, turnovers and misses favoured. Rates use combined totals. A dash means too little data.'}
+            </p>
+          </>
+        )}
       </section>
     </div>
   );

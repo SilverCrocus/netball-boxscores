@@ -55,7 +55,8 @@ async function query(question: string, editionId = ssn.id) {
 }
 async function stat(q: string): Promise<StatAnswer> {
   const { answer } = await query(q);
-  if (answer.type !== 'stats') throw new Error(q + ' → ' + answer.title);
+  if (answer.type !== 'stats')
+    throw new Error(q + ' → ' + (answer.type === 'ratings' ? answer.metric : answer.title));
   return answer;
 }
 beforeAll(() => {
@@ -63,6 +64,54 @@ beforeAll(() => {
   vi.setSystemTime('2026-12-26T00:00:00Z');
 });
 afterAll(() => vi.useRealTimers());
+
+describe('Court time, impact and team scoring', () => {
+  it.each(['plus-minus', '+/-', '±', 'plus minus'])(
+    'returns raw %s for the verified appearances only',
+    async (term) => {
+      const r = await stat('Alice Teague-Neeld ' + term + ' in 2026');
+      expect(r.metrics[0]).toBe('plusMinus');
+      expect(r.groups[0]).toMatchObject({ score: -2, games: 12, sampledGames: 13, courtSeconds: 34626 });
+      expect(r.note).toContain('verified court time');
+    },
+  );
+  it.each([
+    ['What is Alice Teague-Neeld’s CentrePass Impact?', 'impact', 58.4],
+    ['Alice Teague-Neeld attack rating in SSN 2026', 'attackImpact', 58.15],
+    ['Alice Teague-Neeld defence rating in 2026', 'defenceImpact', 51.36],
+    ['Alice Teague-Neeld adjusted +/-', 'adjusted', -0.17],
+    ['Who has the highest CentrePass Impact in 2026?', 'impact', 69.21],
+    ['best adjusted plus minus in ssn 2026', 'adjusted', 1.61],
+  ])('uses the rankings for %s', async (question, metric, score) => {
+    const { answer, source } = await query(question);
+    expect(source).toBe('rules');
+    if (answer.type !== 'ratings') throw new Error(JSON.stringify(answer).slice(0, 195));
+    expect(answer.metric).toBe(metric);
+    expect(answer.rows[0].score).toBe(score);
+    if (question.includes('Alice'))
+      expect(answer.rows).toMatchObject([{ seconds: 34626, games: 12, appearances: 13 }]);
+  });
+  it('keeps player and position filters out of the benchmark cohort', async () => {
+    const { answer } = await query('Top 3 wing attacks by CentrePass Impact in SSN 2026');
+    if (answer.type !== 'ratings') throw new Error(JSON.stringify(answer).slice(0, 195));
+    expect(answer.rows).toHaveLength(3);
+    expect(answer.rows.every((r) => r.position === 'WA')).toBe(true);
+    expect(answer.rows.find((r) => r.id === 'athlete-994215')?.score).toBe(58.4);
+  });
+  it('explains a short sample without giving the player a rating', async () => {
+    const { answer } = await query('Mia Lavis CentrePass Impact');
+    expect(answer).toMatchObject({ type: 'help', message: expect.stringContaining('3:05') });
+    expect((await stat('Mia Lavis plus minus')).groups[0].score).toBe(-3);
+  });
+  it.each([
+    'Grace Nweke adjusted plus minus last 3 games',
+    'Alice Teague-Neeld plus minus in Q1',
+    'CentrePass Impact in the grand final',
+    'adjusted plus minus Constellation Cup 2026',
+  ])('does not substitute another statistic for %s', async (q) => {
+    expect((await query(q)).answer.type).toBe('help');
+  });
+});
 
 describe('Natural questions about matches, quarters and seasons', () => {
   it.each([
@@ -234,7 +283,9 @@ describe('Ask across seasons and competitions', () => {
     expect(first.score).toBe(score);
     expect(first.series).toHaveLength(first.games);
     expect(
-      first.series.every((row) => d.matches.some((m) => m.id === row.game && a.editionIds.includes(m.edition))),
+      first.series.every((row) =>
+        d.matches.some((m) => m.id === row.game && a.editionIds.includes(m.edition)),
+      ),
     ).toBe(true);
   });
   it('uses weighted rates and strict minimums', async () => {

@@ -69,6 +69,9 @@ jobs:
           ANALYTICS_FEATURES_ENABLED: "true"
           ASK_CENTREPASS_ENABLED: "true"
 
+      - name: Validate CentrePass Impact against the published archive
+        run: npm run impact:validate
+
       - name: Build Cloudflare Worker and browser assets
         run: npm run build:cloudflare
 

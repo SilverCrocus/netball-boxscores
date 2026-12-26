@@ -11,6 +11,7 @@ and verification. The earlier Render service was suspended at handoff.
 
 - [Architecture](architecture.md) covers the current runtime, domain model, data flow,
   route groups, security boundaries, and sources of truth.
+- [CentrePass Impact](impact.md) covers verified court time, player ratings, plus-minus and validation.
 - [Performance](performance.md) covers implemented performance work, accepted and
   pending evidence, automated monitoring, budgets, and the next decision gates.
 - [Project README](../README.md) covers local setup, safe development defaults, and

@@ -1,3 +1,4 @@
+import { compileImpact, type StartingBibs } from './impact-archive';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -10,6 +11,7 @@ import {
   type ProviderData,
   type ProviderEdition,
   type ProviderSummary,
+  type ProviderTimeline,
   type ReportIndex,
   type ProviderAthlete,
 } from '../../src/lib/sport/provider';
@@ -78,12 +80,14 @@ async function get<T>(feed: number, game?: number): Promise<T> {
 
 async function refresh() {
   const indexes: ReportIndex[] = [];
+  const starts: StartingBibs = {};
   const files: Record<string, unknown> = {};
   const ids = new Set<number>();
   for (const config of editions) {
     const games = [];
     const squad = new Map<number, ProviderAthlete>();
     const positionCounts = new Map<number, Map<string, number>>();
+    const timelines: Record<number, ProviderTimeline> = {};
     const lines: ProviderSummary = {};
     const shots: ShotIndex = {};
     const periods: ProviderSummary[] = Array.from({ length: 6 }, () => ({}));
@@ -132,17 +136,28 @@ async function refresh() {
         for (const [i, rows] of report.timeline.periods.entries()) {
           if (periods[i]) periods[i][game.id] = rows;
         }
-        if (config.linked) delete report.timeline.starters;
+        // Retain starting bibs only in the offline model inputs on linked
+        // seasons. Match reports respect the separate LINEUPS capability.
+        if (config.linked && report.timeline.starters) {
+          starts[game.id] = report.timeline.starters;
+          delete report.timeline.starters;
+        }
+        timelines[game.id] = report.timeline;
         files['m-' + game.id] = report.timeline;
       }
     }
-    const athletes = [...squad.values()].map(([id, t, name]): ProviderAthlete => [
-      id,
-      t,
-      name,
-      [...positionCounts.get(id)!.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
-    ]);
-    indexes.push({ ...config, games, athletes });
+    const athletes = [...squad.values()].map(
+      ([id, t, name]): ProviderAthlete => [
+        id,
+        t,
+        name,
+        [...positionCounts.get(id)!.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
+      ],
+    );
+    const pack: ReportIndex = { ...config, games, athletes };
+    const { court, adjusted, excluded } = compileImpact(pack, timelines, starts);
+    if (Object.keys(excluded).length) console.warn('No court metrics for', excluded);
+    indexes.push({ ...pack, court, adjusted });
     if (Object.keys(lines).length) {
       files['s-' + config.feeds[0]] = lines;
       files['s-' + config.feeds[0] + '-shots'] = shots;
@@ -162,7 +177,9 @@ async function refresh() {
     await writeFile(file + '.new', json);
     await rename(file + '.new', file);
   }
-  for (const [name, payload] of Object.entries(files)) await save('public/_reports/' + name + '.json', payload);
+  for (const [name, payload] of Object.entries(files))
+    await save('public/_reports/' + name + '.json', payload);
+  await save('data/results/starting-bibs.json', starts);
   await save('data/results/index.json', indexes);
   console.log(ids.size, 'checked fixtures');
 }

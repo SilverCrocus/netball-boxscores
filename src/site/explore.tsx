@@ -10,7 +10,10 @@ import type {
 } from '../lib/sport/questions';
 import { labels, description, metricNotes, show, type Metric } from '../lib/sport/metrics';
 import { editionTitle, shortTeam, type Edition } from '../lib/sport/data';
-import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
+import { ratingNames } from '../lib/sport/impact';
+import { elapsed } from '../lib/sport/game';
+import { signed } from './impact';
+import { href, matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { useSite } from './context';
 import { fetchJson } from './context';
 import { Athlete, Badge, ClubLink, Empty, Loading, MatchRow, Retry, SectionTitle, Share } from './common';
@@ -40,6 +43,7 @@ export const ideas = (e: Edition) =>
       : [
           'Who scored the most goals this season?',
           'Grace Nweke stats',
+          'Who has the highest CentrePass Impact?',
           'How many times did Grace Nweke score over 50 goals?',
           'Who had the longest winning streak?',
           'Most points in the Power Five',
@@ -214,9 +218,14 @@ function BigStat({ answer, group }: { answer: StatAnswer; group: StatGroup }) {
         {answer.subject === 'player' && <ClubLink team={team} size={29} edition={e} />}
         {!answer.run && k !== 'games' && (
           <span>
-            {group.quarter ? 'Q' + group.quarter : group.games + (group.games === 1 ? ' match' : ' matches')}
+            {group.quarter
+              ? 'Q' + group.quarter
+              : group.games +
+                (group.sampledGames && group.sampledGames > group.games ? ' of ' + group.sampledGames : '') +
+                ((group.sampledGames ?? group.games) === 1 ? ' match' : ' matches')}
           </span>
         )}
+        {group.courtSeconds != null && <span>{elapsed(group.courtSeconds)} played</span>}
         {answer.ties > 1 && !answer.compare && <span>Joint first · {answer.ties} tied</span>}
       </div>
       {group.series.length > 1 ? (
@@ -224,7 +233,12 @@ function BigStat({ answer, group }: { answer: StatAnswer; group: StatGroup }) {
           {choices.length > 1 && !showMargin && (
             <div className="series-choices" role="group" aria-label="Chart stat">
               {choices.map((field) => (
-                <button type="button" key={field} aria-pressed={field === chart} onClick={() => select(field)}>
+                <button
+                  type="button"
+                  key={field}
+                  aria-pressed={field === chart}
+                  onClick={() => select(field)}
+                >
                   {labels[field]}
                 </button>
               ))}
@@ -375,6 +389,7 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                       <th>#</th>
                       <th>{answer.subject === 'player' ? 'Player' : 'Team'}</th>
                       {!answer.run && k !== 'games' && <th title="Matches">{hasMatch ? 'Date' : 'M'}</th>}
+                      {k === 'plusMinus' && <th>Time</th>}
                       <th>{answer.run ? 'Matches' : labels[k]}</th>
                       {!answer.run &&
                         answer.metrics.slice(1).map((field) => <th key={field}>{labels[field]}</th>)}
@@ -406,6 +421,9 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                               )}
                             </td>
                           )}
+                          {k === 'plusMinus' && (
+                            <td>{g.courtSeconds == null ? '–' : elapsed(g.courtSeconds)}</td>
+                          )}
                           <td className="strong">{show(g.score, answer.run ? undefined : k, 2)}</td>
                           {!answer.run &&
                             answer.metrics
@@ -419,6 +437,12 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
               </div>
             ) : (
               <dl className="stat-list">
+                {group.courtSeconds != null && (
+                  <div>
+                    <dt>Verified court time</dt>
+                    <dd>{elapsed(group.courtSeconds)}</dd>
+                  </div>
+                )}
                 {keys.map((field) => (
                   <div key={field}>
                     <dt>{description(field, answer.mode)}</dt>
@@ -621,6 +645,56 @@ function QuarterSummary({ answer }: { answer: QuarterAnswer }) {
   );
 }
 
+function RatingSummary({ answer }: { answer: Extract<Answer, { type: 'ratings' }> }) {
+  const { d, person } = useSite();
+  const edition = d.editions.find((e) => e.id === answer.editionIds[0])!;
+  const query = new URLSearchParams({ stat: answer.metric, sort: answer.ascending ? 'asc' : 'desc' });
+  if (answer.last) query.set('lastN', String(answer.last));
+  if (answer.team) query.set('team', answer.team);
+  if (answer.position) query.set('position', answer.position);
+  const ranking = href(d, edition, 'rankings') + '?' + query;
+  return (
+    <section className="card rating-answer">
+      <div className="toolbar">
+        <h1>{ratingNames[answer.metric]}</h1>
+        <Share />
+      </div>
+      <p className="caption">
+        {answer.scope} · {answer.eligible} eligible players{answer.ascending ? ' · Lowest first' : ''}
+      </p>
+      <ol className="rating-results">
+        {answer.rows.map((row) => {
+          const p = person(row.id, edition.id);
+          if (!p) return null;
+          return (
+            <li key={row.id}>
+              <span className="rating-rank">#{row.rank}</span>
+              <div>
+                <Athlete p={{ ...p, position: row.position }} size={40} />
+                <p className="caption">
+                  {elapsed(row.seconds)} played · {row.games}
+                  {row.games < row.appearances ? ' of ' + row.appearances : ''}{' '}
+                  {row.appearances === 1 ? 'match' : 'matches'}
+                </p>
+              </div>
+              <strong>{answer.metric === 'adjusted' ? signed(row.score) : row.score.toFixed(2)}</strong>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="caption">
+        {answer.note} Court time is in minutes and seconds.{' '}
+        <a className="text-link" href="/about#impact">
+          How it works
+        </a>
+      </p>
+      <a className="more-link" href={ranking}>
+        Full rankings <ArrowUpRight size={17} />
+      </a>
+    </section>
+  );
+}
+
 export function Explore() {
   const { d, e, url } = useSite();
   const q = new URLSearchParams(url.hash.slice(1)).get('q') || url.searchParams.get('q') || '';
@@ -674,7 +748,9 @@ export function Explore() {
                 Interpreted as <b>{result.interpretation}</b>. All numbers come from match reports.
               </p>
             )}
-            {result.type === 'quarters' ? (
+            {result.type === 'ratings' ? (
+              <RatingSummary answer={result} />
+            ) : result.type === 'quarters' ? (
               <QuarterSummary answer={result} />
             ) : result.type === 'stats' ? (
               <AnswerSummary answer={result} />
@@ -700,8 +776,8 @@ export function Explore() {
           <Ideas options={ideas(e)} />
           <p className="caption">
             Search published scores and box scores for {editionTitle(e)} or include a specific competition and
-            year. Questions we can’t match may be interpreted by AI. Keep personal information out of questions.{' '}
-            <a href="/about">How answers work</a>
+            year. Questions we can’t match may be interpreted by AI. Keep personal information out of
+            questions. <a href="/about">How answers work</a>
           </p>
         </section>
       )}

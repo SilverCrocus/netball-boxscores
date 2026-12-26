@@ -29,6 +29,9 @@ export type Player = Entry & {
   id: string;
   name: string;
   position: string;
+  // Season estimate in scoreboard points per 60. Available only after a
+  // complete, reconciled model fit for this specific edition.
+  adjusted?: number;
   aliases: string[];
   providerId?: number;
   nationality?: string;
@@ -99,7 +102,7 @@ export type Account = {
 
 // The first three wire fields identify one match × team × player (null = team).
 // The rest are nullable measures, also used by scripts/edge/sports.sql.
-export const fields = [
+export const sourceFields = [
   'goals',
   'attempts',
   'points',
@@ -139,9 +142,23 @@ export const fields = [
   'offsides',
   'held',
 ] as const;
+// Old wire records end after held. The optional derived field and seven
+// following bib durations (seconds in GS..GK order) are full-match only.
+export const fields = [...sourceFields, 'plusMinus'] as const;
 export type Field = (typeof fields)[number];
 export type Measures = (number | null)[];
 export type WireLine = [game: string, team: string, player: string | null, ...values: Measures];
+// Full player reports can append court seconds in GS → GK order after
+// the plus-minus field. Old reports, team totals and periods have no tail.
+export function courtTimes(line: WireLine): number[] | undefined {
+  if (!line[2] || line.length !== fields.length + 10 || line[fields.length + 2] == null) return;
+  const seconds = line.slice(3 + fields.length);
+  if (
+    seconds.every((v): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) &&
+    seconds.some(Boolean)
+  )
+    return seconds;
+}
 export type Line = { game: string; team: string; player: string | null } & Record<Field, number | null>;
 export function unpack([game, team, player, ...values]: WireLine): Line {
   const line = { game, team, player } as Line;

@@ -4,7 +4,7 @@ import type { Player } from './data';
 
 const grammar = new Set(
   (
-    'tournament meet face beat beats beaten winner winners opponent finalists defeat defeated semi medals silver bronze gold defend roster listed position wearing draw qualify qualified spot league won conceded allowed concede rival minute hour came end finish finished versus were played who knocked out over coaches opponents person club a an the my your his her their she he they you i some with without by to or for on each across at after before above under against and in between from during vs v versus while as of is was are were will do did does can could would should which if than ' +
+    'rating ratings impact centrepass adjusted raw plus minus rapm apm defensive offensive tournament meet face beat beats beaten winner winners opponent finalists defeat defeated semi medals silver bronze gold defend roster listed position wearing draw qualify qualified spot league won conceded allowed concede rival minute hour came end finish finished versus were played who knocked out over coaches opponents person club a an the my your his her their she he they you i some with without by to or for on each across at after before above under against and in between from during vs v versus while as of is was are were will do did does can could would should which if than ' +
     'who whose what how many much often most least more less fewer fewest best better highest higher biggest longest shortest first last latest lowest win winning lost lose losing every any no all ever per total top bottom play played got get had have has find me give show see tell list look up compare compared comparison made make take took hit did put score scored scoring average averaged avg ' +
     'player players team teams squad squads club clubs shooters shooter opponents tbc match matches game games played season this next year years ssn stats statistics stat line record records career finals final grand competition round test regular quarter qtr extra time half numbers season summary breakdown individual performance appearances court overall anytime accurate defender defenders attack attacking keeper keepers midcourt wing goal shooters goalers centre center defence defense set clock season series when still last across only during home away netball basketball'
   ).split(' '),
@@ -59,7 +59,9 @@ export function unresolvedName(q: string, people: People, clubs: Teams): string 
     if (
       suspect(first) &&
       second &&
-      /^(?:stats?|statistics|career|goals|points|assists|intercepts)$/.test(second)
+      /^(?:stats?|statistics|career|goals|points|assists|intercepts|impact|centrepass|adjusted|plus)$/.test(
+        second,
+      )
     )
       return first;
   }

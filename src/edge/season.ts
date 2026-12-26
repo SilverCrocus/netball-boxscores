@@ -1,4 +1,5 @@
 import type { CDFixtureResponse } from '../types/champion-data';
+import { replayCourt, type CourtGame } from '../lib/sport/court';
 import { fetchJsonWithinLimits } from '../lib/bounded-fetch';
 import {
   fixtureFromSource,
@@ -16,6 +17,7 @@ type Fact = Omit<GameData, 'timeline'> & {
   match: ProviderMatch;
   checked: number;
   lineups: boolean;
+  court?: CourtGame;
 };
 type Season = Record<number, Fact>;
 const seasonKey = (feed: number) => 'public:v1:season:' + feed;
@@ -39,7 +41,11 @@ async function source<T>(feed: number, file: 'fixture' | number, seconds: number
 const sameFixture = (a: ProviderMatch, b: ProviderMatch) =>
   a.id === b.id && a.feed === b.feed && a.home === b.home && a.away === b.away;
 const sameResult = (a: ProviderMatch, b: ProviderMatch) =>
-  sameFixture(a, b) && a.status === 'COMPLETED' && b.status === 'COMPLETED' && a.hs === b.hs && a.aws === b.aws;
+  sameFixture(a, b) &&
+  a.status === 'COMPLETED' &&
+  b.status === 'COMPLETED' &&
+  a.hs === b.hs &&
+  a.aws === b.aws;
 
 // The checked-in draw is the publication allowlist. KV is a rebuildable cache
 // only for new public results. It can never insert a competition or fixture,
@@ -61,7 +67,13 @@ export class SeasonReports {
         (g) => g.status !== 'COMPLETED' && Date.parse(g.start) < this.now + 7 * 24 * hour,
       );
       if (!eligible.length) continue;
-      const copy: ReportIndex = { ...pack, games: [...pack.games], athletes: [...pack.athletes] };
+      const copy: ReportIndex = {
+        ...pack,
+        games: [...pack.games],
+        athletes: [...pack.athletes],
+        court: { ...pack.court },
+        adjusted: undefined,
+      };
       for (const feed of pack.feeds) {
         const pending = eligible.filter((g) => g.feed === feed);
         if (pending.length) await this.update(copy, feed, pending);
@@ -98,7 +110,10 @@ export class SeasonReports {
       const game =
         current && sameFixture(current, original)
           ? current
-          : !current && prior?.match && sameFixture(original, prior.match) && prior.match.status === 'COMPLETED'
+          : !current &&
+              prior?.match &&
+              sameFixture(original, prior.match) &&
+              prior.match.status === 'COMPLETED'
             ? prior.match
             : original;
       // A published correction supersedes a previously cached score. A
@@ -123,7 +138,8 @@ export class SeasonReports {
     }
     toLoad.sort(
       (a, b) =>
-        Number(b.status === 'LIVE') - Number(a.status === 'LIVE') || Date.parse(b.start) - Date.parse(a.start),
+        Number(b.status === 'LIVE') - Number(a.status === 'LIVE') ||
+        Date.parse(b.start) - Date.parse(a.start),
     );
     // A cold start mid-season fills gaps over consecutive requests. Rotate
     // through older games so an unavailable report cannot starve the others.
@@ -139,7 +155,9 @@ export class SeasonReports {
       jobs.map(async (game) => {
         try {
           const result = await this.read(game);
+          const replay = replayCourt(game, result.timeline);
           const fact = {
+            court: replay.ok ? replay.replay.players : undefined,
             match: game,
             athletes: result.athletes,
             lines: result.lines,
@@ -160,14 +178,18 @@ export class SeasonReports {
       // Write the detail first. If an update races a read or a write fails,
       // the official feed validates the missing item on the next request.
       const put = async () => {
-        await Promise.all(changed.map((g) => store.put(reportKey(g), JSON.stringify(this.reports.get(g.id)))));
+        await Promise.all(
+          changed.map((g) => store.put(reportKey(g), JSON.stringify(this.reports.get(g.id)))),
+        );
         await store.put(seasonKey(feed), JSON.stringify(archive));
       };
       this.api.ctx.waitUntil(put().catch(() => console.warn('Public report cache update unavailable', feed)));
     }
     const known = new Map(pack.athletes.map((a) => [a[0], a]));
     for (const game of pending) {
-      for (const row of this.facts.get(game.id)?.athletes ?? []) {
+      const fact = this.facts.get(game.id);
+      if (fact?.court && fact.match.status === 'COMPLETED' && pack.court) pack.court[game.id] = fact.court;
+      for (const row of fact?.athletes ?? []) {
         const prev = known.get(row[0]);
         if (!prev) {
           known.set(row[0], row);

@@ -52,6 +52,7 @@ import {
   labels,
   rates,
   resultMetrics,
+  verifiedSeconds,
   teamOnly,
   value,
   show,
@@ -62,6 +63,8 @@ import {
   type Subject,
 } from './metrics';
 import type { WireLine } from './data';
+import { ratingNames } from './impact';
+import { ratingIntent, noRating, type RatingAnswer, type RatingPlan } from './impact-questions';
 
 type HelpCode = 'input' | 'metric' | 'ambiguous' | 'coverage' | 'empty' | 'unknown';
 export type Help = { type: 'help'; code: HelpCode; title: string; message: string; options: string[] };
@@ -90,6 +93,8 @@ export type StatGroup = {
   quarter?: number;
   score: number;
   games: number;
+  courtSeconds?: number;
+  sampledGames?: number;
   values: StatValue;
   series: StatSample[];
 };
@@ -115,7 +120,9 @@ export type QuarterAnswer = Summary & {
   title: string;
   parts: (StatAnswer | Help)[];
 };
-export type Answer = (Help | GameAnswer | StatAnswer | QuarterAnswer) & { interpretation?: string };
+export type Answer = (Help | GameAnswer | StatAnswer | QuarterAnswer | RatingAnswer) & {
+  interpretation?: string;
+};
 export type Hint = { metric: Metric; mode: Mode; subject: Subject };
 type QuestionPlan = Summary & {
   type: 'plan';
@@ -140,7 +147,7 @@ type QuestionPlan = Summary & {
   lookup?: 'appearance' | 'opponent' | 'fixture';
   bySeason?: boolean;
 };
-export type Analysis = QuestionPlan | GameAnswer | Help;
+export type Analysis = RatingPlan | QuestionPlan | GameAnswer | Help;
 export const suggestions = ['Most goals in SSN 2026', 'Grace Nweke stats', 'Who won Glasgow 2026?'];
 const help = (code: HelpCode, title: string, message: string, options = suggestions): Help => ({
   type: 'help',
@@ -312,7 +319,9 @@ function gamesAnswer(
   const first = selected[0];
   const winner = first.hs === first.aws ? undefined : first.hs > first.aws ? first.home : first.away;
   const firstTeam = teams[0];
-  const wins = selected.filter((m) => m.hs !== m.aws && (m.hs > m.aws ? m.home : m.away) === firstTeam).length;
+  const wins = selected.filter(
+    (m) => m.hs !== m.aws && (m.hs > m.aws ? m.home : m.away) === firstTeam,
+  ).length;
   const draws = selected.filter((m) => m.hs === m.aws).length;
   const score = team(first.home) + ' ' + first.hs + '–' + first.aws + ' ' + team(first.away);
   const roundWinners = !teams.length && selected.length > 1 && wantWinner && /\b(?:round|rd) ?\d+\b/.test(q);
@@ -394,6 +403,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       'Ask about scores, appearances or a statistic from a player or team box score.',
     );
   }
+  const rating = ratingIntent(q);
   const sides = matchTeams(d, q);
   const {
     options: editions,
@@ -446,6 +456,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
         .slice(0, 8),
     );
   if (
+    !rating &&
     players.length === 0 &&
     teams.length === 1 &&
     editions.length === 1 &&
@@ -456,7 +467,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     const squad = squadFact(d, e, scopeTitle(editions), teams[0], q);
     if (squad) return squad;
   }
-  if (players.length === 1 && editions.length === 1) {
+  if (!rating && players.length === 1 && editions.length === 1) {
     const roster = rosterFact(d, e, scopeTitle(editions), players[0].item, q);
     if (roster) return roster;
   }
@@ -480,7 +491,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     return help('input', 'Whose career stats?', 'Use a player’s full name and a stat.');
   const tag = [scopeTitle(editions)];
   let matches = d.matches.filter((m) => ids.includes(m.edition));
-  if (!players.length && editions.length === 1 && !upcoming) {
+  if (!rating && !players.length && editions.length === 1 && !upcoming) {
     const result = placement(d, e, q, teams, matches);
     if (result) return result;
   }
@@ -497,7 +508,9 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
         !m.final &&
         (rounds[2] === 'and' ? [first, last].includes(m.round) : m.round >= first && m.round <= last),
     );
-    tag.push((e.kind === 'SERIES' ? 'Tests ' : 'Rounds ') + first + (rounds[2] === 'and' ? ' & ' : '–') + last);
+    tag.push(
+      (e.kind === 'SERIES' ? 'Tests ' : 'Rounds ') + first + (rounds[2] === 'and' ? ' & ' : '–') + last,
+    );
   }
   const round = !rounds && q.match(/\b(?:round|rd|test) ?(\d{1,2})\b/);
   if (round) {
@@ -599,6 +612,43 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     /\bfirst (?:play|match|face|game|appearance)\b/.test(q);
   if (last) tag.push((first ? 'First ' : 'Last ') + last + (last === 1 ? ' match' : ' matches'));
   const position = matchPosition(q);
+  if (rating) {
+    const adjusted = rating === 'adjusted';
+    if (
+      ids.length !== 1 ||
+      upcoming ||
+      all ||
+      segment ||
+      tag.length > 1 + (last ? 1 : 0) ||
+      first ||
+      teams.length > 1 ||
+      /\b(?:against|versus|opponent|career|home|away|wins|losses|victories|defeats|per game|per match|per minute|average|minimum|at least|over \d+ minutes|in losses|when|streak)\b/.test(
+        q,
+      ) ||
+      (adjusted && last)
+    )
+      return noRating(
+        'Choose one competition and season',
+        adjusted
+          ? 'Adjusted plus-minus is fitted across a full league season. Use raw plus-minus to look at one match.'
+          : 'Ratings are calculated for one season or the last few appearances. Team and position filters use the same competition benchmarks.',
+      );
+    if (playerIds.length > 2)
+      return help('input', 'Choose up to two players', 'Ask for a comparison or a ranked list.');
+    const limit = Number(q.match(/\b(?:top|bottom) (\d+)\b/)?.[1] ?? 10);
+    return {
+      type: 'rating-plan',
+      edition: e,
+      metric: rating,
+      scope: tag.join(' · '),
+      people: playerIds,
+      team: teams[0],
+      position,
+      last,
+      ascending: /\b(?:worst|least|bottom|lowest|fewest)\b/.test(q),
+      limit: Math.min(100, Math.max(1, limit)),
+    };
+  }
   const mode: Mode = /\bper (?:minute|min)\b/.test(q)
     ? 'perMinute'
     : /\b(per 60|per sixty|per hour)\b/.test(q)
@@ -607,7 +657,9 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
         ? 'average'
         : (hint?.mode ?? 'total');
   const wantWinner =
-    /\b(won|winner|winners|champions?|premiers?|took gold|won gold|lifted|who beat|victor|who wins)\b/.test(q);
+    /\b(won|winner|winners|champions?|premiers?|took gold|won gold|lifted|who beat|victor|who wins)\b/.test(
+      q,
+    );
   const metricQuestion = q
     .replace(/\bcommonwealth games(?: netball)?\b/g, 'competition')
     .replace(/\b(?:goals|points) against (?:the )?([a-z]+)/g, (phrase: string, word: string) =>
@@ -694,7 +746,11 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     metrics.every((k) => k === 'games');
   if (participants) metrics = ['games'];
   const appearance =
-    players.length === 1 && !upcoming && !segment && appearanceQuery(q) && metrics.every((k) => k === 'games');
+    players.length === 1 &&
+    !upcoming &&
+    !segment &&
+    appearanceQuery(q) &&
+    metrics.every((k) => k === 'games');
   if (appearance) metrics = ['games'];
   const byOpponent = players.length === 1 && opponentQuery(q);
   if (byOpponent && !metrics.length && /\bscor\w*\b/.test(q)) metrics = ['goals'];
@@ -936,6 +992,11 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       ['Who won gold at Glasgow?', 'Australia results in Glasgow', 'Biggest win in Glasgow'],
     );
   }
+  if (segment && metrics.includes('plusMinus'))
+    return noRating(
+      'Plus-minus uses full match reports',
+      'Ask for one match or a season. There is no separate plus-minus figure for a quarter or part of a quarter.',
+    );
   if (segment?.interval && (metrics.some((k) => !timedMetrics.includes(k)) || mode !== 'total')) {
     return help(
       'coverage',
@@ -992,7 +1053,11 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       mode === 'perMinute' ||
       (mode === 'average' && !/\b(?:per game|per match|a game)\b/.test(q)))
   )
-    return help('input', 'Choose a match total', 'Streaks and qualifying matches use individual match totals.');
+    return help(
+      'input',
+      'Choose a match total',
+      'Streaks and qualifying matches use individual match totals.',
+    );
   if (
     run &&
     !threshold &&
@@ -1010,7 +1075,11 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       'rebounds',
     ].includes(metrics[0])
   )
-    return help('input', 'Specify the streak to find', 'Try “Most consecutive games with at least 50 goals”.');
+    return help(
+      'input',
+      'Specify the streak to find',
+      'Try “Most consecutive games with at least 50 goals”.',
+    );
   if (threshold) tag.push(conditionLabel(threshold));
   if (
     segment?.rankPeriods &&
@@ -1073,7 +1142,8 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
         : 10
       : undefined);
   const minimumMinutes =
-    min('min|mins|minutes') ?? ((mode === 'per60' || mode === 'perMinute') && !players.length ? 30 : undefined);
+    min('min|mins|minutes') ??
+    ((mode === 'per60' || mode === 'perMinute') && !players.length ? 30 : undefined);
   const minimumGames = min('matches|appearances|games');
   if (minimumAttempts) tag.push(minimumAttempts + '+ attempts');
   if (minimumMinutes) tag.push(minimumMinutes + '+ minutes');
@@ -1180,15 +1250,17 @@ async function answerSelection(
   const metric = plan.metrics[0],
     mode = plan.options.mode ?? 'total';
   const extra: Metric[] =
-    metric === 'accuracy' || metric === 'goals'
-      ? ['goals', 'attempts', 'accuracy', 'points']
-      : metric === 'twos' || metric === 'twoAccuracy'
-        ? ['twos', 'twoAttempts', 'twoAccuracy']
-        : (plan.subject === 'team' && ['wins', 'losses', 'games', 'draws', 'winRate'].includes(metric)) ||
-            metric === 'wins' ||
-            metric === 'losses'
-          ? ['wins', 'losses', 'draws', 'margin']
-          : ['minutes', 'netPoints'];
+    metric === 'plusMinus'
+      ? []
+      : metric === 'accuracy' || metric === 'goals'
+        ? ['goals', 'attempts', 'accuracy', 'points']
+        : metric === 'twos' || metric === 'twoAccuracy'
+          ? ['twos', 'twoAttempts', 'twoAccuracy']
+          : (plan.subject === 'team' && ['wins', 'losses', 'games', 'draws', 'winRate'].includes(metric)) ||
+              metric === 'wins' ||
+              metric === 'losses'
+            ? ['wins', 'losses', 'draws', 'margin']
+            : ['minutes', 'netPoints'];
   const keys = [...new Set([...plan.metrics, ...extra, ...(plan.run ? ['games' as const] : [])])];
   const included = new Set(plan.matches.map((m) => m.id));
   const order = new Map([...plan.matches].sort(byDate).map((m, i) => [m.id, i]));
@@ -1310,7 +1382,8 @@ async function answerSelection(
         editionIds: plan.editionIds,
         scope: plan.scope,
         title: (person ? person + ' · ' : '') + '0 qualifying ' + what,
-        subtitle: 'Checked ' + ids.length + (ids.length === 1 ? ' match' : ' matches') + ' in this selection.',
+        subtitle:
+          'Checked ' + ids.length + (ids.length === 1 ? ' match' : ' matches') + ' in this selection.',
         matchIds: ids.slice(0, 20),
       };
     }
@@ -1320,6 +1393,14 @@ async function answerSelection(
     return help('empty', 'No comparable results', 'Both selections need recorded stats in the same window.');
   const measures = (samples: StatRow[], rate: Mode = 'total'): StatValue =>
     Object.fromEntries(keys.map((k) => [k, value(samples, k, rate)]));
+  const appearances = new Map<string, number>();
+  const appearanceKey = (r: StatRow) => r.id + (plan.bySeason ? '|' + r.match.edition : '');
+  if (metric === 'plusMinus' && !plan.options.single && !plan.run) {
+    for (const row of rows) {
+      const key = appearanceKey(row);
+      appearances.set(key, Math.min(plan.options.last ?? Infinity, (appearances.get(key) ?? 0) + 1));
+    }
+  }
   const output: StatGroup[] = groups.slice(0, plan.limit).map((g, i) => ({
     id: g.id,
     rank: g.rank,
@@ -1328,6 +1409,8 @@ async function answerSelection(
     quarter: g.rows[0].quarter,
     score: g.result,
     games: g.rows.length,
+    courtSeconds: metric === 'plusMinus' ? verifiedSeconds(g.rows) : undefined,
+    sampledGames: appearances.get(appearanceKey(g.rows[0])),
     values: measures(g.rows, mode),
     series:
       i === 0 || plan.compare || plan.options.single
@@ -1440,6 +1523,9 @@ async function answerSelection(
     quarter: plan.quarter,
     note:
       [
+        plan.metrics.includes('plusMinus')
+          ? 'Only verified court time counts, shown in minutes and seconds. A short scoring run can change plus-minus quickly.'
+          : '',
         plan.run
           ? 'Counts use matching ' +
             (plan.subject === 'player' ? 'player appearances' : 'team matches') +
@@ -1469,6 +1555,19 @@ async function answerSelection(
 }
 
 export function answerText(d: Directory, result: Answer): string {
+  if (result.type === 'ratings')
+    return result.rows
+      .slice(0, result.selected ? 2 : 1)
+      .map((row) => {
+        const name = d.players.find((p) => p.edition === result.editionIds[0] && p.id === row.id)?.name;
+        return [
+          name,
+          ratingNames[result.metric],
+          (result.metric === 'adjusted' && row.score > 0 ? '+' : '') + row.score.toFixed(2),
+          '#' + row.rank + ' of ' + result.eligible,
+        ].join(' · ');
+      })
+      .join(' vs ');
   if (result.type === 'quarters')
     return result.parts.map((part, i) => 'Q' + (i + 1) + ' · ' + answerText(d, part)).join(' / ');
   if (result.type === 'help') return result.title;

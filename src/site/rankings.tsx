@@ -1,8 +1,20 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpDown, ArrowUpRight, ChevronRight, Info, SlidersHorizontal } from 'lucide-react';
 import { TEAM_POWER_METHODOLOGY } from '../lib/rankings/team-power';
-import { impactFacts, impactFor, teamRatings } from '../lib/sport/ratings';
-import { editionTitle, isResult, shortTeam, type Edition, type Player } from '../lib/sport/data';
+import { teamRatings } from '../lib/sport/ratings';
+import {
+  impactBoard,
+  impactScores,
+  isRating,
+  ratingNames,
+  ratingMinimum,
+  teamMinimum,
+  type ImpactResult,
+  type RatingKey,
+} from '../lib/sport/impact';
+import { signed } from './impact';
+import { elapsed } from '../lib/sport/game';
+import { editionTitle, isResult, shortTeam } from '../lib/sport/data';
 import { matchUrl } from '../lib/sport/routes';
 import {
   buildRows,
@@ -16,6 +28,7 @@ import {
   selectableMetrics,
   show,
   total,
+  verifiedSeconds,
   type Group,
   type Metric,
   type Mode,
@@ -31,6 +44,7 @@ const oldMetrics: Record<string, Metric> = {
   goal_accuracy: 'accuracy',
   goal_assists: 'assists',
   net_points: 'netPoints',
+  plus_minus: 'plusMinus',
   centre_pass_receives: 'receives',
   gain_to_turnover_ratio: 'gainRatio',
   defensive_activity: 'defence',
@@ -121,6 +135,7 @@ function Power() {
   );
 }
 
+type Ranked = Group & { rating?: ImpactResult };
 function RankResults({
   groups,
   heading,
@@ -129,10 +144,10 @@ function RankResults({
   single,
   across,
 }: {
-  groups: Group[];
+  groups: Ranked[];
   heading: string;
   player: boolean;
-  field: Metric | 'impact';
+  field: Metric | RatingKey;
   single: boolean;
   across: boolean;
 }) {
@@ -142,6 +157,10 @@ function RankResults({
   const percent = rates.includes(field as Metric);
   const maximum = Math.max(1, ...groups.map((g) => Math.abs(g.result)));
   const two = field === 'twoAccuracy';
+  const centered = field === 'plusMinus' || field === 'adjusted';
+  const gauge = isRating(field) && field !== 'adjusted';
+  const width = (n: number) =>
+    centered ? (Math.abs(n) * 50) / maximum : gauge ? Math.abs(n - 50) / 0.6 : (Math.abs(n) * 100) / maximum;
   const summary = (rows: StatRow[]) => {
     if (field === 'accuracy' || two || field === 'oneAccuracy') {
       const makes = total(rows, two ? 'twos' : field === 'oneAccuracy' ? 'singles' : 'goals');
@@ -158,7 +177,9 @@ function RankResults({
     percent && field !== 'possession' && field !== 'winRate' && field !== 'shootingGap'
       ? 'Made / attempts'
       : player
-        ? 'Minutes'
+        ? isRating(field) || field === 'plusMinus'
+          ? 'Court time'
+          : 'Minutes'
         : 'Wins';
   return (
     <>
@@ -188,7 +209,11 @@ function RankResults({
               const latest = g.rows[0],
                 m = latest.match;
               const edition = d.editions.find((x) => x.id === m.edition)!;
-              const p = player ? person(g.id, m.edition) : undefined;
+              const personRow = player ? person(g.id, m.edition) : undefined;
+              const p = personRow && g.rating ? { ...personRow, position: g.rating.position } : personRow;
+              const verified = g.rating || field === 'plusMinus' ? elapsed(verifiedSeconds(g.rows)) : null;
+              const barWidth = width(g.result);
+              const negative = (centered && g.result < 0) || (gauge && g.result < 50);
               const opp = club(latest.opponent);
               return (
                 <tr className={g.rank === 1 ? 'rank-first' : ''} key={m.id + g.id}>
@@ -202,15 +227,21 @@ function RankResults({
                   </th>
                   <td className="stat-line-cell">
                     <div className="stat-ruler">
-                      <span>
-                        <i style={{ width: (Math.abs(g.result) / maximum) * 100 + '%' }} />
+                      <span className={centered || gauge ? 'two-sided' : ''} aria-hidden="true">
+                        <i
+                          className={negative ? 'below' : ''}
+                          style={{
+                            width: barWidth + '%',
+                            marginLeft: centered || gauge ? (negative ? 50 - barWidth : 50) + '%' : 0,
+                          }}
+                        />
                       </span>
                       <b>
-                        {show(
-                          g.result,
-                          field === 'impact' ? undefined : field,
-                          field === 'impact' || field === 'gainRatio' ? 2 : 1,
-                        )}
+                        {field === 'adjusted'
+                          ? signed(g.result)
+                          : isRating(field)
+                            ? g.result.toFixed(2)
+                            : show(g.result, field, field === 'gainRatio' ? 2 : 1)}
                       </b>
                     </div>
                     {single ? (
@@ -219,7 +250,9 @@ function RankResults({
                       </a>
                     ) : (
                       <small className="rank-small">
-                        {g.rows.length} {g.rows.length === 1 ? 'match' : 'matches'}
+                        {verified
+                          ? verified + ' played'
+                          : g.rows.length + (g.rows.length === 1 ? ' match' : ' matches')}
                       </small>
                     )}
                   </td>
@@ -240,7 +273,7 @@ function RankResults({
                   ) : (
                     <>
                       <td>{g.rows.length}</td>
-                      <td>{summary(g.rows)}</td>
+                      <td>{verified ?? summary(g.rows)}</td>
                     </>
                   )}
                   {player && !single && (
@@ -263,31 +296,6 @@ function RankResults({
       )}
     </>
   );
-}
-
-function impactScores(
-  rows: StatRow[],
-  cohort: StatRow[],
-  players: Player[],
-  e: Edition,
-  min: number,
-  last: number,
-  ascending: boolean,
-) {
-  const facts = impactFacts(e, players, cohort, last);
-  const groups = rankRows(rows, 'games', { minimumMinutes: min, last });
-  const result: Group[] = [];
-  for (const g of groups) {
-    const p = players.find((x) => x.id === g.id);
-    if (!p?.position) continue;
-    const score = impactFor(facts, p).value;
-    if (score !== null) result.push({ ...g, result: score });
-  }
-  result.sort((a, b) => (ascending ? a.result - b.result : b.result - a.result));
-  result.forEach((g, i) => {
-    g.rank = i && result[i - 1].result === g.result ? result[i - 1].rank : i + 1;
-  });
-  return result;
 }
 
 type RankView = 'players' | 'teamStats' | 'teams';
@@ -339,7 +347,10 @@ export function Rankings() {
     (m) => !single || !['games', 'wins', 'losses', 'draws', 'winRate'].includes(m),
   );
   const metric = metrics.find((k) => k === selection) ?? 'goals';
-  const impact = selection === 'impact' && player && !records && stats;
+  const rating = isRating(selection) && player && !records && stats ? selection : null;
+  const impact = rating !== null;
+  const adjusted = rating === 'adjusted';
+  const hasAdjusted = players.some((p) => p.adjusted != null);
   const ascending = order === 'asc' || (!order && !impact && !records && lowerBetter.includes(metric));
   const accuracy = !impact && ['accuracy', 'twoAccuracy', 'oneAccuracy'].includes(metric);
   const actualMode: Mode =
@@ -351,9 +362,10 @@ export function Rankings() {
       ? 'total'
       : mode;
   const rateMode = !single && !rates.includes(metric) && !['gainRatio', 'games'].includes(metric) && !impact;
-  const min = player ? Math.max(impact || actualMode === 'per60' ? 30 : 0, minutes) : 0;
-  const field = impact ? 'impact' : metric;
-  const heading = impact ? 'CentrePass Impact' : description(metric, actualMode);
+  const cutoff = adjusted ? teamMinimum : impact || actualMode === 'per60' ? ratingMinimum : 0;
+  const min = player ? Math.max(cutoff, minutes) : 0;
+  const field = rating ?? metric;
+  const heading = rating ? ratingNames[rating] : description(metric, actualMode);
   const editionIds = useMemo(
     () =>
       d.editions
@@ -362,8 +374,13 @@ export function Rankings() {
     [d, e, history],
   );
   const base = useMemo(() => buildRows(d, editionIds, lines, subject), [d, editionIds, lines, subject]);
-  function computeGroups() {
+  const board = useMemo(
+    () => (impact ? impactBoard(players, base, adjusted ? 0 : last) : new Map<string, ImpactResult>()),
+    [players, base, impact, adjusted, last],
+  );
+  function computeGroups(): Ranked[] {
     if (loading || view === 'teams') return [];
+    if (rating) return impactScores(board, rating, team, role, min, ascending);
     const bibs = new Map(d.players.map((p) => [p.id + '|' + p.edition, p.position]));
     const rows = base.filter(
       (r) =>
@@ -372,22 +389,16 @@ export function Rankings() {
           ['SEMI_FINALS', 'MEDAL_MATCHES'].includes(r.match.phase ?? '')) &&
         (!role || !player || bibs.get(r.id + '|' + r.match.edition) === role) &&
         (!team || !player || r.team === team) &&
-        (r.values[metric] != null ||
-          !resultMetrics.includes(metric) ||
-          !cross ||
-          impact ||
-          metric === 'winRate'),
+        (r.values[metric] != null || !resultMetrics.includes(metric) || !cross || metric === 'winRate'),
     );
-    const sampled =
-      cross && !impact
-        ? rows.filter(
-            (row) =>
-              total([row], metric) !== null ||
-              (['accuracy', 'twoAccuracy', 'oneAccuracy', 'gainRatio'].includes(metric) &&
-                row.values.attempts != null),
-          )
-        : rows;
-    if (impact) return impactScores(sampled, base, players, e, min, last, ascending);
+    const sampled = cross
+      ? rows.filter(
+          (row) =>
+            total([row], metric) !== null ||
+            (['accuracy', 'twoAccuracy', 'oneAccuracy', 'gainRatio'].includes(metric) &&
+              row.values.attempts != null),
+        )
+      : rows;
     return rankRows(sampled, metric, {
       mode: actualMode,
       ascending,
@@ -410,7 +421,7 @@ export function Rankings() {
     if (team) share.set('team', team);
     if (role) share.set('position', role);
   }
-  if (!records && last) share.set('lastN', String(last));
+  if (!records && last && !adjusted) share.set('lastN', String(last));
   if (accuracy) share.set('attempts', String(attempts));
   const clear = () => {
     setRole('');
@@ -441,7 +452,7 @@ export function Rankings() {
           onChange={(option) => {
             setView(option);
             setOrder('');
-            if (selection === 'impact') choose('goals');
+            if (isRating(selection) || selection === 'plusMinus') choose('goals');
           }}
         />
       </div>
@@ -478,7 +489,11 @@ export function Rankings() {
                 value={field}
                 label="Statistic"
                 items={[
-                  ...(!records && player && stats ? [['impact', 'CentrePass Impact'] as const] : []),
+                  ...(!records && player && stats
+                    ? Object.entries(ratingNames).filter(
+                        ([id]) => id !== 'adjusted' || hasAdjusted || adjusted,
+                      )
+                    : []),
                   ...metrics.map((k) => [k, labels[k]] as const),
                 ]}
                 select={(s) => {
@@ -494,7 +509,7 @@ export function Rankings() {
                   select={setMode}
                 />
               )}
-              {!records && (
+              {!records && !adjusted && (
                 <Pick
                   label="Match window"
                   items={windowItems(last)}
@@ -517,7 +532,7 @@ export function Rankings() {
                   value={String(min)}
                   items={[...new Set([0, 30, 60, 120, 240, 480, 720, min])]
                     .sort((a, b) => a - b)
-                    .filter((n) => !((impact || actualMode === 'per60') && n < 30))
+                    .filter((n) => n >= cutoff)
                     .map((n) => [String(n), n ? n + '+ minutes' : 'Any minutes'] as const)}
                   select={(s) => setMinutes(+s)}
                 />
@@ -546,6 +561,16 @@ export function Rankings() {
               </h2>
               <Share path={link(v.page, e) + '?' + share.toString()} />
             </div>
+            {impact && (
+              <p className="rating-context">
+                {adjusted
+                  ? 'Experimental · Estimated points per 60 after accounting for clubs, teammates and opponents. Minimum 120 minutes in three matches.'
+                  : '50 is the benchmark for time in each position. Short appearances carry less weight. Minimum 30 verified minutes.'}{' '}
+                <a className="text-link" href="/about#impact">
+                  How it works
+                </a>
+              </p>
+            )}
             {loading ? (
               <Loading name="rankings" />
             ) : error ? (
@@ -563,7 +588,9 @@ export function Rankings() {
                 }
               >
                 {d.matches.some((m) => editionIds.includes(m.edition) && isResult(m))
-                  ? 'Try a different stat or a wider match window.'
+                  ? adjusted && !hasAdjusted
+                    ? 'Adjusted estimates need a completed league season with enough verified matches.'
+                    : 'Try a different stat or a wider match window.'
                   : 'Rankings need at least one completed match.'}
               </Empty>
             ) : (
@@ -581,13 +608,16 @@ export function Rankings() {
                   <Info size={18} />
                   <p>
                     {impact
-                      ? 'CentrePass Impact compares players with others in their position group. At least 30 minutes of court time is required.'
+                      ? 'Court time is shown in minutes and seconds. Only appearances with verified court intervals count.'
                       : metricNotes[metric]}{' '}
                     {records && groups.length > 50 ? 'Showing the first 50 results. ' : ''}
                     {cross
                       ? 'Only covered matches with this statistic are included. A player’s team is from their most recent included match.'
                       : 'Completed matches in ' + editionTitle(e) + ' only.'}{' '}
-                    <a className="text-link" href="/about">
+                    <a
+                      className="text-link"
+                      href={impact || metric === 'plusMinus' ? '/about#impact' : '/about'}
+                    >
                       How stats work
                     </a>
                   </p>

@@ -9,6 +9,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import {
+  courtTimes,
   involves,
   isResult,
   stageName,
@@ -21,6 +22,7 @@ import {
   type Team,
   type Timeline,
 } from '../lib/sport/data';
+import { sumTimes } from '../lib/sport/court';
 import { calendarLink, elapsed, periodName, runStats } from '../lib/sport/game';
 import { matchUrl, teamUrl } from '../lib/sport/routes';
 import { labels, show, type Metric } from '../lib/sport/metrics';
@@ -173,7 +175,9 @@ function LeadChart({ m, report }: { m: Fixture; report: Timeline }) {
   const time = (s: Shot) => (starts[s[0] - 1] + s[1]) / duration;
   const y = (s: Shot) => 100 - (92 * (s[2] - s[3])) / extent;
   const path =
-    'M0 100' + shots.map((s) => ' H' + (time(s) * 800).toFixed(2) + ' V' + y(s).toFixed(2)).join('') + ' H800';
+    'M0 100' +
+    shots.map((s) => ' H' + (time(s) * 800).toFixed(2) + ' V' + y(s).toFixed(2)).join('') +
+    ' H800';
   const i = Math.min(shots.length - 1, selected ?? shots.length - 1);
   const current = shots[i];
   return (
@@ -262,7 +266,11 @@ function LeadChart({ m, report }: { m: Fixture; report: Timeline }) {
           />
         </svg>
         {starts.map((n, i) => (
-          <span className="period-tick" key={n} style={{ left: ((n + lengths[i] / 2) / duration) * 100 + '%' }}>
+          <span
+            className="period-tick"
+            key={n}
+            style={{ left: ((n + lengths[i] / 2) / duration) * 100 + '%' }}
+          >
             {periodName(i + 1)}
           </span>
         ))}
@@ -319,6 +327,7 @@ const boxGroups: [string, BoxStat[]][] = [
     'Key stats',
     [
       'minutes',
+      'plusMinus',
       'points',
       'goals',
       'attempts',
@@ -371,6 +380,7 @@ const boxGroups: [string, BoxStat[]][] = [
 ];
 const headers: Partial<Record<Metric, string>> = {
   minutes: 'Min',
+  plusMinus: '+/−',
   points: 'Pts',
   goals: 'G',
   attempts: 'Att',
@@ -391,15 +401,28 @@ function stat(line: Line, key: BoxStat) {
     return line.attempts && line.goals !== null ? (100 * line.goals) / line.attempts : null;
   return line[key];
 }
-function BoxTable({ lines, team, columns }: { lines: Line[]; team: Team; columns: BoxStat[] }) {
+function BoxTable({
+  lines,
+  team,
+  columns,
+  times,
+}: {
+  lines: Line[];
+  team: Team;
+  columns: BoxStat[];
+  times: Map<string, number>;
+}) {
   const { person } = useSite();
   const [sort, order] = useState<{ field: BoxStat; dir: number }>({ field: 'minutes', dir: -1 });
   const all = lines.filter((r) => r.team === team.id && r.player && person(r.player));
   const k = columns.includes(sort.field) ? sort.field : columns[0];
   if (!k || !all.length) return null;
+  const timed = columns.includes('plusMinus') && times.size > 0;
+  const sortKey = (line: Line) =>
+    timed && k === 'minutes' ? (times.get(line.player!) ?? null) : stat(line, k);
   const players = all.sort((a, b) => {
-    const x = stat(a, k),
-      y = stat(b, k);
+    const x = sortKey(a),
+      y = sortKey(b);
     return x === null || y === null ? Number(x === null) - Number(y === null) : sort.dir * (x - y);
   });
   const total = lines.find((l) => !l.player && l.team === team.id);
@@ -414,13 +437,20 @@ function BoxTable({ lines, team, columns }: { lines: Line[]; team: Team; columns
             <tr>
               <th>Player</th>
               {columns.map((field) => (
-                <th key={field} aria-sort={field === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
+                <th
+                  key={field}
+                  aria-sort={field === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}
+                >
                   <button
-                    title={labels[field]}
+                    title={
+                      timed && field === 'minutes'
+                        ? 'Verified court time in minutes and seconds'
+                        : labels[field]
+                    }
                     aria-label={'Sort by ' + labels[field]}
                     onClick={() => order({ field, dir: field === k ? -sort.dir : -1 })}
                   >
-                    {headers[field] || labels[field]}
+                    {timed && field === 'minutes' ? 'Time' : headers[field] || labels[field]}
                     {field === k && (sort.dir < 0 ? <ArrowDown size={14} /> : <ArrowUp size={14} />)}
                   </button>
                 </th>
@@ -435,7 +465,11 @@ function BoxTable({ lines, team, columns }: { lines: Line[]; team: Team; columns
                 </th>
                 {columns.map((field) => (
                   <td className={field === k ? 'sorted' : ''} key={field}>
-                    {show(stat(row, field), field)}
+                    {timed && field === 'minutes'
+                      ? times.has(row.player!)
+                        ? elapsed(times.get(row.player!)!)
+                        : '–'
+                      : show(stat(row, field), field)}
                   </td>
                 ))}
               </tr>
@@ -446,7 +480,7 @@ function BoxTable({ lines, team, columns }: { lines: Line[]; team: Team; columns
               <tr>
                 <th scope="row">Team total</th>
                 {columns.map((field) => (
-                  <td key={field}>{show(stat(total, field), field)}</td>
+                  <td key={field}>{timed && field === 'minutes' ? '–' : show(stat(total, field), field)}</td>
                 ))}
               </tr>
             </tfoot>
@@ -522,6 +556,12 @@ function BoxScores({ m, report }: { m: Fixture; report: Timeline }) {
   const [category, choose] = useState('Key stats');
   const [team, select] = useState('');
   const records = period ? report.periods?.[+period - 1] : report.lines;
+  const times = new Map<string, number>();
+  if (!period)
+    for (const row of records ?? []) {
+      const seconds = courtTimes(row);
+      if (seconds) times.set(row[2]!, sumTimes(seconds));
+    }
   const lines = (records ?? []).map(unpack);
   const a = club(m.home),
     b = club(m.away);
@@ -564,8 +604,17 @@ function BoxScores({ m, report }: { m: Fixture; report: Timeline }) {
             {[a, b]
               .filter((t) => !team || team === t.id)
               .map((t) => (
-                <BoxTable team={t} lines={lines} columns={columns} key={t.id} />
+                <BoxTable team={t} lines={lines} columns={columns} times={times} key={t.id} />
               ))}
+            {!period && category === 'Key stats' && (
+              <p className="caption box-court-note">
+                {columns.includes('plusMinus')
+                  ? 'Time shows minutes and seconds on court. Plus-minus counts team points scored minus points conceded in that time. Short spells can produce large swings.'
+                  : isResult(m)
+                    ? 'Plus-minus is unavailable because the court intervals could not be verified.'
+                    : ''}
+              </p>
+            )}
             <details className="box-glossary">
               <summary>
                 Stat abbreviations <ChevronDown size={15} />
@@ -694,7 +743,9 @@ function TournamentResult({ m }: { m: Fixture }) {
           const side = club(id);
           const previous = d.matches
             .filter(isResult)
-            .filter((g) => g.edition === e.id && involves(g, id) && Date.parse(g.start) < Date.parse(m.start));
+            .filter(
+              (g) => g.edition === e.id && involves(g, id) && Date.parse(g.start) < Date.parse(m.start),
+            );
           const wins = previous.filter((g) => (g.home === id ? g.hs > g.aws : g.aws > g.hs)).length;
           const drawn = previous.filter((g) => g.hs === g.aws).length;
           return (
@@ -732,10 +783,10 @@ export function MatchPage() {
   const live = m.status === 'LIVE',
     showStats = Boolean(
       m.caps.TEAM_BOX_SCORE ||
-      m.caps.SCORE_FLOW ||
-      m.caps.PLAYER_BOX_SCORE ||
-      m.caps.PERIOD_SCORES ||
-      m.caps.MATCH_EVENTS,
+        m.caps.SCORE_FLOW ||
+        m.caps.PLAYER_BOX_SCORE ||
+        m.caps.PERIOD_SCORES ||
+        m.caps.MATCH_EVENTS,
     );
   const enabled = showStats && (live || m.status === 'COMPLETED');
   const {

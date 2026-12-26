@@ -2,6 +2,7 @@ import type { Directory, Edition } from '../lib/sport/data';
 import { landing } from '../lib/sport/routes';
 import { labels, type Metric } from '../lib/sport/metrics';
 import { matchPlayers, matchTeams, words } from '../lib/sport/language';
+import { ratingAnswer } from '../lib/sport/impact-questions';
 import { answerQuestion, answerText, planQuestion, type Answer, type Hint } from '../lib/sport/questions';
 import { inputPolicyError } from '../lib/stat-query/policy';
 import { HttpError, json, requireMethod } from './runtime';
@@ -162,7 +163,9 @@ export async function ask(api: Sports) {
     if (hint) plan = planQuestion(question, d, e, hint);
   }
   let answer: Answer;
-  if (plan.type === 'plan') {
+  if (plan.type === 'rating-plan') {
+    answer = ratingAnswer(d, plan, await api.segment(plan.edition));
+  } else if (plan.type === 'plan') {
     answer = await answerQuestion(d, plan, (edition, segment) => api.segment(edition, segment));
     if (hint && (answer.type === 'stats' || answer.type === 'quarters'))
       answer.interpretation = labels[hint.metric];

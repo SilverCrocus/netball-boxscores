@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { ArrowUpRight, ArrowLeftRight, ChevronRight, ChevronDown, Search, Star, X } from 'lucide-react';
+import { ArrowUpRight, ArrowLeftRight, ChevronRight, ChevronDown, Search, X } from 'lucide-react';
 import {
   byDate,
   editionTitle,
@@ -26,7 +26,11 @@ import {
   type Metric,
   type Mode,
 } from '../lib/sport/metrics';
-import { impactFacts, impactFor, teamRatings } from '../lib/sport/ratings';
+import { teamRatings } from '../lib/sport/ratings';
+import { impactBoard } from '../lib/sport/impact';
+import { ImpactPanel } from './impact';
+import { elapsed } from '../lib/sport/game';
+import { sumTimes } from '../lib/sport/court';
 import {
   Athlete,
   Avatar,
@@ -139,7 +143,15 @@ export function Teams() {
                 <h2>{t.name}</h2>
                 <p>
                   {record
-                    ? '#' + record.rank + ' · ' + record.wins + 'W ' + record.draws + 'D ' + record.losses + 'L'
+                    ? '#' +
+                      record.rank +
+                      ' · ' +
+                      record.wins +
+                      'W ' +
+                      record.draws +
+                      'D ' +
+                      record.losses +
+                      'L'
                     : games.length + ' fixtures'}
                 </p>
               </a>
@@ -547,7 +559,16 @@ export const segments = [
   ['Attack', ['assists', 'feeds', 'feedAttempts', 'receives', 'secondPhase', 'attack']],
   [
     'Defence',
-    ['gains', 'intercepts', 'deflections', 'deflectionsWithGain', 'pickups', 'blocks', 'gainRatio', 'defence'],
+    [
+      'gains',
+      'intercepts',
+      'deflections',
+      'deflectionsWithGain',
+      'pickups',
+      'blocks',
+      'gainRatio',
+      'defence',
+    ],
   ],
   [
     'Possession and penalties',
@@ -565,7 +586,10 @@ export const segments = [
       'held',
     ],
   ],
-  ['Match time', ['games', 'minutes', 'quarters', 'wins', 'draws', 'losses', 'winRate', 'netPoints']],
+  [
+    'Match time',
+    ['games', 'minutes', 'plusMinus', 'quarters', 'wins', 'draws', 'losses', 'winRate', 'netPoints'],
+  ],
 ] satisfies [string, Metric[]][];
 
 export function specialities(p: Player): Metric[] {
@@ -579,9 +603,10 @@ function PlayerLog({ p, rows }: { p: Player; rows: StatRow[] }) {
   const { club, e } = useSite();
   const [category, setCategory] = useState('');
   const fields: Metric[] = category ? segments.find((s) => s[0] === category)![1] : specialities(p);
-  const columns = [...new Set<Metric>(['minutes', ...fields])].filter((k) =>
-    rows.some((row) => total([row], k) !== null),
-  );
+  const timed = !category && rows.some((row) => row.bibSeconds);
+  const columns = [
+    ...new Set<Metric>(['minutes', ...(!category ? ['plusMinus' as const] : []), ...fields]),
+  ].filter((k) => rows.some((row) => total([row], k) !== null));
   return (
     <section className="card">
       <div className="toolbar">
@@ -601,7 +626,7 @@ function PlayerLog({ p, rows }: { p: Player; rows: StatRow[] }) {
               <th>Opponent</th>
               <th>Result</th>
               {columns.map((k) => (
-                <th key={k}>{labels[k]}</th>
+                <th key={k}>{timed && k === 'minutes' ? 'Time' : k === 'plusMinus' ? '+/−' : labels[k]}</th>
               ))}
             </tr>
           </thead>
@@ -626,7 +651,13 @@ function PlayerLog({ p, rows }: { p: Player; rows: StatRow[] }) {
                     </a>
                   </td>
                   {columns.map((k) => (
-                    <td key={k}>{show(total([row], k), k)}</td>
+                    <td key={k}>
+                      {timed && k === 'minutes'
+                        ? row.bibSeconds
+                          ? elapsed(sumTimes(row.bibSeconds))
+                          : '–'
+                        : show(total([row], k), k)}
+                    </td>
                   ))}
                 </tr>
               );
@@ -636,6 +667,8 @@ function PlayerLog({ p, rows }: { p: Player; rows: StatRow[] }) {
       </div>
       <p className="caption">
         Scores show {shortTeam(club(p.team))} first. Open any opponent to see the box score.
+        {timed &&
+          ' Time and plus-minus use verified minutes and seconds. Select Match time for official whole minutes.'}
       </p>
     </section>
   );
@@ -655,19 +688,16 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
   }));
   const impact = useMemo(
     () =>
-      impactFor(
-        impactFacts(
-          e,
-          d.players.filter((x) => x.edition === e.id),
-          all,
-        ),
-        p,
-      ),
-    [d, e, p, all],
+      impactBoard(
+        d.players.filter((x) => x.edition === e.id),
+        all,
+      ).get(p.id),
+    [d, e.id, p.id, all],
   );
   const rank = rankRows(all, measure).find((x) => x.id === p.id);
   return (
     <>
+      <ImpactPanel result={impact} appearances={rows.length} />
       <div className="pair-grid">
         <section className="card form-chart">
           <div className="toolbar">
@@ -691,7 +721,17 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
             )}
           </div>
           <StatBars series={series} metric={measure} />
-          {metricNotes[measure] && <p className="caption">{metricNotes[measure]}</p>}
+          {metricNotes[measure] && (
+            <p className="caption">
+              {metricNotes[measure]}
+              {measure === 'plusMinus' &&
+                ' Covers ' +
+                  rows.filter((r) => r.values.plusMinus != null).length +
+                  ' of ' +
+                  rows.length +
+                  ' matches.'}
+            </p>
+          )}
         </section>
         <section className="card">
           <div className="toolbar">
@@ -712,31 +752,15 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
               : mode === 'per60'
                 ? 'Rates per 60 minutes'
                 : 'Averages per appearance'}{' '}
-            over {rows.length} {rows.length === 1 ? 'match' : 'matches'}. Percentages use all recorded attempts.
+            over {rows.length} {rows.length === 1 ? 'match' : 'matches'}. Percentages use all recorded
+            attempts.
           </p>
         </section>
       </div>
       <section className="card">
         <div className="toolbar">
           <h2>All stats</h2>
-          <a href={link('rankings') + '?metric=centrepass_impact'} className="more-link">
-            Impact rankings
-            <ArrowUpRight size={17} />
-          </a>
         </div>
-        <p className="impact-summary">
-          <Star size={19} fill="currentColor" /> CentrePass Impact
-          <b>{show(impact.value, undefined, 2)}</b>
-          <span>
-            {impact.percentile !== null
-              ? 'Top ' +
-                Math.max(1, Math.ceil(100 - impact.percentile)) +
-                '% of ' +
-                impact.positionGroup.toLowerCase().replace('midcourt', 'midcourt player') +
-                's'
-              : 'Requires 30 minutes of court time'}
-          </span>
-        </p>
         {segments.map(([name, fields]) => (
           <details className="stat-fold" key={name}>
             <summary>
@@ -774,7 +798,7 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
         ))}
         <p className="caption">
           Best shows the highest single-match figure in each category.{' '}
-          <a href="/about">How CentrePass Impact works</a>
+          <a href="/about#impact">How CentrePass Impact works</a>
         </p>
       </section>
       <PlayerLog p={p} rows={rows} />
@@ -800,7 +824,7 @@ export function PlayerPage() {
           <SummaryStrip
             stats={[
               ['Matches', rows.length],
-              ['Minutes', show(total(rows, 'minutes'))],
+              ['Official minutes', show(total(rows, 'minutes'))],
               ...keyStats.map((k) => [labels[k], show(total(rows, k), k)] as [string, string]),
               ['Net Points', show(total(rows, 'netPoints'))],
             ]}

@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { editionTitle, isResult } from '../lib/sport/data';
+import { priorMinutes, ratingMinimum } from '../lib/sport/impact';
 import { useSite } from './context';
 import { EditionMark } from './common';
 
@@ -14,7 +15,8 @@ export function About() {
       <section className="card">
         <h2>What’s covered</h2>
         <p>
-          Choose a competition and season before browsing. Each match shows its own source and available detail.
+          Choose a competition and season before browsing. Each match shows its own source and available
+          detail.
         </p>
         <div className="coverage">
           {d.editions.map((e) => {
@@ -24,6 +26,9 @@ export function About() {
             const summary = [
               finished.length ? finished.length + ' results' : null,
               boxes.length ? boxes.length + ' player box scores' : null,
+              boxes.length
+                ? boxes.filter((m) => m.caps.PLUS_MINUS === 'AVAILABLE').length + ' with verified court time'
+                : null,
               games.length > finished.length ? games.length - finished.length + ' other fixtures' : null,
             ]
               .filter(Boolean)
@@ -49,9 +54,9 @@ export function About() {
         </div>
         <p>
           Scores and player reports come from published competition data, including Champion Data for Super
-          Netball and the international series. Glasgow has results, pools and squad lists. A squad place alone
-          doesn’t prove that a player took the court. We leave a position blank when we can’t verify it. For the
-          late change to England’s squad, see{' '}
+          Netball and the international series. Glasgow has results, pools and squad lists. A squad place
+          alone doesn’t prove that a player took the court. We leave a position blank when we can’t verify it.
+          For the late change to England’s squad, see{' '}
           <a
             href="https://teamengland.org/news/clark-ready-to-seize-her-commonwealth-chance"
             rel="noreferrer"
@@ -62,9 +67,9 @@ export function About() {
           .
         </p>
         <p>
-          We check final scores against team points, player points and the scoring sequence where those reports
-          are available. Corrections can change historic results. On match day, live figures are provisional and
-          can lag behind the venue.
+          We check final scores against team points, player points and the scoring sequence where those
+          reports are available. Corrections can change historic results. On match day, live figures are
+          provisional and can lag behind the venue.
         </p>
       </section>
       <section className="card">
@@ -102,35 +107,27 @@ export function About() {
           <div>
             <dt>Appearances</dt>
             <dd>
-              A player needs recorded minutes to count as having played. Per-match stats use those appearances.
-              Per 60 converts a total to an hour of court time.
+              A player needs recorded minutes to count as having played. Per-match stats use those
+              appearances. Per 60 converts a total to an hour of court time.
             </dd>
           </div>
           <div>
             <dt>Rankings</dt>
             <dd>
-              Rankings include published final results and finals. Tied figures share a rank. The Super Netball
-              ladder uses regular-season points, and pool standings use pool matches only.
+              Rankings include published final results and finals. Tied figures share a rank. The Super
+              Netball ladder uses regular-season points, and pool standings use pool matches only.
             </dd>
           </div>
           <div>
             <dt>Coverage</dt>
             <dd>
-              A dash means the figure is missing or can’t be calculated. Career and all-season queries cover the
-              editions listed here. Each competition can support different stats.
+              A dash means the figure is missing or can’t be calculated. Career and all-season queries cover
+              the editions listed here. Each competition can support different stats.
             </dd>
           </div>
           <div>
             <dt>Net Points</dt>
             <dd>Champion Data supplies this performance measure. Negative scores are possible.</dd>
-          </div>
-          <div>
-            <dt>CentrePass Impact</dt>
-            <dd>
-              We compare a player’s per-60 contributions with others in the same position group. Shooting,
-              midcourt and defensive roles have different weights. Small samples move closer to the average of
-              50. Ratings need at least 30 minutes.
-            </dd>
           </div>
           <div>
             <dt>Power ratings</dt>
@@ -142,17 +139,85 @@ export function About() {
           </div>
         </dl>
       </section>
+      <section className="card" id="impact">
+        <h2>CentrePass Impact</h2>
+        <p>
+          How did a player perform for the positions they played? The benchmark is 50. A higher score means
+          stronger recorded contributions for that mix of positions in the same competition.
+        </p>
+        <dl className="definitions">
+          <div>
+            <dt>Time on court</dt>
+            <dd>
+              We follow starting bibs, substitutions and position switches to the second, including extra
+              time. If lineups, times or scoring disagree, the whole match drops out of these calculations.
+              Official box scores still show rounded minutes.
+            </dd>
+          </div>
+          <div>
+            <dt>Short appearances</dt>
+            <dd>
+              Players need {ratingMinimum} verified minutes to enter the rankings or set the benchmark. We
+              multiply each player’s difference from 50 by minutes ÷ (minutes + {priorMinutes}). At 30
+              minutes, about 11% of the difference counts. At 60 minutes, 20% counts. At {priorMinutes}{' '}
+              minutes, half counts.
+            </dd>
+          </div>
+          <div>
+            <dt>Attack and defence</dt>
+            <dd>
+              Attack credits points, assists, other feeds and centre pass receives. Misses and turnovers
+              reduce it. Defence credits gains and pickups and deducts penalties. Rebounds are split by
+              shooting and non-shooting time. We count an intercept within gains and a Super Shot as two
+              points. Zero attempts carry no shooting accuracy penalty.
+            </dd>
+          </div>
+          <div>
+            <dt>Overall rating</dt>
+            <dd>
+              We combine the weighted actions before comparing a player’s per-60 rate with the rates expected
+              for their time in all seven positions. The comparison is weighted by court time. Each rating is
+              capped at three standard deviations either side of the benchmark before the minutes adjustment.
+            </dd>
+          </div>
+          <div>
+            <dt>Raw plus-minus</dt>
+            <dd>
+              Team points scored minus points conceded while on court. A five-minute spell in which the
+              opponents score eight unanswered points gives −8. It stays −8 in the match log and never goes
+              into the individual rating.
+            </dd>
+          </div>
+          <div>
+            <dt>Adjusted plus-minus</dt>
+            <dd>
+              This experimental estimate measures the scoring margin associated with a player per 60 minutes,
+              accounting for clubs, teammates, opponents and home court. Short spells carry less weight.
+              Players need 120 verified minutes in at least three matches of a completed league with at least
+              20 verified games and four clubs. Lineups that rarely change make individual contributions hard
+              to separate.
+            </dd>
+          </div>
+        </dl>
+        <p>
+          Version 2 uses action weights fitted to 2025 Super Netball quarters and checked against 2026. We
+          chose {priorMinutes} minutes by comparing earlier ratings with later individual performances in
+          2025. The same weights apply to shorter series, where there is less evidence. Neither plus-minus
+          figure changes the individual rating. Off-ball work can go unrecorded. Ratings describe past
+          performances and cannot tell us what would have happened if someone else had played.
+        </p>
+      </section>
       <section className="card">
         <h2>How answers work</h2>
         <p>
-          Ask about a player, team, match or competition. Add a year, a quarter, an opponent or a window such as
-          the last three games. If you leave out the competition, we start with the one you’re browsing.
+          Ask about a player, team, match or competition. Add a year, a quarter, an opponent or a window such
+          as the last three games. If you leave out the competition, we start with the one you’re browsing.
         </p>
         <p>
           CentrePass looks up known names and statistics first. If the wording is unfamiliar, an AI model may
           suggest a matching stat. The app checks that suggestion against the available columns and calculates
-          results from the reports. If a question has multiple meanings, check the stat, competition and filters
-          above the answer.
+          results from the reports. If a question has multiple meanings, check the stat, competition and
+          filters above the answer.
         </p>
         <a className="solid" href={link('explore')}>
           Ask CentrePass <ArrowUpRight size={18} />
@@ -167,17 +232,18 @@ export function About() {
         </p>
         <p>
           Cloudflare serves the site and limits repeated requests. For unfamiliar questions, we replace
-          recognised player and team names with generic labels before sending the wording to Cloudflare Workers
-          AI. Keep private information out of questions. A shared answer link includes the question itself.
+          recognised player and team names with generic labels before sending the wording to Cloudflare
+          Workers AI. Keep private information out of questions. A shared answer link includes the question
+          itself.
         </p>
         <p>
-          Reminders are saved to your account. Download the calendar event for a timed alert from your calendar
-          app. Check the fixture again if the schedule changes.
+          Reminders are saved to your account. Download the calendar event for a timed alert from your
+          calendar app. Check the fixture again if the schedule changes.
         </p>
         <p>
           Club marks and player images belong to their respective owners. Images may load from Netball
-          Australia, TheSportsDB or Wikimedia. Where supplied, individual credits and licences appear on player
-          profiles.
+          Australia, TheSportsDB or Wikimedia. Where supplied, individual credits and licences appear on
+          player profiles.
         </p>
       </section>
     </div>

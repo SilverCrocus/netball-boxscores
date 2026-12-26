@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { attachReports, publications, reportLines, timeline } from './reports';
 import type { Directory } from '../lib/sport/data';
-import { fields, isResult, unpack } from '../lib/sport/data';
+import { courtTimes, fields, isResult, unpack } from '../lib/sport/data';
 import { eventCalendar, lineupAt } from '../lib/sport/game';
 import type { ProviderSummary, ProviderTimeline } from '../lib/sport/provider';
 import { type ShotIndex, shotsInWindow } from '../lib/sport/segments';
@@ -28,7 +28,8 @@ describe('Released match data', () => {
     const dates = new Set<string>();
     const errors: string[] = [];
     let extra = 0,
-      finished = 0;
+      finished = 0,
+      verifiedCourts = 0;
     for (const e of full.editions) {
       const games = full.matches.filter((m) => m.edition === e.id).filter(isResult);
       if (!games.length) continue;
@@ -55,9 +56,43 @@ describe('Released match data', () => {
         check(JSON.stringify(data.shots) === JSON.stringify(attempts[match.game!]), 'clock index');
         check(JSON.stringify(data.lines) === JSON.stringify(summary[match.game!]), 'match summary');
         check(
-          output.lines?.every((wire) => wire.length === fields.length + 3),
+          output.lines?.every(
+            (wire) => wire.length === fields.length + 3 + (unpack(wire).plusMinus === null ? 0 : 7),
+          ),
           'stat width',
         );
+        check(
+          output.periods?.flat().every((row) => unpack(row).plusMinus === null && !courtTimes(row)) === true,
+          'no period extrapolation',
+        );
+        if (match.caps.PLUS_MINUS) {
+          verifiedCourts++;
+          for (const side of [match.home, match.away]) {
+            const playing = output.lines!.filter(
+              (row) => row[1] === side && row[2] && (unpack(row).minutes ?? 0) > 0,
+            );
+            const sign = side === match.home ? 1 : -1;
+            check(
+              playing.every((row) => courtTimes(row) && unpack(row).plusMinus !== null),
+              'every appearance has time and a result',
+            );
+            check(
+              playing.reduce((n, row) => n + unpack(row).plusMinus!, 0) === sign * 7 * (match.hs - match.aws),
+              'plus-minus conservation',
+            );
+            for (let i = 0; i < 7; i++) {
+              check(
+                playing.reduce((n, row) => n + courtTimes(row)![i], 0) ===
+                  data.lengths.reduce((s, v) => s + v, 0),
+                'bib time conservation',
+              );
+            }
+          }
+        } else
+          check(
+            output.lines!.every((row) => unpack(row).plusMinus === null && !courtTimes(row)),
+            'withheld ambiguous score',
+          );
         check(
           output.flow?.every(([, , , , , p, t]) => p && t),
           'scorer identity',
@@ -78,6 +113,7 @@ describe('Released match data', () => {
       }
     }
     expect(errors).toEqual([]);
+    expect(verifiedCourts).toBeGreaterThanOrEqual(128);
     expect(extra).toBeGreaterThanOrEqual(2);
     expect(finished).toBeGreaterThanOrEqual(134);
   });
@@ -145,6 +181,7 @@ describe('Visibility gates', () => {
       delete m.caps.LINEUPS;
       delete m.caps.SUBSTITUTIONS;
       delete m.caps.MATCH_EVENTS;
+      delete m.caps.PLUS_MINUS;
     }
     return d;
   }
@@ -153,6 +190,23 @@ describe('Visibility gates', () => {
     expect(d.editions).toEqual([]);
     expect(d.matches).toEqual([]);
     expect(d.players).toEqual([]);
+  });
+  it('withdraws the season estimate and the affected time without publishing raw lineup changes', () => {
+    const d = linked();
+    for (const m of d.matches) m.caps.MATCH_EVENTS = 'AVAILABLE';
+    attachReports(d, [league]);
+    const game = d.matches.find((m) => m.caps.PLUS_MINUS)!;
+    expect(d.players.some((p) => p.adjusted != null)).toBe(true);
+    const detail = read<ProviderTimeline>('m-' + game.game);
+    const initial = timeline(d, d.editions[0], game, detail);
+    expect(initial.lines?.some(courtTimes)).toBe(true);
+    expect(initial.starters).toBeUndefined();
+    expect(initial.events).toBeNull();
+    game.caps.MATCH_EVENTS = 'PARTIAL';
+    attachReports(d, [league]);
+    expect(game.caps.PLUS_MINUS).toBeUndefined();
+    expect(timeline(d, d.editions[0], game, detail).lines?.some(courtTimes)).toBe(false);
+    expect(d.players.some((p) => p.adjusted != null)).toBe(false);
   });
   it('rejects a stale, corrected, mismatched or unavailable database result', () => {
     const d = linked();
@@ -213,6 +267,8 @@ describe('Visibility gates', () => {
     const report = timeline(d, d.editions[0], m, { ...data, starters: [[801, 1, 'GS']] });
     expect(report.starters).toBeUndefined();
     expect(report.events).toBeNull();
-    expect(report.lines!.map(unpack).every((line) => line.netPoints === null && line.twos === null)).toBe(true);
+    expect(report.lines!.map(unpack).every((line) => line.netPoints === null && line.twos === null)).toBe(
+      true,
+    );
   });
 });

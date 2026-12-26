@@ -1,5 +1,6 @@
 import type { CDFixtureMatch, CDRawMatchInfo, CDRawScoreFlowEntry } from '../../types/champion-data';
-import { fields, type Field, type Measures, type Quarter } from './data';
+import { sourceFields as fields, type Measures, type Quarter } from './data';
+import type { CourtGame } from './court';
 
 export type ProviderMatch = {
   id: number;
@@ -31,6 +32,8 @@ export type ProviderLine = [team: number, player: number | null, ...values: Meas
 export type ReportIndex = ProviderEdition & {
   games: ProviderMatch[];
   athletes: ProviderAthlete[];
+  court?: Record<number, CourtGame>;
+  adjusted?: Record<number, number>;
 };
 export type ProviderSummary = Record<string, ProviderLine[]>;
 export type ProviderTimeline = {
@@ -77,7 +80,7 @@ export type ProviderData = {
   };
 };
 
-const sourceFields: Record<Field, string> = {
+const sourceFields: Record<(typeof fields)[number], string> = {
   goals: 'goals',
   attempts: 'goalAttempts',
   points: 'points',
@@ -190,7 +193,9 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
   const teams = d.teamStats.team;
   const players = d.playerStats.player;
   const changes = d.playerSubs?.player ?? [];
-  const flow = [...d.scoreFlow.score].sort((a, b) => a.period - b.period || a.periodSeconds - b.periodSeconds);
+  const flow = [...d.scoreFlow.score].sort(
+    (a, b) => a.period - b.period || a.periodSeconds - b.periodSeconds,
+  );
   if (
     teams.length !== 2 ||
     new Set(players.map((p) => p.playerId)).size !== players.length ||
@@ -205,7 +210,12 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
       row.currentPositionCode,
       ...changes.filter((s) => s.playerId === p.playerId).map((s) => s.toPos),
     ].find((value) => value && /^(?:GS|GA|WA|C|WD|GD|GK)$/.test(value));
-    return [p.playerId, row.squadId, (p.firstname.trim() + ' ' + p.surname.trim()).normalize('NFC'), bib ?? ''];
+    return [
+      p.playerId,
+      row.squadId,
+      (p.firstname.trim() + ' ' + p.surname.trim()).normalize('NFC'),
+      bib ?? '',
+    ];
   });
   const durations = d.periodInfo?.qtr ?? [];
   if (match.status === 'COMPLETED' && (durations.length < 4 || durations.length > 6))
@@ -313,7 +323,9 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
     for (const [i, rows] of periods.entries()) {
       for (const [index, id] of [match.home, match.away].entries()) {
         const expected = quarters[i][index + 1];
-        const players = rows.filter((r) => r[0] === id && r[1] !== null).reduce((n, r) => n + Number(r[4]), 0);
+        const players = rows
+          .filter((r) => r[0] === id && r[1] !== null)
+          .reduce((n, r) => n + Number(r[4]), 0);
         if (rows.find((r) => r[0] === id && r[1] === null)?.[4] !== expected || players !== expected) {
           throw new Error('Period points disagree');
         }

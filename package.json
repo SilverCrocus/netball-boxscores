@@ -40,6 +40,7 @@
     "deploy:cloudflare": "cf deploy",
     "test:account": "tsx scripts/edge/check-account.ts",
     "edge:provision": "tsx scripts/edge/provision.ts",
+    "impact:validate": "tsx scripts/edge/validate-impact.ts",
     "results:refresh": "tsx scripts/edge/refresh-results.ts",
     "profile:d1": "tsx scripts/edge/d1-profile.ts",
     "test:site": "tsx scripts/edge/check-site.ts"

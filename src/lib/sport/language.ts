@@ -3,7 +3,12 @@ import { labels, type Metric } from './metrics';
 import type { Directory, Edition, Player, Team } from './data';
 
 export function words(input: string) {
-  return normalizeStatQuestion(input.replace(/['’]s\b/gi, '').replace(/[–—]/g, ' '))
+  return normalizeStatQuestion(
+    input
+      .replace(/±|\+\s*\/?\s*[-−–]/g, ' plus minus ')
+      .replace(/['’]s\b/gi, '')
+      .replace(/[–—]/g, ' '),
+  )
     .replace(/[-+]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -26,6 +31,7 @@ const vocabulary: Partial<Record<Metric, string>> = {
     'attempts|attempt|shots attempted|shots taken|shot attempts|shots|goal attempt|shot volume|shooting volume',
   assists:
     'assists|assist|goal assist|assisted goals|feeds resulting in goals|goals assisted|dimes|set up the most goals',
+  plusMinus: 'plus minus|plusminus|on court point differential|on court margin',
   netPoints: 'net point|netpoints|net pts|netball points|netpts|np',
   intercepts: 'intercept|interception|interceptions|intercepted|ints|intercepted passes|steals',
   gains: 'gain|ball gains|possessions gained',
@@ -132,7 +138,8 @@ function find<T extends { id: string }>(q: string, items: T[], names: (item: T) 
   for (const item of matches) {
     if (
       chosen.some(
-        (c) => c.item.id === item.item.id || (c.start < item.end && c.end > item.start && c.word !== item.word),
+        (c) =>
+          c.item.id === item.item.id || (c.start < item.end && c.end > item.start && c.word !== item.word),
       )
     )
       continue;
@@ -215,7 +222,9 @@ export function chooseEdition(d: Directory, active: Edition, q: string, teams: F
     teams.every((t) => d.entries.some((x) => x.edition === e.id && x.team === t.item.id));
   let series = explicit ?? (eligible(active) ? active.series : bilateral);
   if (!series && teams.length) {
-    const candidates = d.editions.filter((e) => eligible(e) && (!seasons.length || seasons.includes(e.season)));
+    const candidates = d.editions.filter(
+      (e) => eligible(e) && (!seasons.length || seasons.includes(e.season)),
+    );
     const stat = /goals|points|assists|stats|intercepts|feeds|gains|scored/.test(q);
     series =
       (stat

@@ -58,6 +58,7 @@ export class Sports extends Backend {
         markVerified(m, feed.kind === 'LEAGUE');
         m.caps.MATCH_EVENTS = 'AVAILABLE';
         m.caps.SUBSTITUTIONS = 'AVAILABLE';
+        if (report.court && m.status === 'COMPLETED') m.caps.PLUS_MINUS = 'AVAILABLE';
         if (report.lineups) m.caps.LINEUPS = 'AVAILABLE';
         if (m.status === 'LIVE') for (const key of Object.keys(m.caps)) m.caps[key] = 'PROVISIONAL';
       }
@@ -82,7 +83,7 @@ export class Sports extends Backend {
         const fact = this.recent.facts.get(id);
         if (fact) reports[id] = quarter ? (details?.get(id)?.periods[quarter - 1] ?? []) : fact.lines;
       }
-      result = reportLines(d, e, reports);
+      result = reportLines(d, e, reports, !quarter);
     }
     if (
       !quarter &&
@@ -117,7 +118,7 @@ export class Sports extends Backend {
       const source = game.liveSource ? live.get(id)?.shots : shots[id];
       if (source) data[id] = shotsInWindow(source, segment, e.doubles);
     }
-    return reportLines(d, e, data);
+    return reportLines(d, e, data, false);
   }
   async detail(m: Fixture): Promise<Timeline> {
     const d = await this.data();

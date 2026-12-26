@@ -1,3 +1,4 @@
+import { blankTimes, primaryBib, type CourtGame } from '../lib/sport/court';
 import { glasgowSquads } from './glasgow';
 import { connectRosters } from './rosters';
 import reportIndex from '../../data/results/index.json';
@@ -11,6 +12,7 @@ import type {
 import {
   byDate,
   fields,
+  sourceFields,
   isResult,
   type Directory,
   type Edition,
@@ -22,7 +24,15 @@ import {
 } from '../lib/sport/data';
 import { calculateStandings } from '../lib/sport/standings';
 
-export const publications = reportIndex as ReportIndex[];
+// The no-time-series aggregates travel with this request's verified fixtures.
+// A symbol keeps them out of directory JSON, SSR and public match listings.
+const court = Symbol('court');
+type CourtFixture = Fixture & { [court]?: CourtGame };
+// Static JSON widens tuples to arrays and infers absent game keys as
+// undefined. The release validator replays every report and checks exact
+// equality before publication. Keep the type assertion at this boundary.
+const archive: unknown = reportIndex;
+export const publications = archive as ReportIndex[];
 const participants: Record<number, [string, string, string, string, string[]]> = {
   801: [
     'Adelaide Thunderbirds',
@@ -116,7 +126,10 @@ function canSupplement(m: Fixture, doubles: boolean) {
   const allowed = (field: string) =>
     m.caps[field] === 'AVAILABLE' || (m.caps[field] === 'PARTIAL' && m.editionPartial?.includes(field));
   return (
-    m.caps.FINAL_SCORE === 'AVAILABLE' && reportFields.every(allowed) && (!doubles || allowed('SUPER_SHOTS'))
+    m.caps.FINAL_SCORE === 'AVAILABLE' &&
+    (!m.caps.PLUS_MINUS || m.caps.PLUS_MINUS === 'AVAILABLE') &&
+    reportFields.every(allowed) &&
+    (!doubles || allowed('SUPER_SHOTS'))
   );
 }
 export function markVerified(m: Fixture, doubles: boolean) {
@@ -155,8 +168,21 @@ export function attachReports(d: Directory, indexes = publications): Directory {
     const linked = !e.id.startsWith('feed-');
     e.source = pack.source;
     e.provider = pack.feeds;
+    // A reused directory may lose a match, coverage permission or full
+    // season eligibility. Never carry derived figures through that change.
+    if (linked) {
+      for (const p of d.players) if (p.edition === e.id) delete p.adjusted;
+      for (const m of d.matches)
+        if (m.edition === e.id) {
+          delete m.caps.PLUS_MINUS;
+          delete (m as CourtFixture)[court];
+          delete m.verified;
+        }
+    }
     const squads = new Map<number, Team>();
     const usable = new Set<number>();
+    const seconds = new Map<number, number[]>();
+    let completeFit = true;
     for (const game of pack.games) {
       let m: Fixture;
       if (linked) {
@@ -190,8 +216,28 @@ export function attachReports(d: Directory, indexes = publications): Directory {
           m.caps.SUBSTITUTIONS = 'AVAILABLE';
         }
         usable.add(game.id);
+        const performance = pack.court?.[game.id];
+        if (performance) {
+          // Derive player box-score figures only. Keep the raw starters and
+          // substitution feed subject to the separate match coverage policy.
+          const allowed =
+            m.caps.MATCH_EVENTS === 'AVAILABLE' ||
+            (m.caps.MATCH_EVENTS === 'PARTIAL' && m.editionPartial?.includes('MATCH_EVENTS'));
+          if (!allowed) completeFit = false;
+          else {
+            (m as CourtFixture)[court] = performance;
+            m.caps.PLUS_MINUS = 'AVAILABLE';
+            for (const [id, line] of Object.entries(performance)) {
+              const total = seconds.get(+id) ?? blankTimes();
+              for (let i = 0; i < total.length; i++) total[i] += line[i + 1];
+              seconds.set(+id, total);
+            }
+          }
+        }
       }
     }
+    const allowEstimate =
+      completeFit && usable.size === pack.games.length && !pack.games.some((g) => g.status !== 'COMPLETED');
     if (!linked) {
       for (const team of squads.values()) d.entries.push({ edition: e.id, team: team.id });
       d.standings.push(...calculateStandings(d, e));
@@ -202,8 +248,13 @@ export function attachReports(d: Directory, indexes = publications): Directory {
     for (const [id, squad, name, position] of pack.athletes) {
       const team = squads.get(squad);
       if (!team) continue;
+      const role = primaryBib(seconds.get(id) ?? []);
+      const adjusted = allowEstimate ? pack.adjusted?.[id] : undefined;
       const existing = members.get(id);
       if (existing) {
+        if (role) existing.position = role;
+        if (adjusted != null) existing.adjusted = adjusted;
+        else delete existing.adjusted;
         if (existing.name !== name && !existing.aliases.includes(name)) existing.aliases.push(name);
         continue;
       }
@@ -217,7 +268,8 @@ export function attachReports(d: Directory, indexes = publications): Directory {
         edition: e.id,
         name,
         aliases: prior && prior.name !== name ? [prior.name] : [],
-        position: position || prior?.position || '',
+        position: role || position || prior?.position || '',
+        adjusted,
         photoUrl: prior?.photoUrl,
         photoCredit: prior?.photoCredit,
         photoLicense: prior?.photoLicense,
@@ -256,7 +308,7 @@ export function idMap(d: Directory, e: Edition) {
   const players = new Map(d.players.filter((p) => p.edition === e.id).map((p) => [p.providerId, p.id]));
   const team = (id: number) => teams.get(id);
   const person = (id: number) => players.get(id) ?? null;
-  function convert(m: Fixture, rows: ProviderLine[]): WireLine[] {
+  function convert(m: CourtFixture, rows: ProviderLine[], fullMatch = false): WireLine[] {
     const lines: WireLine[] = [];
     for (const raw of rows) {
       const s = raw[0],
@@ -268,7 +320,20 @@ export function idMap(d: Directory, e: Edition) {
       // Create a fresh wire record so capability masking never edits the
       // provider's original match report.
       const line: WireLine = [m.id, t, player];
-      for (let i = 2; i < raw.length; i++) line.push(raw[i]);
+      for (let i = 2; i < sourceFields.length + 2; i++) line.push(raw[i] ?? null);
+      const extra =
+        fullMatch &&
+        p !== null &&
+        m.verified &&
+        isResult(m) &&
+        m.caps.PLUS_MINUS === 'AVAILABLE' &&
+        m.caps.SCORE_FLOW === 'AVAILABLE' &&
+        m.caps.PERIOD_SCORES === 'AVAILABLE' &&
+        m.caps.PLAYER_BOX_SCORE === 'AVAILABLE'
+          ? (m as CourtFixture)[court]?.[p]
+          : undefined;
+      if (extra) line.push(...extra);
+      else line.push(null);
       if (!m.caps.NET_POINTS) line[3 + fields.indexOf('netPoints')] = null;
       if (!m.caps.SUPER_SHOTS) {
         line[3 + fields.indexOf('twos')] = null;
@@ -281,10 +346,15 @@ export function idMap(d: Directory, e: Edition) {
   return { team, person, convert };
 }
 
-export function reportLines(d: Directory, e: Edition, reports: ProviderSummary): WireLine[] {
+export function reportLines(
+  d: Directory,
+  e: Edition,
+  reports: ProviderSummary,
+  fullMatch = true,
+): WireLine[] {
   const { convert } = idMap(d, e);
   const matches = d.matches.filter((m) => m.edition === e.id && m.verified && isResult(m));
-  return matches.flatMap((m) => convert(m, reports[m.game!] ?? []));
+  return matches.flatMap((m) => convert(m, reports[m.game!] ?? [], fullMatch));
 }
 
 export function timeline(d: Directory, e: Edition, m: Fixture, detail: ProviderTimeline): Timeline {
@@ -313,7 +383,7 @@ export function timeline(d: Directory, e: Edition, m: Fixture, detail: ProviderT
         : null,
     periods: m.caps.PERIOD_SCORES ? detail.periods.map((rows) => ids.convert(m, rows)) : undefined,
     lengths: m.caps.PERIOD_SCORES ? detail.lengths : undefined,
-    lines: ids.convert(m, detail.lines),
+    lines: ids.convert(m, detail.lines, true),
     starters:
       (m.caps.LINEUPS === 'AVAILABLE' ||
         (m.liveSource && m.status === 'LIVE' && m.caps.LINEUPS === 'PROVISIONAL')) &&
