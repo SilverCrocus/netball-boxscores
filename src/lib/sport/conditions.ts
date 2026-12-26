@@ -49,6 +49,14 @@ export function thresholdFor(q: string, metrics: Metric[]): Threshold | undefine
     if (!metric) continue;
     return { metric, comparator: comparators[m[1] as keyof typeof comparators], amount: Number(m[2]) };
   }
+  if (
+    /\b(?:in (?:a |one |any |a single )?(?:match|game|quarter|qtr)|how many times|how often|ever)\b/.test(q)
+  ) {
+    const exact = q.match(
+      /\b(?:recorded|record|score|scored|made|make|took|take|had|have|shoot|shot) (\d{1,3}) (goals?|points?|intercepts?|assists?|gains?|rebounds?|super shots?)\b/,
+    );
+    if (exact) return { metric: parseMetrics(exact[2])[0], comparator: 'eq', amount: Number(exact[1]) };
+  }
   const special = q.match(
     /\b(\d+) (goal|point|intercept|assist|gain|rebound|super shot)s? (?:matches|games|performances)\b/,
   );

@@ -258,17 +258,23 @@ export function idMap(d: Directory, e: Edition) {
   const person = (id: number) => players.get(id) ?? null;
   function convert(m: Fixture, rows: ProviderLine[]): WireLine[] {
     const lines: WireLine[] = [];
-    for (const [s, p, ...values] of rows) {
+    for (const raw of rows) {
+      const s = raw[0],
+        p = raw[1];
       const t = team(s);
       const player = p === null ? null : person(p);
       if (!t || (p !== null && !player) || (m.home !== t && m.away !== t)) continue;
       if ((player && !m.caps.PLAYER_BOX_SCORE) || (!player && !m.caps.TEAM_BOX_SCORE)) continue;
-      if (!m.caps.NET_POINTS) values[fields.indexOf('netPoints')] = null;
+      // Create a fresh wire record so capability masking never edits the
+      // provider's original match report.
+      const line: WireLine = [m.id, t, player];
+      for (let i = 2; i < raw.length; i++) line.push(raw[i]);
+      if (!m.caps.NET_POINTS) line[3 + fields.indexOf('netPoints')] = null;
       if (!m.caps.SUPER_SHOTS) {
-        values[fields.indexOf('twos')] = null;
-        values[fields.indexOf('twoAttempts')] = null;
+        line[3 + fields.indexOf('twos')] = null;
+        line[3 + fields.indexOf('twoAttempts')] = null;
       }
-      lines.push([m.id, t, player, ...values]);
+      lines.push(line);
     }
     return lines;
   }

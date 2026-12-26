@@ -1,13 +1,4 @@
-import {
-  byDate,
-  fields,
-  isResult,
-  unpack,
-  type Directory,
-  type Fixture,
-  type Line,
-  type WireLine,
-} from './data';
+import { byDate, fields, isResult, type Directory, type Fixture, type Field, type WireLine } from './data';
 
 export const labels = {
   goals: 'Goals',
@@ -71,6 +62,7 @@ export type Mode = 'total' | 'average' | 'per60' | 'perMinute' | 'best';
 export type Subject = 'player' | 'team';
 export type StatRow = {
   match: Fixture;
+  quarter?: number;
   id: string;
   team: string;
   player: string | null;
@@ -164,6 +156,23 @@ const ratio = (a: number | null, b: number | null, scale = 100) =>
 const sum = (a: (number | null)[]) =>
   a.every((x) => x !== null) ? (a as number[]).reduce((x, y) => x + y, 0) : null;
 
+const wireColumns = fields.map((key, index) => ({ key, offset: index + 3 }));
+const minuteColumn = 3 + fields.indexOf('minutes');
+const dependencies: Partial<Record<Metric, Field[]>> = {
+  singles: ['goals', 'twos'],
+  accuracy: ['goals', 'attempts'],
+  twoAccuracy: ['twos', 'twoAttempts'],
+  oneAccuracy: ['goals', 'twos', 'attempts', 'twoAttempts'],
+  gainRatio: ['gains', 'turnovers'],
+  attack: ['assists', 'feeds', 'receives'],
+  defence: ['gains', 'intercepts', 'deflections', 'rebounds', 'pickups'],
+};
+export type RowSelection = {
+  matches: ReadonlySet<string>;
+  players: string[];
+  metrics: Metric[];
+};
+
 export function buildRows(
   d: Directory,
   editionIds: string[],
@@ -171,13 +180,30 @@ export function buildRows(
   kind: Subject,
   period = false,
   shootingOnly = false,
+  selection?: RowSelection,
 ): StatRow[] {
   const selected = new Set(editionIds);
-  const matches = d.matches.filter((m) => selected.has(m.edition)).filter(isResult);
+  const matches = d.matches
+    .filter((m) => selected.has(m.edition) && (!selection || selection.matches.has(m.id)))
+    .filter(isResult)
+    .sort(byDate);
+  const order = new Map<Fixture, number>(matches.map((m, i) => [m, i]));
+  // Question responses select only the measurements they actually use.
+  // Team derivations still need the opponent's line, even for one team.
+  const wanted =
+    selection && kind === 'player'
+      ? new Set<Metric>([
+          'minutes',
+          'attempts',
+          'twoAttempts',
+          ...selection.metrics.flatMap((k) => [k, ...(dependencies[k] ?? [])]),
+        ])
+      : undefined;
+  const columns = wanted ? wireColumns.filter((c) => wanted.has(c.key)) : wireColumns;
   const byId = new Map(matches.map((m) => [m.id, m]));
   const rows: StatRow[] = [];
   const seen = new Set<string>();
-  function append(m: (typeof matches)[number], team: string, player: string | null, line?: Line) {
+  function append(m: (typeof matches)[number], team: string, player: string | null, line?: WireLine) {
     if (team !== m.home && team !== m.away) return;
     const key = m.id + ':' + (player ?? team);
     if (seen.has(key)) return;
@@ -199,10 +225,21 @@ export function buildRows(
       }
     }
     if (line) {
-      for (const k of fields) if (line[k] !== null && values[k] === undefined) values[k] = line[k];
-      if (line.goals !== null && line.twos !== null) values.singles = line.goals - line.twos;
-      values.attack = sum([line.assists, line.feeds, line.receives]);
-      values.defence = sum([line.gains, line.intercepts, line.deflections, line.rebounds, line.pickups]);
+      for (const { key, offset } of columns) {
+        const v = line[offset];
+        if (typeof v === 'number' && values[key] === undefined) values[key] = v;
+      }
+      if (values.goals != null && values.twos != null) values.singles = values.goals - values.twos;
+      if (!wanted || wanted.has('attack'))
+        values.attack = sum([values.assists ?? null, values.feeds ?? null, values.receives ?? null]);
+      if (!wanted || wanted.has('defence'))
+        values.defence = sum([
+          values.gains ?? null,
+          values.intercepts ?? null,
+          values.deflections ?? null,
+          values.rebounds ?? null,
+          values.pickups ?? null,
+        ]);
     }
     rows.push({
       match: m,
@@ -218,10 +255,11 @@ export function buildRows(
     if ((kind === 'player') !== Boolean(raw[2])) continue;
     const match = byId.get(raw[0]);
     if (!match) continue;
-    const line = unpack(raw);
+    if (selection?.players.length && (!raw[2] || !selection.players.includes(raw[2]))) continue;
     // A team list can include reserves who never took court.
-    if (line.player && !shootingOnly && (line.minutes == null || line.minutes <= 0)) continue;
-    append(match, line.team, line.player, line);
+    const minutes = raw[minuteColumn];
+    if (raw[2] && !shootingOnly && (typeof minutes !== 'number' || minutes <= 0)) continue;
+    append(match, raw[1], raw[2], raw);
   }
   if (kind === 'team' && !period)
     for (const match of matches) {
@@ -242,7 +280,7 @@ export function buildRows(
       if (ourPct !== null && theirPct !== null) r.values.shootingGap = ourPct - theirPct;
     }
   }
-  return rows.sort((a, b) => byDate(a.match, b.match));
+  return rows.sort((a, b) => order.get(a.match)! - order.get(b.match)!);
 }
 export function total(rows: StatRow[], key: Metric): number | null {
   if (!rows.length) return null;
@@ -302,31 +340,48 @@ export type ScoreOptions = {
 };
 export function rankRows(rows: StatRow[], key: Metric, options: ScoreOptions = {}): Group[] {
   const groups = new Map<string, StatRow[]>();
-  for (const r of rows) {
-    const k = options.single ? r.id + ':' + r.match.id : r.id;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k)!.push(r);
+  // A single-match leaderboard still needs to honour a first/last window
+  // per participant before splitting their rows into individual games.
+  if (options.single && options.last) {
+    const counts = new Map<string, number>();
+    const ordered = options.first ? [...rows].reverse() : rows;
+    rows = ordered.filter((r) => {
+      const played = (counts.get(r.id) ?? 0) + 1;
+      counts.set(r.id, played);
+      return played <= options.last!;
+    });
   }
+  // buildRows already emits one observation per appearance and split.
+  // Individual performances need no additional grouping or composite key.
+  if (!options.single)
+    for (const r of rows) {
+      if (!groups.has(r.id)) groups.set(r.id, []);
+      groups.get(r.id)!.push(r);
+    }
   const scores: Group[] = [];
-  for (const all of groups.values()) {
+  const samples = options.single ? rows.map((r) => [r]) : groups.values();
+  for (const all of samples) {
     const slice = options.last ? (options.first ? all.slice(-options.last) : all.slice(0, options.last)) : all;
     if (slice.length < (options.minimumGames ?? 1)) continue;
     if (options.minimumMinutes && (total(slice, 'minutes') ?? 0) < options.minimumMinutes) continue;
-    const attempts =
-      key === 'twoAccuracy'
-        ? total(slice, 'twoAttempts')
-        : key === 'oneAccuracy'
-          ? (total(slice, 'attempts') ?? 0) - (total(slice, 'twoAttempts') ?? 0)
-          : total(slice, 'attempts');
-    if (options.minimumAttempts && (attempts ?? 0) < options.minimumAttempts) continue;
+    if (options.minimumAttempts) {
+      const attempts =
+        key === 'twoAccuracy'
+          ? total(slice, 'twoAttempts')
+          : key === 'oneAccuracy'
+            ? (total(slice, 'attempts') ?? 0) - (total(slice, 'twoAttempts') ?? 0)
+            : total(slice, 'attempts');
+      if ((attempts ?? 0) < options.minimumAttempts) continue;
+    }
     const result = value(slice, key, options.mode);
     if (result !== null) scores.push({ id: slice[0].id, rows: slice, result, rank: 0 });
   }
+  const order = new Map([...new Set(scores.map((g) => g.rows[0].match))].sort(byDate).map((m, i) => [m, i]));
   scores.sort(
     (a, b) =>
       (options.ascending ? a.result - b.result : b.result - a.result) ||
       b.rows.length - a.rows.length ||
-      byDate(a.rows[0].match, b.rows[0].match) ||
+      order.get(a.rows[0].match)! - order.get(b.rows[0].match)! ||
       a.id.localeCompare(b.id),
   );
   for (let i = 0; i < scores.length; i++) {

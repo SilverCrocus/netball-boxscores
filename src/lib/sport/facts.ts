@@ -106,6 +106,24 @@ export function scoreFact(
   type Final = (typeof games)[number];
   const win = (m: Final) => (m.hs === m.aws ? undefined : m.hs > m.aws ? m.home : m.away);
   const score = (m: Final) => team(m.home) + ' ' + m.hs + '–' + m.aws + ' ' + team(m.away);
+  if (
+    /\b(?:made|reached|qualified for|making|through to|played in|in) (?:the )?finals\b|\bfinalists\b/.test(q) &&
+    /\b(?:which (?:teams?|clubs?|sides?)|who|list|finalists)\b/.test(q) &&
+    !/\b(?:won|scored?|lost|goals?|stats?|points?|intercepts?|assists?|gains?|grand|semi|preliminary|players?|most|highest)\b/.test(
+      q,
+    )
+  ) {
+    const finals = games.filter((m) => m.final || m.phase === 'SEMI_FINALS' || m.phase === 'MEDAL_MATCHES');
+    if (finals.length) {
+      const clubs = [...new Set(finals.flatMap((m) => [m.home, m.away]))];
+      return {
+        ...summary,
+        title: clubs.map(team).join(', '),
+        subtitle: clubs.length + ' teams in the finals',
+        matchIds: finals.map((m) => m.id),
+      };
+    }
+  }
   if (teams.length === 1) {
     const defeats =
       /\b(?:who|which (?:team|teams|countries|sides?)) (?:beat|defeated|has beaten|have beaten|knocked out|won against|won over)\b|\bwho did .+ lose to\b|\b(?:losses|defeats) (?:for|by)\b/.test(
@@ -190,6 +208,85 @@ export function scoreFact(
       matchIds: chosen.map((m) => m.id),
     };
   }
+}
+
+// In Super Netball a successful Super Shot counts as one goal and two
+// points. Combined goals and combined scoreboard points can lead to
+// different record holders, even over exactly the same matches.
+export function matchMeasure(q: string, metrics: Metric[]) {
+  if (/\b(?:players?|individual|by a team|single team|team score|which team|who|averag\w*)\b/.test(q)) return;
+  if (
+    /\b(?:closest|tightest|narrowest|most one sided) (?:game|match|test)\b|\b(?:smallest|narrowest|slimmest) (?:winning )?margin\b|\b(?:which|what) (?:game|match|test) (?:had|saw|has) (?:the )?(?:biggest|largest|smallest) (?:winning )?margin\b/.test(
+      q,
+    )
+  )
+    return 'margin';
+  if (
+    /\b(?:highest|lowest|high|low|top) scoring (?:game|match|test)\b|\b(?:highest|lowest|biggest|largest) combined score\b/.test(
+      q,
+    )
+  )
+    return 'points';
+  if (metrics.length !== 1) return;
+  if (
+    /\b(?:which|what) (?:game|test|match) (?:had|saw|has) (?:the )?(?:most|fewest|least|highest|lowest)\b|\b(?:most|fewest|least|highest|lowest) (?:total |combined ).+ (?:in|from) (?:any |a |one |a single )?(?:game|test|match)\b|\b(?:most|fewest|least) .+ (?:in|from) (?:any |a |one |a single )?(?:game|test|match) (?:combined|by both teams)\b/.test(
+      q,
+    )
+  )
+    return metrics[0];
+}
+
+export function matchLeaders(
+  d: Directory,
+  editionIds: string[],
+  scope: string,
+  matches: Fixture[],
+  rows: StatRow[],
+  metric: Metric,
+  ascending: boolean,
+): GameAnswer | Help {
+  const values = new Map<string, StatRow[]>();
+  for (const row of rows) {
+    const id = row.match.id;
+    if (!values.has(id)) values.set(id, []);
+    values.get(id)!.push(row);
+  }
+  const results: { game: Fixture; score: number }[] = [];
+  for (const game of matches) {
+    const pair = values.get(game.id) ?? [];
+    const score = metric === 'margin' && isResult(game) ? Math.abs(game.hs - game.aws) : value(pair, metric);
+    if (score === null || pair.length !== 2)
+      return {
+        type: 'help',
+        code: 'coverage',
+        title: 'Incomplete match reports',
+        message: 'Each team needs a recorded value to compare matches. Try total points or choose a round.',
+        options: ['Highest scoring match', 'Closest match'],
+      };
+    results.push({ game, score });
+  }
+  results.sort((a, b) => (ascending ? a.score - b.score : b.score - a.score));
+  const best = results[0];
+  const tied = results.filter((r) => r.score === best.score);
+  const team = (id: string | null) => d.teams.find((t) => t.id === id)?.name ?? 'TBC';
+  const m = best.game;
+  const measure = metric === 'margin' ? 'point margin' : 'combined ' + labels[metric].toLowerCase();
+  return {
+    type: 'games',
+    scope,
+    editionIds,
+    title: show(best.score, metric, 2) + ' ' + measure,
+    subtitle:
+      team(m.home) +
+      ' ' +
+      m.hs +
+      '–' +
+      m.aws +
+      ' ' +
+      team(m.away) +
+      (tied.length > 1 ? ' · ' + tied.length + ' matches tied' : ''),
+    matchIds: tied.map((x) => x.game.id),
+  };
 }
 
 export function appearanceQuery(q: string) {

@@ -163,17 +163,9 @@ export async function ask(api: Sports) {
   }
   let answer: Answer;
   if (plan.type === 'plan') {
-    const segment = plan.segment;
-    const lines = await Promise.all(
-      plan.editionIds.map((id) =>
-        api.segment(
-          d.editions.find((o) => o.id === id)!,
-          segment,
-        ),
-      ),
-    );
-    answer = answerQuestion(d, plan, lines.flat());
-    if (hint && answer.type === 'stats') answer.interpretation = labels[hint.metric];
+    answer = await answerQuestion(d, plan, (edition, segment) => api.segment(edition, segment));
+    if (hint && (answer.type === 'stats' || answer.type === 'quarters'))
+      answer.interpretation = labels[hint.metric];
   } else answer = plan;
   return json({
     status: answer.type === 'help' ? 'NEEDS_CLARIFICATION' : 'OK',

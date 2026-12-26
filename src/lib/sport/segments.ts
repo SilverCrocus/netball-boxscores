@@ -5,6 +5,8 @@ import type { ProviderLine, ProviderTimeline } from './provider';
 export type Segment = {
   periods: number[];
   label: string;
+  rankPeriods?: boolean;
+  byQuarter?: boolean;
   interval?: { first: boolean; minutes: number };
 };
 export type ShotIndex = Record<number, ProviderTimeline['shots']>;
@@ -91,8 +93,18 @@ export function segmentFor(q: string, quarter?: number): Segment | 'unsupported'
       (first ? 'First ' : 'Last ') + minutes + (minutes === 1 ? ' minute' : ' minutes') + ' of ' + scope;
     return { periods: selected, label, interval: { first, minutes } };
   }
+  if (
+    /\b(?:by|each|every|per|split by) (?:qtr|quarter)s?\b|\bquarter (?:by quarter|breakdown|splits?)\b/.test(q)
+  ) {
+    if (quarter || half) return 'unsupported';
+    return { periods, label: 'Quarter breakdown', byQuarter: true };
+  }
   if (quarter || half)
     return { periods, label: quarter ? 'Q' + quarter : firstHalf ? 'First half' : 'Second half' };
+  if (
+    /\b(?:(?:a|any|one) (?:single )?|single |best |highest scoring |lowest scoring )(?:qtr|quarter)\b/.test(q)
+  )
+    return { periods, label: 'Each quarter ranked separately · Q1–Q4', rankPeriods: true };
 }
 
 // All shooting ratios are computed from attempts and makes. Timing is from

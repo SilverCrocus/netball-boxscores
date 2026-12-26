@@ -68,6 +68,55 @@ function example(): Directory {
     entries: teams.map((t) => ({ team: t.id, edition: event.id })),
   };
 }
+describe('Tournament placings', () => {
+  it('uses medal and classification results independently of pool standings', () => {
+    const d = example();
+    const base = d.matches[0];
+    d.matches.push(
+      {
+        ...base,
+        id: 'gold',
+        label: 'Gold medal',
+        phase: 'MEDAL_MATCHES',
+        home: 'ENG',
+        away: 'MWI',
+        hs: 45,
+        aws: 48,
+        pool: null,
+      },
+      {
+        ...base,
+        id: 'place',
+        label: '7th v 8th',
+        phase: 'CLASSIFICATION',
+        home: 'UGA',
+        away: 'TON',
+        hs: 44,
+        aws: 30,
+        pool: null,
+      },
+    );
+    expect(planQuestion('Who won the silver medal at Glasgow?', d, event)).toMatchObject({
+      type: 'games',
+      title: 'England finished 2nd',
+      matchIds: ['gold'],
+    });
+    expect(planQuestion('Who finished seventh at the Commonwealth Games?', d, event)).toMatchObject({
+      type: 'games',
+      title: 'Uganda finished 7th',
+      matchIds: ['place'],
+    });
+    expect(planQuestion('How did Tonga do in Glasgow?', d, event)).toMatchObject({
+      type: 'games',
+      title: 'Tonga finished 8th',
+      matchIds: ['place'],
+    });
+    expect(planQuestion('Which team finished fourth at Glasgow?', d, event)).toMatchObject({
+      type: 'help',
+      code: 'coverage',
+    });
+  });
+});
 describe('Glasgow selection lists', () => {
   it('adds only selected identities. Never infers a bib or an appearance', () => {
     const d = example();

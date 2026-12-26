@@ -224,6 +224,7 @@ export function venueZone(m: Fixture, e: Edition) {
   return e.zone || 'UTC';
 }
 export function byDate(a: Fixture, b: Fixture) {
+  if (a === b) return 0;
   return Date.parse(b.start) - Date.parse(a.start) || a.id.localeCompare(b.id);
 }
 export const canonical = 'https://www.centrepass.io';

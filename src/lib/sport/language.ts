@@ -18,9 +18,9 @@ const vocabulary: Partial<Record<Metric, string>> = {
   twos: 'super shot|super shots|supers|double goals|2pt|supershot|supershots|2 point goals|2 point shots|two point goals|two point shots|two pointers|two pointer|2 pointers|2pt goals|twos|2s',
   singles: 'one point goals|one point shots|1 point goals|one pointers|singles|1pt goals',
   accuracy:
-    'accuracy|accurate|most accurate shooter|shooting %|shooting percentage|shooting percent|goal percentage|shot percentage|shot accuracy|hit rate|conversion rate|shooting efficiency|goal accuracy|goals percentage|scoring percentage|goals from attempts|shooting pct|shooting%|shot %|goal %|percentage shooting',
+    'accuracy|accurate|accurately|most accurate shooter|shooting %|shooting percentage|shooting percent|goal percentage|shot percentage|shot accuracy|hit rate|conversion rate|shooting efficiency|goal accuracy|goals percentage|scoring percentage|goals from attempts|shooting pct|shooting%|shot %|goal %|percentage shooting',
   goals:
-    'goal|goal count|goal total|top goal scorers|goals scored|goals made|made shots|top scorer|leading scorer|leading scorers|top scorers|top goal scorer|goal scorers|goal scorer|most goals scored|most shots made|highest scorer|scorer|scorers|scoring leaders|shots made|buckets|goals did|goals per game|goals per match|scoring average|goal tally|top shooter|top shooters|leading shooter|leading shooters|shot the most goals',
+    'goal|goal count|goal total|top goal scorers|goals scored|goals made|made shots|made the most shots|made the fewest shots|top scorer|leading scorer|leading scorers|top scorers|top goal scorer|goal scorers|goal scorer|most goals scored|most shots made|highest scorer|scorer|scorers|scoring leaders|shots made|buckets|goals did|goals per game|goals per match|scoring average|goal tally|top shooter|top shooters|leading shooter|leading shooters|shot the most goals',
   points: 'point|points scored|match points|scoreboard points|pts',
   attempts:
     'attempts|attempt|shots attempted|shots taken|shot attempts|shots|goal attempt|shot volume|shooting volume',
@@ -63,7 +63,7 @@ const vocabulary: Partial<Record<Metric, string>> = {
   losses: 'defeats|losses|games lost|matches lost',
   draws: 'draws|ties',
   margin:
-    'point differential|goal differential|goal difference|margin|winning margin|margins|biggest win|biggest loss|largest win|biggest victory|biggest defeat|largest margin|biggest margin|won by|winning by',
+    'point differential|goal differential|goal difference|margin|winning margin|margins|biggest win|biggest loss|largest win|biggest victory|biggest defeat|largest margin|biggest margin|narrowest win|smallest win|closest win|largest loss|won by|winning by',
   against: 'points allowed|points against|conceded|points given up',
   goalsAgainst: 'goals allowed|goals against|goals given up|goals conceded',
 };
@@ -90,7 +90,9 @@ export function parseMetrics(q: string): Metric[] {
     sentence = sentence.slice(0, i + 1) + ' '.repeat(word.length) + sentence.slice(i + 1 + word.length);
   }
   const result = [...new Set(matches.sort((a, b) => a.offset - b.offset).map((m) => m.metric))];
+  const missed = /\b(?:shots?|attempts?|goals?)\b.*\b(?:miss|missed|misses)\b/.test(q) && !/\band\b/.test(q);
   const filtered = result.filter((k) => {
+    if (missed && result.includes('misses') && (k === 'attempts' || k === 'goals')) return false;
     if (k === 'games' && (result.length > 1 || /\b(?:last|first|past|recent|previous) \d+/.test(q)))
       return false;
     if (
@@ -153,6 +155,8 @@ export function matchPlayers(players: Player[], q: string) {
     if (p.name.includes('Fowler'))
       additional.push('Jhaniele Fowler Nembhard', 'Fowler Nembhard', 'Jhaniele Fowler', 'Fowler');
     if (p.name.includes('Aiken')) additional.push('Romelda Aiken', 'Aiken');
+    if (p.providerId === 80830 || p.name === 'Shamera Sterling-Humphrey')
+      additional.push('Shamera Sterling', 'Sterling');
     return [p.name, ...p.aliases, ...additional];
   });
 }
@@ -187,17 +191,18 @@ export function chooseEdition(d: Directory, active: Edition, q: string, teams: F
     seasons.push(active.season - 1);
   if (!seasons.length && /\bnext (season|year)\b/.test(q)) seasons.push(active.season + 1);
   const flag = (abbr: string) => teams.some((t) => t.item.abbreviation === abbr);
-  const explicit = /(?<!sasha )glasgow|commonwealth|comm games|\bcwg\b|\bgold\b|\bbronze\b/.test(q)
-    ? 'commonwealth-games-netball'
-    : /constellation|con cup/.test(q)
-      ? 'constellation-cup'
-      : /\bssn\b|super netball|suncorp/.test(q)
-        ? 'suncorp-super-netball'
-        : /jamaica series/.test(q)
-          ? 'australia-jamaica'
-          : /south africa series/.test(q)
-            ? 'australia-south-africa'
-            : undefined;
+  const explicit =
+    /(?<!sasha )glasgow|commonwealth|comm games|\bcwg\b|\bgold\b|\bbronze\b|\bsilver medal\b/.test(q)
+      ? 'commonwealth-games-netball'
+      : /constellation|con cup/.test(q)
+        ? 'constellation-cup'
+        : /\bssn\b|super netball|suncorp/.test(q)
+          ? 'suncorp-super-netball'
+          : /jamaica series/.test(q)
+            ? 'australia-jamaica'
+            : /south africa series/.test(q)
+              ? 'australia-south-africa'
+              : undefined;
   const bilateral =
     flag('AUS') && flag('NZL')
       ? 'constellation-cup'
@@ -219,15 +224,23 @@ export function chooseEdition(d: Directory, active: Edition, q: string, teams: F
       )?.series ?? candidates[0]?.series;
   }
   if (!series) series = active.series;
-  const all = /\b(career|all time|all seasons|both seasons|every season|all years|across seasons)\b/.test(q);
+  const all =
+    /\b(career|all time|ever|all seasons|both seasons|every season|all years|across seasons|by season|each season|season by season|each year|(?:last|previous|past) \d+ (?:seasons?|years?))\b/.test(
+      q,
+    );
   let options = d.editions.filter((e) => e.series === series).sort((a, b) => b.season - a.season);
+  const window = q.match(/\b(?:last|past|previous) (\d+) (?:seasons?|years?)\b/);
   const available = options.map((e) => e.season);
   const unavailable = seasons.filter((n) => !available.includes(n));
   const upcoming = /\b(next|upcoming|future|schedule|fixtures?|when (?:is|are|does|do|will))\b/.test(q);
   if (seasons.length) options = options.filter((e) => seasons.includes(e.season));
-  else if (all)
+  else if (all) {
     options = options.filter((e) => d.matches.some((m) => m.edition === e.id && m.status === 'COMPLETED'));
-  else {
+    if (window) {
+      const n = Number(window[1]);
+      options = n > options.length ? [] : options.slice(0, n);
+    }
+  } else {
     const next =
       upcoming &&
       !/this season|this year/.test(q) &&

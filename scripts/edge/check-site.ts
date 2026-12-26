@@ -143,6 +143,31 @@ async function check(browser: Browser, mobile: boolean) {
     else await click(button('Stats'));
     await click(page.locator(mobile ? '.more-menu' : '.stats-nav').getByRole('link', { name: 'Rankings' }));
     await page.waitForURL((u) => u.pathname.endsWith('/rankings'));
+    await visit(ssn);
+    await ask('Grace Nweke goals by quarter in SSN 2026');
+    const quarters = main.getByRole('group', { name: 'Quarter to inspect' }).getByRole('button');
+    await quarters.first().waitFor();
+    const figures = [180, 189, 145, 153];
+    assert.equal(await quarters.count(), figures.length);
+    for (const [index, score] of figures.entries()) {
+      const choice = quarters.nth(index);
+      await click(choice);
+      await figure(score);
+      assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+      assert.equal(await main.locator('.breakdown tbody tr').count(), 14);
+    }
+    await ask('Grace Nweke goals 2025 vs 2026');
+    await figure(794);
+    await figure(667);
+    assert.deepEqual(await main.locator('.stat-feature h2').allInnerTexts(), [
+      'Grace Nweke · 2025',
+      'Grace Nweke · 2026',
+    ]);
+    await ask('Who took the most intercepts in a single quarter in SSN 2026?');
+    await figure(4);
+    await main.locator('.stat-feature h1').filter({ hasText: 'Shamera Sterling-Humphrey' }).waitFor();
+    await main.locator('.result-context').getByText('Q1', { exact: true }).waitFor();
+    await verify('quarter breakdown, season comparison and single-quarter record');
     await visit('/match/cd-131790104/court');
     await main.getByRole('heading', { name: 'Lineup replay' }).waitFor();
     await visit('/match/cd-132430101');

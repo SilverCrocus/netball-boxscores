@@ -6,6 +6,7 @@ import { Sports } from './store';
 import { attachReports, publications } from './reports';
 import type { Bindings } from './runtime';
 import { type Directory, type Edition, type Fixture } from '../lib/sport/data';
+import { buildRows, rankRows, selectableMetrics } from '../lib/sport/metrics';
 import type { Answer, StatAnswer } from '../lib/sport/questions';
 import { landing, route, changeCompetition } from '../lib/sport/routes';
 
@@ -62,6 +63,137 @@ beforeAll(() => {
   vi.setSystemTime('2026-12-26T00:00:00Z');
 });
 afterAll(() => vi.useRealTimers());
+
+describe('Natural questions about matches, quarters and seasons', () => {
+  it.each([
+    ['Who scored the most goals in the past two seasons?', 1461, 30],
+    ['Most goals ever in one game', 71, 1],
+    ['What is the record for goals in a game?', 67, 1],
+    ['Highest scoring individual game in 2026', 67, 1],
+    ['Nweke last 5 games', 219, 5],
+    ['Nweke highest scoring game in the last 3 matches', 51, 1],
+    ['How many shots did Sophie Dwyer miss?', 36, 14],
+    ['Who were the top five goal shooters last season?', 841, 14],
+    ['Who scored the most goals in the first quarter of any game?', 21, 1],
+    ['What was the worst losing streak in SSN?', 13, 13],
+    ['Has Grace Nweke ever scored 60 or more?', 3, 3],
+    ['How many goals did Nweke score for the Silver Ferns in 2026?', 172, 4],
+  ] as const)('%s', async (q, score, games) => {
+    expect((await stat(q)).groups[0]).toMatchObject({ score, games });
+  });
+  it('produces the same rankings from selected question fields and full player reports', async () => {
+    const lines = await service({}).lines(ssn);
+    const base = buildRows(d, [ssn.id], lines, 'player');
+    const matches = new Set(base.map((r) => r.match.id));
+    for (const metric of selectableMetrics('player', true, true)) {
+      const subset = buildRows(d, [ssn.id], lines, 'player', false, false, {
+        matches,
+        players: [],
+        metrics: [metric],
+      });
+      const options = { minimumMinutes: 60, mode: 'per60' as const };
+      const ranked = (rows: typeof base) =>
+        rankRows(rows, metric, options).map((g) => [g.id, g.result, g.rank]);
+      expect(ranked(subset), metric).toEqual(ranked(base));
+    }
+  });
+  it('distinguishes match-level qualifying performances from a season total', async () => {
+    const ans = await stat('Did Nweke score 50+ goals this season?');
+    expect(ans.note).toContain('6 of 14 matches');
+    expect(ans.groups[0].score).toBe(667);
+    expect((await query('Did any player have 10 super shots in a single quarter?')).answer).toMatchObject({
+      type: 'help',
+      code: 'empty',
+    });
+    const a = await stat('Which player had the most wins?');
+    expect(a.subject).toBe('player');
+    expect(a.groups[0]).toMatchObject({ score: 15, games: 16 });
+    const b = await stat('Which team has the smallest winning margin?');
+    expect(b.single).toBe(true);
+    expect(b.groups[0].score).toBe(1);
+    expect(b.groups.every((g) => g.score > 0)).toBe(true);
+  });
+  it('preserves distinct team and match denominators and the effect of two-point goals', async () => {
+    const both = await stat('What is the average number of goals per game in the league?');
+    expect(both.aggregate?.score).toBeCloseTo(6674 / 60, 7);
+    expect(both.aggregate?.context).toContain('Both teams');
+    const one = await stat('How many goals do teams average per game?');
+    expect(one.aggregate?.score).toBeCloseTo(6674 / 120, 7);
+    expect(one.aggregate?.label).toBe('goals per team per match');
+    expect((await stat('What is the combined score for all teams this season?')).aggregate?.score).toBe(7143);
+    expect((await stat('Who has the most goals per game?')).aggregate).toBeUndefined();
+  });
+  it('ranks fixture totals separately from team and player performances, keeping tied matches', async () => {
+    for (const [question, title, ties] of [
+      ['What was the highest scoring match in 2026?', '143 combined points', 2],
+      ['What was the highest combined score in a match?', '143 combined points', 2],
+      ['Which match had the most goals?', '137 combined goals', 1],
+      ['Closest match in SSN', '1 point margin', 8],
+    ] as const) {
+      const { answer } = await query(question);
+      if (answer.type !== 'games') throw Error('Expected match results');
+      expect(answer.title).toBe(title);
+      expect(answer.matchIds).toHaveLength(ties);
+    }
+    expect((await stat('What team scored the most goals in one game?')).groups[0].score).toBe(78);
+  });
+  it('ranks regulation quarters separately and links results to the correct period', async () => {
+    const a = await stat('Who took the most intercepts in a single quarter?');
+    expect(a.groups[0]).toMatchObject({ score: 4, quarter: 1, games: 1 });
+    expect(a.groups.every((g) => g.quarter && g.quarter <= 4 && g.series.length === 1)).toBe(true);
+    const b = await stat('Most goals ever scored in a single quarter');
+    expect(b.groups[0]).toMatchObject({ score: 24, quarter: 2 });
+    expect(b.heading).toContain('Single-quarter');
+    expect((await query('Most goals in a quarter')).text).toContain('Q1');
+  });
+  it('shows the four periods separately with auditable scores and no extra time', async () => {
+    const a = await query('List Nweke’s goals in each quarter');
+    expect(a.answer.type).toBe('quarters');
+    if (a.answer.type !== 'quarters') throw Error('Missing breakdown');
+    const scores = a.answer.parts.map((p) => (p.type === 'stats' ? p.groups[0].score : null));
+    expect(scores).toEqual([180, 189, 145, 153]);
+    expect(a.text).toContain('Q4 · Grace Nweke · 153');
+    const b = await query('How many points were scored in each quarter in the grand final?');
+    if (b.answer.type !== 'quarters') throw Error('Missing breakdown');
+    expect(b.answer.parts.map((p) => (p.type === 'stats' ? p.aggregate?.score : null))).toEqual([
+      23, 29, 22, 27,
+    ]);
+  });
+  it('compares seasons without duplicating a single available season', async () => {
+    const a = await stat('Nweke goals 2025 vs 2026');
+    expect(a.bySeason).toBe(true);
+    expect(a.groups.map((g) => [g.score, g.games])).toEqual([
+      [794, 16],
+      [667, 14],
+    ]);
+    expect(new Set(a.groups.map((g) => g.edition)).size).toBe(2);
+    const b = await stat('Grace Nweke average goals by season');
+    expect(b.groups.map((g) => g.score)).toEqual([794 / 16, 667 / 14]);
+    expect((await stat('Most goals by season in SSN')).groups.map((g) => g.score)).toEqual([841, 810]);
+    expect((await query('Fowler goals 2025 vs 2026')).status).toBe('NEEDS_CLARIFICATION');
+    expect((await query('Nweke goals in the last 3 seasons')).status).toBe('NEEDS_CLARIFICATION');
+  });
+  it('reports both named players and their combined values only when requested', async () => {
+    expect((await stat('How many goals did Nweke and Wallam score combined?')).aggregate?.score).toBe(1285);
+    const a = await stat('Who has more intercepts, Latanya Wilson or Shamera Sterling?');
+    expect(a.groups.map((g) => g.score)).toEqual([42, 37]);
+    expect(a.aggregate).toBeUndefined();
+    expect((await stat('Compare the Vixens and Fever in 2026')).groups.map((g) => g.score)).toEqual([11, 10]);
+  });
+  it('identifies finals, rounds and ladder positions separately', async () => {
+    expect((await query('Which teams made finals in 2026?')).text).toContain('4 teams in the finals');
+    expect((await query('Who finished last in the league?')).text).toContain('#8 · GIANTS');
+    expect((await query('Who won round 2?')).text).toContain('4 matches');
+    expect((await query('How often did Nweke shoot 100%?')).text).toContain('0 qualifying matches');
+    for (const q of [
+      'Which team had the best defence?',
+      'How many goals were scored in 2 matches?',
+      'Netball Australia vs NZ score in the final',
+    ]) {
+      expect((await query(q)).status).toBe('NEEDS_CLARIFICATION');
+    }
+  });
+});
 
 describe('Ask across seasons and competitions', () => {
   it('counts only reported playing time for a team or a single round', async () => {

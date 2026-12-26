@@ -72,6 +72,68 @@
   margin: 0 4px 15px;
   color: var(--muted);
 }
+.period-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(7px, 1vw, 14px);
+  margin: 16px 0 12px;
+}
+.period-buttons button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  text-align: left;
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 15px;
+  padding: 14px 18px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.period-buttons button:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.period-buttons button[aria-pressed='true'] {
+  background: var(--navy);
+  color: white;
+}
+.period-buttons button[aria-pressed='true'] span {
+  color: var(--green);
+}
+.period-buttons button[aria-pressed='true'] small {
+  color: #e3e7f0;
+}
+.period-buttons strong {
+  font-size: clamp(23px, 2.2vw, 32px);
+  font-weight: 850;
+  letter-spacing: -0.05em;
+  text-align: right;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.period-buttons small {
+  color: inherit;
+  grid-column: 1/-1;
+  margin-top: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .period-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .period-buttons button {
+    padding: 11px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .period-buttons small {
+    font-size: 12px;
+    margin: 0;
+  }
+}
 .answer-grid,
 .side-grid,
 .pair-grid {

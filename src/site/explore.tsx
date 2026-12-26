@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronRight, Search } from 'lucide-react';
-import type { Answer, GameAnswer, StatAnswer, StatGroup, StatSample } from '../lib/sport/questions';
+import type {
+  Answer,
+  GameAnswer,
+  QuarterAnswer,
+  StatAnswer,
+  StatGroup,
+  StatSample,
+} from '../lib/sport/questions';
 import { labels, description, metricNotes, show, type Metric } from '../lib/sport/metrics';
 import { editionTitle, shortTeam, type Edition } from '../lib/sport/data';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
@@ -43,6 +50,8 @@ export const ideas = (e: Edition) =>
           'Most gains by a goal keeper',
           'Vixens results against Fever',
           'Most goals in the fourth quarter',
+          'Grace Nweke goals by quarter',
+          'Which match had the most goals?',
           'Who won the Constellation Cup?',
           'Who won gold in Glasgow?',
           'When is the first Vixens game in 2027?',
@@ -149,7 +158,13 @@ function ResultIdentity({
   const team = club(group.team);
   const e =
     d.editions.find((e) => e.id === group.edition) ?? d.editions.find((e) => e.id === answer.editionIds[0])!;
-  if (big) return <a href={p ? playerUrl(p) : teamUrl(team, e)}>{p?.name ?? team.name}</a>;
+  if (big)
+    return (
+      <a href={p ? playerUrl(p) : teamUrl(team, e)}>
+        {p?.name ?? team.name}
+        {answer.bySeason ? ' · ' + e.season : ''}
+      </a>
+    );
   return p ? <Athlete p={p} size={38} detail={false} /> : <ClubLink team={team} size={30} edition={e} />;
 }
 function BigStat({ answer, group }: { answer: StatAnswer; group: StatGroup }) {
@@ -199,7 +214,7 @@ function BigStat({ answer, group }: { answer: StatAnswer; group: StatGroup }) {
         {answer.subject === 'player' && <ClubLink team={team} size={29} edition={e} />}
         {!answer.run && k !== 'games' && (
           <span>
-            {group.games} {group.games === 1 ? 'match' : 'matches'}
+            {group.quarter ? 'Q' + group.quarter : group.games + (group.games === 1 ? ' match' : ' matches')}
           </span>
         )}
         {answer.ties > 1 && !answer.compare && <span>Joint first · {answer.ties} tied</span>}
@@ -233,7 +248,9 @@ function AnswerBreakdown({ answer, group }: { answer: StatAnswer; group: StatGro
   const columns = [...new Set([...answer.metrics, ...keys])].slice(0, 5);
   return (
     <section className="card breakdown">
-      <SectionTitle action={<Share />}>Match breakdown</SectionTitle>
+      <SectionTitle action={<Share />}>
+        {group.quarter ? 'Q' + group.quarter + ' breakdown' : 'Match breakdown'}
+      </SectionTitle>
       {answer.compare && (
         <h3>
           <ResultIdentity answer={answer} group={group} big />
@@ -326,7 +343,7 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
       {scope && (
         <div className="answer-byline">
           <span>{scope}</span>
-          <span>{answer.single ? 'Single match' : answer.heading}</span>
+          <span>{group.quarter ? 'Single quarter' : answer.single ? 'Single match' : answer.heading}</span>
         </div>
       )}
       {answer.compare && !answer.aggregate && (
@@ -377,10 +394,11 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                             <td>
                               {match ? (
                                 <a href={matchUrl(match)}>
+                                  {g.quarter && 'Q' + g.quarter + ' · '}
                                   {new Date(match.start).toLocaleDateString('en-GB', {
                                     day: 'numeric',
                                     month: 'short',
-                                    timeZone: 'UTC',
+                                    timeZone: d.editions.find((x) => x.id === match.edition)?.zone ?? 'UTC',
                                   })}
                                 </a>
                               ) : (
@@ -420,7 +438,7 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
       </div>
       {answer.compare && rows[1] && (
         <div className="card">
-          <SectionTitle>Head to head</SectionTitle>
+          <SectionTitle>{answer.bySeason ? 'Season comparison' : 'Head to head'}</SectionTitle>
           <table className="compare-scores">
             <tbody>
               {keys.map((key) => (
@@ -545,6 +563,64 @@ function MatchesAnswer({ answer }: { answer: GameAnswer }) {
     </section>
   );
 }
+function QuarterSummary({ answer }: { answer: QuarterAnswer }) {
+  const { d, club } = useSite();
+  const [selected, select] = useState(
+    Math.max(
+      0,
+      answer.parts.findIndex((p) => p.type === 'stats'),
+    ),
+  );
+  const visible = answer.parts[selected];
+  return (
+    <div className="stack">
+      <section className="card quarter-results">
+        <h2>{answer.title}</h2>
+        <div className="period-buttons" role="group" aria-label="Quarter to inspect">
+          {answer.parts.map((part, index) => {
+            const group = part.type === 'stats' ? part.groups[0] : undefined;
+            const name =
+              part.type === 'stats' && group
+                ? part.aggregate
+                  ? 'All teams'
+                  : part.subject === 'player'
+                    ? d.players.find((p) => p.id === group.id && p.edition === group.edition)?.name
+                    : shortTeam(club(group.team))
+                : undefined;
+            const score =
+              part.type === 'stats' ? show(part.aggregate?.score ?? group!.score, part.metrics[0], 2) : '–';
+            return (
+              <button
+                aria-pressed={index === selected}
+                aria-controls="quarter-result"
+                type="button"
+                key={index}
+                onClick={() => select(index)}
+              >
+                <span>Q{index + 1}</span>
+                <strong>{score}</strong>
+                <small>{name ?? 'Unavailable'}</small>
+              </button>
+            );
+          })}
+        </div>
+        <p className="caption">Select a quarter for the match breakdown. Extra time is excluded.</p>
+      </section>
+      <div id="quarter-result" key={selected}>
+        {visible.type === 'stats' ? (
+          <AnswerSummary answer={visible} />
+        ) : (
+          <div className="card">
+            <Empty as="h1" title={visible.title}>
+              {visible.message}
+            </Empty>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Explore() {
   const { d, e, url } = useSite();
   const q = new URLSearchParams(url.hash.slice(1)).get('q') || url.searchParams.get('q') || '';
@@ -598,7 +674,9 @@ export function Explore() {
                 Interpreted as <b>{result.interpretation}</b>. All numbers come from match reports.
               </p>
             )}
-            {result.type === 'stats' ? (
+            {result.type === 'quarters' ? (
+              <QuarterSummary answer={result} />
+            ) : result.type === 'stats' ? (
               <AnswerSummary answer={result} />
             ) : result.type === 'games' ? (
               <MatchesAnswer answer={result} />

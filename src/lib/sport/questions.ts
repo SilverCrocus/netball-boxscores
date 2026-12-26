@@ -6,20 +6,25 @@ import {
   rosterFact,
   squadFact,
   scoreFact,
+  matchLeaders,
+  matchMeasure,
 } from './facts';
 import {
   conditionLabel,
   rankSelection,
   runFor,
   runHeading,
+  satisfies,
   thresholdFor,
   type Run,
   type Threshold,
 } from './conditions';
 import { segmentFor, withoutClock, timedMetrics, type Segment } from './segments';
+import { finishPlace, placement } from './placing';
 import { closestPlayers, unresolvedName } from './names';
 import { inputPolicyError } from '../stat-query/policy';
 import {
+  byDate,
   editionTitle,
   venueZone,
   isResult,
@@ -45,6 +50,7 @@ import {
   doubles,
   lowerBetter,
   labels,
+  rates,
   resultMetrics,
   teamOnly,
   value,
@@ -81,6 +87,7 @@ export type StatGroup = {
   rank: number;
   team: string;
   edition: string;
+  quarter?: number;
   score: number;
   games: number;
   values: StatValue;
@@ -97,12 +104,18 @@ export type StatAnswer = Summary & {
   count: number;
   single: boolean;
   compare: boolean;
+  bySeason?: boolean;
   position?: string;
   quarter?: number;
   run?: Run;
   aggregate?: { score: number; label: string; context: string; metric?: Metric };
 };
-export type Answer = (Help | GameAnswer | StatAnswer) & { interpretation?: string };
+export type QuarterAnswer = Summary & {
+  type: 'quarters';
+  title: string;
+  parts: (StatAnswer | Help)[];
+};
+export type Answer = (Help | GameAnswer | StatAnswer | QuarterAnswer) & { interpretation?: string };
 export type Hint = { metric: Metric; mode: Mode; subject: Subject };
 type QuestionPlan = Summary & {
   type: 'plan';
@@ -120,11 +133,12 @@ type QuestionPlan = Summary & {
   venueSide?: string;
   limit: number;
   compare: boolean;
-  aggregate?: 'total' | 'participants' | 'qualifying';
+  aggregate?: 'total' | 'participants' | 'qualifying' | 'matchAverage' | 'teamAverage';
   threshold?: Threshold;
   run?: Run;
   unbeaten?: boolean;
-  lookup?: 'appearance' | 'opponent';
+  lookup?: 'appearance' | 'opponent' | 'fixture';
+  bySeason?: boolean;
 };
 export type Analysis = QuestionPlan | GameAnswer | Help;
 export const suggestions = ['Most goals in SSN 2026', 'Grace Nweke stats', 'Who won Glasgow 2026?'];
@@ -178,15 +192,26 @@ function gamesAnswer(
 ): GameAnswer | Help {
   const team = (id: string | null) => d.teams.find((t) => t.id === id)?.name ?? 'TBC';
   const base: Summary = { editionIds: [e.id], scope };
-  if (/\b(standings|ladder|table|rankings|finish on the ladder)\b/.test(q)) {
+  const place = finishPlace(q);
+  if (
+    place ||
+    /\b(standings|ladder|table|rankings|finish on the ladder)\b/.test(q) ||
+    (e.kind === 'LEAGUE' && /\b(?:where did .+ finish|what (?:position|place) did .+ finish)\b/.test(q))
+  ) {
     const pool = q.match(/\bpool [ab]\b/)?.[0];
     const rows = d.standings.filter((r) => r.edition === e.id && (!pool || r.pool?.toLowerCase() === pool));
     const top = /\b(top|first place|won|led|leader)\b/.test(q);
+    const rank =
+      place === 'last' || /\b(?:bottom|last place)\b/.test(q)
+        ? Math.max(...rows.map((r) => r.rank))
+        : (place ?? (top ? 1 : undefined));
+    if (rank && rows.length && !rows.some((r) => r.rank === rank))
+      return help('empty', 'No team finished in that place', 'Choose a position in the standings.');
     const row =
       teams.length === 1
         ? rows.find((r) => r.team === teams[0])
-        : top && rows.filter((r) => r.rank === 1).length === 1
-          ? rows.find((r) => r.rank === 1)
+        : rank && rows.filter((r) => r.rank === rank).length === 1
+          ? rows.find((r) => r.rank === rank)
           : undefined;
     if (!rows.length || (teams.length === 1 && !row))
       return help(
@@ -290,8 +315,10 @@ function gamesAnswer(
   const wins = selected.filter((m) => m.hs !== m.aws && (m.hs > m.aws ? m.home : m.away) === firstTeam).length;
   const draws = selected.filter((m) => m.hs === m.aws).length;
   const score = team(first.home) + ' ' + first.hs + '–' + first.aws + ' ' + team(first.away);
-  const title =
-    selected.length === 1 && winner && wantWinner
+  const roundWinners = !teams.length && selected.length > 1 && wantWinner && /\b(?:round|rd) ?\d+\b/.test(q);
+  const title = roundWinners
+    ? selected.map((m) => (m.hs === m.aws ? 'Draw' : team(m.hs > m.aws ? m.home : m.away))).join(', ')
+    : selected.length === 1 && winner && wantWinner
       ? team(winner) + ' won'
       : firstTeam && selected.length > 1
         ? team(firstTeam) +
@@ -306,7 +333,7 @@ function gamesAnswer(
     ...base,
     type: 'games',
     title,
-    subtitle: title === score ? scope : score,
+    subtitle: roundWinners ? 'Results · ' + selected.length + ' matches' : title === score ? scope : score,
     winner: selected.length === 1 ? winner : undefined,
     matchIds: selected.map((m) => m.id),
   };
@@ -320,11 +347,31 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       question
         .replace(/\b(\d+)\s*[-–—]\s*(\d+)\b/g, '$1 to $2')
         .replace(/\b(\d+)(%?)\s*\+(?=\s|$|\?)/g, 'at least $1$2')
-        .replace(/\b(\d+) (?:or more|or higher|and above)\b/gi, 'at least $1')
+        .replace(/\b(\d{1,3}) (?:per cent|percent)\b/gi, '$1%')
+        .replace(/\b(\d+)(%?) (?:or more|or higher|and above)\b/gi, 'at least $1$2')
+        .replace(/\b(shoot|shot|shooting|hit|converted) (\d{1,3})%(?!\w)/gi, '$1 exactly $2%')
         .replace(/\b(\d+) (?:or less|or fewer|or lower)\b/gi, 'at most $1'),
     ),
   );
   const q = withoutClock(original);
+  if (
+    /\b(?:in|over|across) (?:the )?(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:games|matches|tests)\b/.test(
+      q,
+    )
+  ) {
+    return help(
+      'input',
+      'Which matches should I use?',
+      'Choose a window such as the last three matches or a range of rounds.',
+    );
+  }
+  if (/\b(?:last|past|previous|first|next) (?:\d+ )?(?:weeks?|months?|days?)\b/.test(q)) {
+    return help(
+      'coverage',
+      'Choose a date or round',
+      'Try the month name and season, or ask for the last few games.',
+    );
+  }
   if (
     /\b(nba|afl|nrl|nfl|football|soccer|cricket|premier league|anz premiership|world cup|netball super league|nsl|fast5|fast five|netball nations cup)\b/.test(
       q,
@@ -433,6 +480,10 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     return help('input', 'Whose career stats?', 'Use a player’s full name and a stat.');
   const tag = [scopeTitle(editions)];
   let matches = d.matches.filter((m) => ids.includes(m.edition));
+  if (!players.length && editions.length === 1 && !upcoming) {
+    const result = placement(d, e, q, teams, matches);
+    if (result) return result;
+  }
   const dateSpan = q.match(/\b(?:between|from) (\d{4}) (?:to|and) (\d{4})\b/);
   if (dateSpan && +dateSpan[2] - +dateSpan[1] > 1)
     return help('coverage', 'Only some years are available', 'Try a single published season.');
@@ -453,7 +504,21 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     matches = matches.filter((m) => m.round === +round[1] && !m.final);
     tag.push((e.kind === 'SERIES' ? 'Test ' : 'Round ') + round[1]);
   }
-  if (/\bgrand final(?:s|ists?)?\b/.test(q)) {
+  const finalGame =
+    /\bfinal\b(?= (?:at |in |against |of |between |from |for |20\d\d|v |vs )|$)/.test(q) &&
+    !/\b(?:preliminary|prelim|semi|grand|bronze|gold) final\b/.test(q);
+  if (finalGame && e.kind === 'SERIES') {
+    return help(
+      'coverage',
+      'This series has no Grand Final',
+      'Choose a numbered Test or ask who won the series.',
+      ['Who won ' + editionTitle(e) + '?', 'Test 4 score in ' + editionTitle(e)],
+    );
+  }
+  if (finalGame && e.kind !== 'SERIES') {
+    matches = matches.filter((m) => m.final === 'GRAND' || /gold medal/i.test(m.label ?? ''));
+    tag.push(e.kind === 'LEAGUE' ? 'Grand Final' : 'Gold medal');
+  } else if (/\bgrand final(?:s|ists?)?\b/.test(q)) {
     matches = matches.filter((m) => m.final === 'GRAND');
     tag.push('Grand Final');
   } else if (/\bsemi ?final(?:s|ists?)?\b/.test(q)) {
@@ -514,14 +579,16 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     );
   if (segment) tag.push(segment.label);
   const lastMatch = q.match(
-    /\b(last|first|past|previous|recent|opening) (\d{1,3})\b(?! (?:quarters?|qtrs?|min(?:ute)?s?))/,
+    /\b(last|first|past|previous|recent|opening) (\d{1,3})\b(?! (?:quarters?|qtrs?|min(?:ute)?s?|seasons?|years?|months?|weeks?|days?))/,
   );
   const last = lastMatch
     ? Number(lastMatch[2])
     : /\b(last|latest|most recent|previous|first) (?:game|match|test|outing|appearance|play|played|face|appear)\b/.test(
           q,
         ) ||
-        (/\b(last|latest|most recent)\b/.test(q) && teams.length >= 2 && !/last (?:year|season)/.test(q))
+        (/\b(last|latest|most recent)\b/.test(q) &&
+          teams.length >= 2 &&
+          !/(?:last|past|previous) (?:\d+ )?(?:year|season)/.test(q))
       ? 1
       : undefined;
   if (last !== undefined && (last < 1 || last > 100))
@@ -542,6 +609,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   const wantWinner =
     /\b(won|winner|winners|champions?|premiers?|took gold|won gold|lifted|who beat|victor|who wins)\b/.test(q);
   const metricQuestion = q
+    .replace(/\bcommonwealth games(?: netball)?\b/g, 'competition')
     .replace(/\b(?:goals|points) against (?:the )?([a-z]+)/g, (phrase: string, word: string) =>
       sides.some((s) => s.word.split(' ')[0] === word) ? phrase.replace('against', 'versus') : phrase,
     )
@@ -555,8 +623,63 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   ) {
     metrics = [/\bgoals?\b/.test(q) ? 'goalsAgainst' : 'against'];
   }
-  if (!players.length && /\b(?:highest|lowest|biggest|highest ever|largest) (?:team )?score\b/.test(q))
+  if (
+    !players.length &&
+    /\b(?:(?:highest|lowest|biggest|highest ever|largest|combined|average) (?:team )?score|score for all teams)\b/.test(
+      q,
+    )
+  )
     metrics = ['points'];
+  const measure = !players.length && !upcoming && !position ? matchMeasure(q, metrics) : undefined;
+  if (measure) {
+    if (
+      segment?.byQuarter ||
+      segment?.rankPeriods ||
+      segment?.interval ||
+      (segment && measure === 'margin') ||
+      rates.includes(measure) ||
+      [
+        'games',
+        'gainRatio',
+        'against',
+        'goalsAgainst',
+        'minutes',
+        'quarters',
+        'turnoverGap',
+        'wins',
+        'draws',
+        'losses',
+      ].includes(measure)
+    )
+      return help(
+        'input',
+        'Choose a match total',
+        'Try “Which match had the most goals?” or “Closest match this season”.',
+      );
+    const games = matches
+      .filter(isResult)
+      .filter((m) => teams.every((t) => involves(m, t)))
+      .sort(byDate);
+    const selected = last ? (first ? games.slice(-last) : games.slice(0, last)) : games;
+    if (!selected.length) return empty();
+    if (teams.length) tag.push(teams.map((id) => name(id).name).join(' v '));
+    const ascending = /\b(?:lowest|low|fewest|least|closest|narrowest|tightest|slimmest|smallest)\b/.test(q);
+    return {
+      type: 'plan',
+      lookup: 'fixture',
+      editionIds: ids,
+      scope: tag.join(' · '),
+      subject: 'team',
+      matches: selected,
+      people: [],
+      teams: [],
+      metrics: [measure],
+      segment,
+      options: { ascending },
+      compare: false,
+      limit: 10,
+    };
+  }
   if (!players.length && !upcoming && !segment && editions.length === 1) {
     const result = scoreFact(d, e, tag.join(' · '), matches, teams, q, last);
     if (result) return result;
@@ -575,6 +698,27 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   if (appearance) metrics = ['games'];
   const byOpponent = players.length === 1 && opponentQuery(q);
   if (byOpponent && !metrics.length && /\bscor\w*\b/.test(q)) metrics = ['goals'];
+  if (!metrics.length && /\b(?:top(?: \d+)?|leading) (?:goal )?shooters?\b/.test(q)) metrics = ['goals'];
+  if (!metrics.length && /\bbest (?:goal )?shooters?\b/.test(q))
+    return help(
+      'input',
+      'How should we rank shooters?',
+      'Choose goals made or the percentage of shots that went in.',
+      ['Most goals', 'Highest shooting accuracy', 'Most goal attempts'].map(
+        (text) => text + ' in ' + editionTitle(e),
+      ),
+    );
+  if (!metrics.length && /\b(?:best|strongest) (?:team )?defen(?:ce|se|sive team)\b/.test(q))
+    return help(
+      'input',
+      'Which defensive measure?',
+      'A low score conceded and a high number of gains measure different things.',
+      [
+        'Which team conceded the fewest points per game',
+        'Which team had the most gains',
+        'Which team had the most intercepts',
+      ].map((text) => text + ' in ' + editionTitle(e)),
+    );
   if (!metrics.length && /\b(?:top|best) defender\b/.test(q))
     return help('metric', 'How should we rank defenders?', 'Choose a measure to see the leaders.', [
       'Most intercepts',
@@ -605,12 +749,16 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     !players.length &&
     !participants &&
     (upcoming ||
+      Boolean(finishPlace(q)) ||
+      (teams.length === 1 &&
+        /\b(?:where did .+ finish|what (?:position|place) did .+ finish|how did .+ (?:do|go))\b/.test(q) &&
+        metrics.length === 0) ||
       (wantWinner && (!metrics.length || metrics[0] === 'games')) ||
       /\b(?:results?|fixtures?|schedule|standings|ladder|final score|match score|scores|when did|when is|where is|when do|where do|who played|score of|what was the score)\b/.test(
         q,
       ) ||
       (!metrics.length &&
-        (teams.length >= 2 ||
+        ((teams.length >= 2 && !/\b(?:compare|comparison|combined|together)\b/.test(q)) ||
           (teams.length === 1 &&
             !/\b(stats|statistics|leaders)\b/.test(q) &&
             [q, words(sides[0].item.name)].includes(sides[0].word)))))
@@ -619,7 +767,19 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       return help('unknown', 'Which team?', 'Use a team in this draw.');
     return gamesAnswer(d, e, tag.join(' · '), matches, teams, q, upcoming, wantWinner, last);
   }
+  const combined = players.length === 2 && /\b(?:combined|together|between them|between the two)\b/.test(q);
+  const bySeason =
+    editions.length === 2 &&
+    ((players.length === 1 && teams.length <= 1) ||
+      (!players.length && teams.length === 1) ||
+      (!players.length &&
+        !teams.length &&
+        /\b(?:most|fewest|highest|lowest|best|led|leader|leading|top|scorer|who)\b/.test(q))) &&
+    /\b(?:compare|comparison|\d{4} (?:v|vs|versus) (?:in )?\d{4}|by season|each season|season by season|each year|improve\w*|chang\w*|difference)\b/.test(
+      q,
+    );
   const compared =
+    bySeason ||
     players.length >= 2 ||
     (!players.length &&
       teams.length === 2 &&
@@ -633,7 +793,10 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   if (
     !metrics.length &&
     (players.length || teams.length) &&
-    (explicitStats || compared || players.some((p) => p.word === q))
+    (explicitStats ||
+      compared ||
+      (players.length === 1 && (!!last || (teams.length && /\b(?:vs|v|versus|against)\b/.test(q)))) ||
+      players.some((p) => p.word === q))
   ) {
     const defensive = players[0] && ['GK', 'GD', 'WD'].includes(players[0].item.position);
     const mid = players[0] && ['C', 'WA'].includes(players[0].item.position);
@@ -678,26 +841,59 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       /\b(?:how many|number of|count) (?:different |unique )?(?:players|teams|shooters|defenders|clubs)\b/.test(
         q,
       ));
+  const overallAverage =
+    mode === 'average' &&
+    !/\b(?:record|single|in a (?:game|match))\b/.test(q) &&
+    !players.length &&
+    !teams.length &&
+    !askingPlayers &&
+    !countParticipants &&
+    !/\b(?:most|fewest|least|top|bottom|best|highest|lowest|worst|which|by team|each team|every team|per player)\b/.test(
+      q,
+    ) &&
+    /\b(?:league|teams?|clubs?|tournament|competition|series|per match|per game|a game|each game|average score|scored per)\b/.test(
+      q,
+    ) &&
+    metrics.length === 1 &&
+    ![
+      'games',
+      'wins',
+      'draws',
+      'losses',
+      'turnoverGap',
+      'margin',
+      'gainRatio',
+      'minutes',
+      'quarters',
+      'goalsAgainst',
+      'against',
+      'timeouts',
+    ].includes(metrics[0]) &&
+    !rates.includes(metrics[0]);
   const total =
     !countParticipants &&
     !players.length &&
     !teams.length &&
     !position &&
     !/\b(most|fewest|least|best|highest|lowest|per|times|average|a player|a team|by a player|who|did|has|have|by|for|most|under|over|more than|fewer than|exactly)\b/.test(
-      q.replace('at least', ''),
+      q.replace('at least', '').replace('for all teams', ''),
     ) &&
     /\b(?:how many|in total|in all|altogether|league wide|combined|total across)\b/.test(q);
-  const subject: Subject = players.length
-    ? 'player'
-    : teamMetric ||
-        total ||
-        (countParticipants && /\b(?:teams|clubs)\b/.test(q)) ||
-        compared ||
-        /\b(teams?|clubs?|squads?|nations?|countries|country)\b/.test(q) ||
-        (teams.length > 0 && !askingPlayers && !(!compared && teams.length === 1 && opponent)) ||
-        (!askingPlayers && hint?.subject === 'team')
-      ? 'team'
-      : 'player';
+  const explicitPlayer =
+    !!position || /\b(?:players?|shooters?|defenders?|scorers?|goalers?|midcourters?)\b/.test(q);
+  const subject: Subject =
+    players.length || explicitPlayer
+      ? 'player'
+      : teamMetric ||
+          total ||
+          overallAverage ||
+          (countParticipants && /\b(?:teams|clubs)\b/.test(q)) ||
+          (compared && teams.length > 0) ||
+          /\b(teams?|clubs?|squads?|nations?|countries|country)\b/.test(q) ||
+          (teams.length > 0 && !askingPlayers && !(!compared && teams.length === 1 && opponent)) ||
+          (!askingPlayers && hint?.subject === 'team')
+        ? 'team'
+        : 'player';
   if (subject === 'team' && (mode === 'per60' || mode === 'perMinute'))
     return help(
       'input',
@@ -711,7 +907,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     !teams.length &&
     /\b(how many|how much|what (?:was|is))\b/.test(q) &&
     /\b(did|does|has|have|by|for|scored by)\b/.test(q) &&
-    !/\b(most|highest|best|average player|leading|top|anyone|a team|a player|the league|players|teams)\b/.test(
+    !/\b(most|highest|best|average player|leading|top|anyone|a team|a player|the league|players|teams|record for)\b/.test(
       q,
     )
   ) {
@@ -770,14 +966,22 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     teams.length === 1 &&
     players[0].item.team !== teams[0] &&
     /\b(?:play|played|score against|face|faced|beat)\b/.test(q);
-  const against = compared ? undefined : (opponent?.item.id ?? (naturalOpponent ? teams[0] : undefined));
+  const against =
+    compared && !bySeason ? undefined : (opponent?.item.id ?? (naturalOpponent ? teams[0] : undefined));
   const selectedTeams = teams.filter((id) => id !== against);
   if (subject === 'player' && selectedTeams.length && !playerIds.length)
     tag.push(selectedTeams.map((id) => name(id).name).join(' & '));
   if (against) tag.push('vs ' + name(against).name);
   if (position) tag.push(positionWords[position]);
   const threshold = thresholdFor(q, metrics);
-  const run = runFor(q, threshold);
+  const run =
+    runFor(q, threshold) ??
+    (threshold &&
+    players.length === 1 &&
+    /\b(?:ever|which (?:games|matches)|when did)\b/.test(q) &&
+    !/\b(?:season total|in total|overall|combined)\b/.test(q)
+      ? 'matches'
+      : undefined);
   const countQualifying =
     run === 'matches' && !players.length && !teams.length && /\bhow (?:many|often)\b/.test(q);
   const unbeaten = /\b(unbeaten|undefeated)\b/.test(q);
@@ -808,21 +1012,46 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   )
     return help('input', 'Specify the streak to find', 'Try “Most consecutive games with at least 50 goals”.');
   if (threshold) tag.push(conditionLabel(threshold));
+  if (
+    segment?.rankPeriods &&
+    (run ||
+      total ||
+      countParticipants ||
+      last ||
+      mode === 'perMinute' ||
+      mode === 'per60' ||
+      /\b(?:per|average|avg|mean)\b/.test(q) ||
+      metrics.includes('games'))
+  )
+    return help(
+      'input',
+      'Choose a quarter for this calculation',
+      'Try a specific quarter such as Q2, or ask who scored the most in any single quarter.',
+    );
+  const winningMargin =
+    metrics[0] === 'margin' &&
+    /\b(?:winning margin|(?:largest|biggest|closest|narrowest|smallest) (?:win|victory))\b/.test(q);
+  const losingMargin =
+    metrics[0] === 'margin' && /\b(?:losing margin|(?:largest|biggest) (?:loss|defeat))\b/.test(q);
   const single =
     !run &&
-    /\b(single match|single game|one game|one match|in a single|in a game|in a match|(?:best|worst|highest|lowest|top)(?: scoring)? (?:game|match|performance)|game high|career (?:high|best)|season (?:high|best)|biggest|largest|record in a)\b/.test(
-      q,
-    );
+    (!!segment?.rankPeriods ||
+      ((winningMargin || losingMargin) && mode !== 'average') ||
+      /\b(single match|single game|one game|one match|any game|any match|in a single|in a game|in a match|(?:best|worst|highest|lowest|top)(?: scoring)? (?:individual |player )?(?:game|match|performance)|game high|career (?:high|best)|season (?:high|best)|biggest|largest|record in a)\b/.test(
+        q,
+      ));
   const ascending =
-    /\b(fewest|lowest|least|bottom|smallest|biggest loss|biggest defeat|worst)\b/.test(
+    (!run || run === 'matches') &&
+    (/\b(fewest|lowest|least|bottom|smallest|closest|narrowest|biggest loss|largest loss|biggest defeat|worst)\b/.test(
       q.replace(/\bat least\b/g, ''),
     ) ||
-    (lowerBetter.includes(metrics[0]) && /\b(best|better)\b/.test(q));
-  const outcome = /\b(in wins|in victories|when (?:they|she) won|in winning games)\b/.test(q)
-    ? 'W'
-    : /\b(in losses|in defeats|when (?:they|she) lost)\b/.test(q)
-      ? 'L'
-      : undefined;
+      (lowerBetter.includes(metrics[0]) && /\b(best|better)\b/.test(q)));
+  const outcome =
+    winningMargin || /\b(in wins|in victories|when (?:they|she) won|in winning games)\b/.test(q)
+      ? 'W'
+      : losingMargin || /\b(in losses|in defeats|when (?:they|she) lost)\b/.test(q)
+        ? 'L'
+        : undefined;
   const venueSide = /\b(at home|home (matches|games))\b/.test(q)
     ? 'home'
     : /\b(away (?:games|matches)|on the road)\b/.test(q)
@@ -853,6 +1082,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   return {
     type: 'plan',
     lookup: appearance ? 'appearance' : byOpponent ? 'opponent' : undefined,
+    bySeason,
     editionIds: ids,
     scope: tag.join(' · '),
     subject,
@@ -882,39 +1112,117 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
         ? 2
         : Math.max(1, Math.min(100, Number(q.match(/\b(?:top|bottom|first place) (\d+)\b/)?.[1]) || 10)),
     compare: compared,
-    aggregate: countParticipants
-      ? 'participants'
-      : countQualifying
-        ? 'qualifying'
-        : total
-          ? 'total'
-          : undefined,
+    aggregate: overallAverage
+      ? /\b(?:teams?|clubs?)\b/.test(q) && !/\b(?:combined|both teams)\b/.test(q)
+        ? 'teamAverage'
+        : 'matchAverage'
+      : countParticipants
+        ? 'participants'
+        : countQualifying
+          ? 'qualifying'
+          : total || combined
+            ? 'total'
+            : undefined,
     threshold,
     run,
     unbeaten,
   };
 }
 
-export function answerQuestion(
+type ReadLines = (edition: Edition, segment?: Segment) => Promise<WireLine[]>;
+
+export async function answerQuestion(d: Directory, plan: QuestionPlan, read: ReadLines): Promise<Answer> {
+  if (!plan.segment?.byQuarter) return answerSelection(d, plan, read);
+  if (
+    plan.run ||
+    plan.lookup ||
+    plan.threshold ||
+    plan.compare ||
+    plan.aggregate === 'participants' ||
+    plan.options.single
+  )
+    return help(
+      'input',
+      'Choose a quarter for this calculation',
+      'Ask about one quarter at a time, or choose a player and a stat for a breakdown.',
+    );
+  const parts = await Promise.all(
+    plan.segment.periods.map(async (quarter) => {
+      const label = 'Q' + quarter;
+      const answer = await answerSelection(
+        d,
+        {
+          ...plan,
+          quarter,
+          segment: { periods: [quarter], label },
+          scope: plan.scope.replace('Quarter breakdown', label),
+        },
+        read,
+      );
+      return answer.type === 'games' ? empty() : answer;
+    }),
+  );
+  if (parts.every((p) => p.type === 'help')) return parts[0];
+  return {
+    type: 'quarters',
+    title: description(plan.metrics[0], plan.options.mode) + ' by quarter',
+    editionIds: plan.editionIds,
+    scope: plan.scope,
+    parts,
+  };
+}
+
+async function answerSelection(
   d: Directory,
   plan: QuestionPlan,
-  lines: WireLine[],
-): StatAnswer | GameAnswer | Help {
+  read: ReadLines,
+): Promise<StatAnswer | GameAnswer | Help> {
+  const metric = plan.metrics[0],
+    mode = plan.options.mode ?? 'total';
+  const extra: Metric[] =
+    metric === 'accuracy' || metric === 'goals'
+      ? ['goals', 'attempts', 'accuracy', 'points']
+      : metric === 'twos' || metric === 'twoAccuracy'
+        ? ['twos', 'twoAttempts', 'twoAccuracy']
+        : (plan.subject === 'team' && ['wins', 'losses', 'games', 'draws', 'winRate'].includes(metric)) ||
+            metric === 'wins' ||
+            metric === 'losses'
+          ? ['wins', 'losses', 'draws', 'margin']
+          : ['minutes', 'netPoints'];
+  const keys = [...new Set([...plan.metrics, ...extra, ...(plan.run ? ['games' as const] : [])])];
   const included = new Set(plan.matches.map((m) => m.id));
+  const order = new Map([...plan.matches].sort(byDate).map((m, i) => [m.id, i]));
+  const selection = {
+    matches: included,
+    players: plan.people,
+    metrics: plan.threshold ? [...keys, plan.threshold.metric] : keys,
+  };
   const roster = new Map(
     d.players.filter((p) => plan.editionIds.includes(p.edition)).map((p) => [p.id + '|' + p.edition, p]),
   );
-  const rows = buildRows(
-    d,
-    plan.editionIds,
-    lines,
-    plan.subject,
-    Boolean(plan.segment),
-    Boolean(plan.segment?.interval),
-  ).filter(
+  // A single-quarter record needs separate observations for every quarter.
+  // Multi-quarter totals still merge adjacent periods into one appearance.
+  const segment = plan.segment;
+  const selections = segment?.rankPeriods
+    ? segment.periods.map((q): Segment => ({ periods: [q], label: 'Q' + q }))
+    : [segment];
+  const batches = await Promise.all(
+    selections.flatMap((split) =>
+      plan.editionIds.map(async (id) => {
+        const e = d.editions.find((item) => item.id === id)!;
+        const lines = await read(e, split);
+        const samples = buildRows(d, [id], lines, plan.subject, !!split, !!split?.interval, selection);
+        if (segment?.rankPeriods) for (const r of samples) r.quarter = split!.periods[0];
+        return samples;
+      }),
+    ),
+  );
+  const joined =
+    batches.length === 1
+      ? batches[0]
+      : batches.flat().sort((a, b) => order.get(a.match.id)! - order.get(b.match.id)!);
+  const rows = joined.filter(
     (r) =>
-      included.has(r.match.id) &&
-      (!plan.people.length || plan.people.includes(r.id)) &&
       (!plan.teams.length || plan.teams.includes(r.team)) &&
       (!plan.against || r.opponent === plan.against) &&
       (!plan.position ||
@@ -922,8 +1230,8 @@ export function answerQuestion(
       (!plan.outcome || r.outcome === plan.outcome) &&
       (!plan.venueSide || r.match[plan.venueSide as 'home' | 'away'] === r.team),
   );
-  const metric = plan.metrics[0],
-    mode = plan.options.mode ?? 'total';
+  if (plan.lookup === 'fixture')
+    return matchLeaders(d, plan.editionIds, plan.scope, plan.matches, rows, metric, !!plan.options.ascending);
   if (plan.lookup) {
     if (
       plan.editionIds.length !== 1 ||
@@ -960,7 +1268,19 @@ export function answerQuestion(
     );
   }
   let groups = rankSelection(rows, metric, plan.options, plan.threshold, plan.run, plan.unbeaten);
-  if (plan.compare && plan.options.single) {
+  if (plan.bySeason) {
+    groups = [...plan.editionIds].reverse().flatMap((id) =>
+      rankSelection(
+        rows.filter((r) => r.match.edition === id),
+        metric,
+        plan.options,
+        plan.threshold,
+        plan.run,
+        plan.unbeaten,
+      ).slice(0, 1),
+    );
+  }
+  if (plan.compare && plan.options.single && !plan.bySeason) {
     const included = new Set<string>();
     groups = groups.filter((g) => {
       if (included.has(g.id)) return false;
@@ -998,17 +1318,6 @@ export function answerQuestion(
   }
   if (plan.compare && groups.length !== 2)
     return help('empty', 'No comparable results', 'Both selections need recorded stats in the same window.');
-  const extra: Metric[] =
-    metric === 'accuracy' || metric === 'goals'
-      ? ['goals', 'attempts', 'accuracy', 'points']
-      : metric === 'twos' || metric === 'twoAccuracy'
-        ? ['twos', 'twoAttempts', 'twoAccuracy']
-        : (plan.subject === 'team' && ['wins', 'losses', 'games', 'draws', 'winRate'].includes(metric)) ||
-            metric === 'wins' ||
-            metric === 'losses'
-          ? ['wins', 'losses', 'draws', 'margin']
-          : ['minutes', 'netPoints'];
-  const keys = [...new Set([...plan.metrics, ...extra, ...(plan.run ? ['games' as const] : [])])];
   const measures = (samples: StatRow[], rate: Mode = 'total'): StatValue =>
     Object.fromEntries(keys.map((k) => [k, value(samples, k, rate)]));
   const output: StatGroup[] = groups.slice(0, plan.limit).map((g, i) => ({
@@ -1016,6 +1325,7 @@ export function answerQuestion(
     rank: g.rank,
     team: g.rows[0].team,
     edition: g.rows[0].match.edition,
+    quarter: g.rows[0].quarter,
     score: g.result,
     games: g.rows.length,
     values: measures(g.rows, mode),
@@ -1027,35 +1337,81 @@ export function answerQuestion(
   const single = Boolean(plan.options.single);
   const heading = plan.run
     ? runHeading(metric, plan.run, plan.threshold, plan.unbeaten)
-    : description(metric, single ? 'best' : mode);
+    : plan.segment?.rankPeriods
+      ? 'Single-quarter ' + labels[metric].toLowerCase()
+      : description(metric, single ? 'best' : mode);
   const counted = groups.flatMap((g) => g.rows);
   const matches = new Set(counted.map((r) => r.match.id)).size;
   const participantLabel = plan.subject === 'team' ? 'teams' : 'players';
-  const whole = plan.aggregate === 'total' && metric !== 'games' ? value(counted, metric, mode) : matches;
+  const average = plan.aggregate === 'teamAverage' || plan.aggregate === 'matchAverage';
+  const combinedAppearances = metric === 'games' && plan.subject === 'player';
+  const whole =
+    average || (plan.aggregate === 'total' && (metric !== 'games' || combinedAppearances))
+      ? value(counted, metric, average ? 'total' : mode)
+      : matches;
+  // Both sides must be present for every result. Never treat a missing
+  // report as a zero or compute a mean of unweighted team averages.
+  if (
+    average &&
+    (whole === null || counted.length !== 2 * plan.matches.length || matches !== plan.matches.length)
+  )
+    return help(
+      'coverage',
+      'A complete average isn’t available',
+      'Both teams need a recorded value in every match. Choose a round or a team.',
+    );
   const aggregate: StatAnswer['aggregate'] =
-    plan.aggregate === 'participants'
-      ? { score: groups.length, label: participantLabel, context: 'Matching this selection' }
-      : plan.aggregate === 'qualifying'
-        ? {
-            score: counted.length,
-            label: plan.subject === 'team' ? 'team performances' : 'player performances',
-            context: heading,
-          }
-        : plan.aggregate === 'total' && whole !== null
+    average && whole !== null
+      ? {
+          score: whole / (plan.aggregate === 'teamAverage' ? counted.length : matches),
+          metric,
+          label:
+            labels[metric].toLowerCase() +
+            (plan.aggregate === 'teamAverage' ? ' per team per match' : ' per match'),
+          context:
+            (plan.aggregate === 'teamAverage' ? 'Each side counted separately' : 'Both teams combined') +
+            ' · ' +
+            matches +
+            (matches === 1 ? ' match' : ' matches'),
+        }
+      : plan.aggregate === 'participants'
+        ? { score: groups.length, label: participantLabel, context: 'Matching this selection' }
+        : plan.aggregate === 'qualifying'
           ? {
-              score: whole,
-              metric,
-              label: description(metric, mode).toLowerCase(),
-              context:
-                'Across ' +
-                groups.length +
-                ' ' +
-                participantLabel +
-                ' · ' +
-                matches +
-                (matches === 1 ? ' match' : ' matches'),
+              score: counted.length,
+              label: plan.subject === 'team' ? 'team performances' : 'player performances',
+              context: heading,
             }
-          : undefined;
+          : plan.aggregate === 'total' && whole !== null
+            ? {
+                score: whole,
+                metric,
+                label: combinedAppearances
+                  ? 'appearances'
+                  : metric === 'games' && whole === 1
+                    ? 'match'
+                    : description(metric, mode).toLowerCase(),
+                context:
+                  'Across ' +
+                  groups.length +
+                  ' ' +
+                  participantLabel +
+                  ' · ' +
+                  matches +
+                  (matches === 1 ? ' match' : ' matches'),
+              }
+            : undefined;
+  const threshold = plan.threshold;
+  const qualifyingGames =
+    threshold &&
+    !plan.run &&
+    !single &&
+    !plan.compare &&
+    mode === 'total' &&
+    plan.people.length === 1 &&
+    counted.every((r) => value([r], threshold.metric) !== null)
+      ? counted.filter((r) => satisfies([r], threshold)).length
+      : undefined;
   const partial = plan.matches.some((m) => {
     const status = m.caps[plan.subject === 'player' ? 'PLAYER_BOX_SCORE' : 'TEAM_BOX_SCORE'];
     return (
@@ -1079,6 +1435,7 @@ export function answerQuestion(
     scope: plan.scope,
     single,
     compare: plan.compare,
+    bySeason: plan.bySeason,
     position: plan.position,
     quarter: plan.quarter,
     note:
@@ -1087,6 +1444,16 @@ export function answerQuestion(
           ? 'Counts use matching ' +
             (plan.subject === 'player' ? 'player appearances' : 'team matches') +
             (plan.run === 'matches' ? '.' : '. Streaks reset between seasons.')
+          : '',
+        qualifyingGames !== undefined && threshold
+          ? 'In ' +
+            qualifyingGames +
+            ' of ' +
+            matches +
+            (matches === 1 ? ' match' : ' matches') +
+            ', the player recorded ' +
+            conditionLabel(threshold) +
+            '.'
           : '',
         partial ? 'Only matches with a recorded value are shown. Some box scores have partial coverage.' : '',
         plan.segment?.interval
@@ -1101,7 +1468,9 @@ export function answerQuestion(
   };
 }
 
-export function answerText(d: Directory, result: Answer) {
+export function answerText(d: Directory, result: Answer): string {
+  if (result.type === 'quarters')
+    return result.parts.map((part, i) => 'Q' + (i + 1) + ' · ' + answerText(d, part)).join(' / ');
   if (result.type === 'help') return result.title;
   if (result.type === 'games') {
     const names = result.roster
@@ -1133,9 +1502,11 @@ export function answerText(d: Directory, result: Answer) {
           ? result.heading.replace(/^Matches with/, 'Match with')
           : result.heading;
     return [
-      name ?? '',
+      result.bySeason
+        ? (name ?? '') + ' (' + d.editions.find((e) => e.id === g.edition)?.season + ')'
+        : (name ?? ''),
       show(g.score, result.run ? undefined : result.metrics[0], 2) + ' ' + label,
-      result.run || result.metrics[0] === 'games' ? '' : count,
+      g.quarter ? 'Q' + g.quarter : result.run || result.metrics[0] === 'games' ? '' : count,
     ]
       .filter(Boolean)
       .join(' · ');
