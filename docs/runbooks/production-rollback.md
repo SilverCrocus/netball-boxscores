@@ -1,5 +1,7 @@
 # CentrePass production rollback runbook
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 This runbook restores a known deployment and contains Glasgow without deleting
 audit history. It does not authorize an incident mutation: the incident
 commander or named release approver must authorize the rollback/unpublish under

@@ -1,6 +1,14 @@
 import { ArrowUpRight, ChevronRight, Trophy } from 'lucide-react';
 import { useState } from 'react';
-import { editionPath, editionTitle, isResult, shortTeam, type Fixture, type Standing } from '../lib/sport/data';
+import {
+  editionPath,
+  editionTitle,
+  isResult,
+  shortTeam,
+  type Edition,
+  type Fixture,
+  type Standing,
+} from '../lib/sport/data';
 import { buildRows, labels, rankRows, show, type Metric } from '../lib/sport/metrics';
 import { champion, deciderLabel } from '../lib/sport/standings';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
@@ -22,8 +30,17 @@ import {
   Tabs,
 } from './common';
 
-function Table({ rows, compact = false }: { rows: Standing[]; compact?: boolean }) {
-  const { d, e, club } = useSite();
+export function StandingsTable({
+  rows,
+  compact = false,
+  edition,
+}: {
+  rows: Standing[];
+  compact?: boolean;
+  edition?: Edition;
+}) {
+  const { d, e: active, club } = useSite();
+  const e = edition ?? active;
   const series = e.kind === 'SERIES',
     knockout = e.kind === 'TOURNAMENT';
   const games = d.matches
@@ -61,7 +78,7 @@ function Table({ rows, compact = false }: { rows: Standing[]; compact?: boolean 
               <tr key={s.team} className={s.rank <= top ? 'qualified' : ''}>
                 <td>{s.rank}</td>
                 <th scope="row">
-                  <ClubLink team={team} size={compact ? 27 : 33} short={compact} />
+                  <ClubLink edition={e} team={team} size={compact ? 27 : 33} short={compact} />
                 </th>
                 <td>{s.played}</td>
                 <td>{s.wins}</td>
@@ -156,7 +173,7 @@ export function Ladder({ compact = false }: { compact?: boolean }) {
         .map((name) => (
           <div className="pool-table" key={name}>
             {pools.length > 1 && !compact && <h2>{name}</h2>}
-            <Table rows={rows.filter((s) => (s.pool ?? 'Table') === name)} compact={compact} />
+            <StandingsTable rows={rows.filter((s) => (s.pool ?? 'Table') === name)} compact={compact} />
           </div>
         ))}
       {rows.length > 0 && !compact && (

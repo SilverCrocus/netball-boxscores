@@ -1,106 +1,68 @@
 import type { Directory, Edition, Fixture, Timeline, WireLine } from '../lib/sport/data';
 import { isResult } from '../lib/sport/data';
-import type { CDFixtureResponse } from '../types/champion-data';
-import { fetchJsonWithinLimits } from '../lib/bounded-fetch';
-import {
-  fixtureFromSource,
-  readReport,
-  type ProviderData,
-  type ProviderMatch,
-  type ProviderSummary,
-  type ProviderTimeline,
-} from '../lib/sport/provider';
+import type { ProviderSummary, ProviderTimeline } from '../lib/sport/provider';
 import { attachReports, publications, reportLines, timeline, markVerified } from './reports';
 import { Backend, HttpError } from './runtime';
+import { combinePeriods, shotsInWindow, type Segment, type ShotIndex } from '../lib/sport/segments';
+import { catalogue, type CatalogueState } from './catalogue';
+import { SeasonReports } from './season';
 
-// During a published draw, refresh only from that draw's configured feeds.
-// Cloudflare shares short-lived upstream reads. No scheduled job or database
-// writer runs on a visitor request.
-async function source<T>(feed: number, file: 'fixture' | number, seconds: number) {
-  const init = {
-    redirect: 'error' as const,
-    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': seconds, '400-599': 0 } },
-  };
-  return fetchJsonWithinLimits<T>({
-    url: 'https://mc.championdata.com/data/' + feed + '/' + file + '.json',
-    label: 'Netball feed',
-    timeoutMs: 3500,
-    maxBytes: 2_000_000,
-    init,
-  });
-}
 export class Sports extends Backend {
   private directory?: Promise<Directory>;
-  private recent = new Map<number, ReturnType<typeof readReport>>();
+  private recent = new SeasonReports(this);
+  catalogueState?: CatalogueState;
+  catalogueTag?: string;
+  renderState?: 'hit' | 'miss';
+  reusableUntil = 0;
+  private refreshed?: { directory: Directory; tag: string };
+  prime(data: { directory: Directory; tag: string }) {
+    if (this.directory) throw new Error('Directory already loaded');
+    this.refreshed = data;
+  }
+  catalogueMs?: number;
   private async load(): Promise<Directory> {
-    const data = await this.query<Directory>('select centrepass_web.directory() as result');
-    const indexes = [...publications];
-    const now = Date.now();
-    for (const [i, pack] of indexes.entries()) {
-      const active = pack.games.filter(
-        (m) => m.status !== 'COMPLETED' && Date.parse(m.start) < now + 7 * 86400000,
-      );
-      if (pack.linked || !active.length) continue;
-      const copy = { ...pack, games: [...pack.games], athletes: [...pack.athletes] };
-      const matchDay = active.some((m) => Math.abs(Date.parse(m.start) - now) < 3 * 3600000);
-      for (const feed of pack.feeds) {
-        try {
-          const { fixture } = await source<CDFixtureResponse>(feed, 'fixture', matchDay ? 15 : 1800);
-          if (!Array.isArray(fixture.match)) continue;
-          for (const row of fixture.match) {
-            const j = copy.games.findIndex((m) => m.id === row.matchId && m.feed === feed);
-            if (j < 0 || copy.games[j].status === 'COMPLETED') continue;
-            const game = fixtureFromSource(feed, row, pack.kind === 'SERIES');
-            if (game.home !== copy.games[j].home || game.away !== copy.games[j].away) continue;
-            copy.games[j] = game;
-          }
-        } catch {
-          console.warn('Draw refresh unavailable', feed);
-        }
-      }
-      // Bound provider work. Release refreshed reports after each completed round.
-      const current = copy.games
-        .filter((m) => ['LIVE', 'COMPLETED'].includes(m.status) && active.some((a) => a.id === m.id))
-        .sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
-      await Promise.all(
-        current.slice(0, 8).map(async (m) => {
-          try {
-            const answer = await this.newReport(m);
-            for (const person of answer.athletes)
-              if (!copy.athletes.some((a) => a[0] === person[0])) copy.athletes.push(person);
-          } catch {
-            console.warn('New match report unavailable', m.id);
-          }
-        }),
-      );
-      indexes[i] = copy;
+    const start = Date.now();
+    const data = this.refreshed ? { ...this.refreshed, state: 'changed' as const } : await catalogue(this);
+    this.catalogueTag = data.tag;
+    this.catalogueMs = Date.now() - start;
+    this.catalogueState = data.state;
+    const indexes = await this.recent.refresh(publications);
+    const d = attachReports(data.directory, indexes);
+    // Only a fixed, reconciled draw is determined completely by the database
+    // snapshot and Worker version. Near match day, refresh must run every time.
+    if (
+      indexes.every((index, i) => index === publications[i]) &&
+      !d.matches.some(
+        (m) =>
+          m.status === 'LIVE' ||
+          m.status === 'DELAYED' ||
+          (m.status === 'SCHEDULED' && Date.parse(m.start) < start + 7 * 86400000 + 600000) ||
+          (isResult(m) && !m.verified && (m.caps.PLAYER_BOX_SCORE || m.caps.TEAM_BOX_SCORE)),
+      )
+    ) {
+      this.reusableUntil = start + 600000;
     }
-    const d = attachReports(data, indexes);
     for (const m of d.matches) {
-      if (!m.game) continue;
+      if (!m.game || !m.edition.startsWith('feed-')) continue;
       const feed = publications.find((p) => p.feeds.includes(m.feed!));
-      if (!feed?.games.some((r) => r.id === m.game && r.status !== 'COMPLETED') || m.status === 'SCHEDULED')
+      if (
+        !feed?.games.some((r) => r.id === m.game && r.status !== 'COMPLETED') ||
+        (m.status !== 'COMPLETED' && m.status !== 'LIVE')
+      )
         continue;
       m.liveSource = true;
-      if (this.recent.has(m.game)) {
+      const report = this.recent.facts.get(m.game);
+      m.caps = { FINAL_SCORE: m.status === 'LIVE' ? 'PROVISIONAL' : 'AVAILABLE' };
+      m.verified = false;
+      if (report) {
         markVerified(m, feed.kind === 'LEAGUE');
-        m.caps.LINEUPS = 'AVAILABLE';
-      } else {
-        m.verified = false;
-        m.caps = { FINAL_SCORE: 'AVAILABLE' };
+        m.caps.MATCH_EVENTS = 'AVAILABLE';
+        m.caps.SUBSTITUTIONS = 'AVAILABLE';
+        if (report.lineups) m.caps.LINEUPS = 'AVAILABLE';
+        if (m.status === 'LIVE') for (const key of Object.keys(m.caps)) m.caps[key] = 'PROVISIONAL';
       }
     }
     return d;
-  }
-  private async newReport(game: ProviderMatch) {
-    if (!this.recent.has(game.id)) {
-      const result = readReport(
-        game,
-        await source<ProviderData>(game.feed, game.id, game.status === 'LIVE' ? 15 : 3600),
-      );
-      this.recent.set(game.id, result);
-    }
-    return this.recent.get(game.id)!;
   }
   data() {
     return (this.directory ??= this.load());
@@ -114,10 +76,11 @@ export class Sports extends Backend {
     if (e.provider && checked.length) {
       const path = '/_reports/s-' + e.provider[0] + (quarter ? '-q' + quarter : '') + '.json';
       const reports: ProviderSummary = checked.some((m) => !m.liveSource) ? await this.read(path) : {};
-      for (const game of checked) {
-        const live = game.game && this.recent.get(game.game);
-        if (live && game.game)
-          reports[game.game] = quarter ? (live.timeline.periods[quarter - 1] ?? []) : live.lines;
+      const updated = checked.filter((m) => m.liveSource && m.game).map((m) => m.game!);
+      const details = quarter ? await this.recent.timelines(updated) : undefined;
+      for (const id of updated) {
+        const fact = this.recent.facts.get(id);
+        if (fact) reports[id] = quarter ? (details?.get(id)?.periods[quarter - 1] ?? []) : fact.lines;
       }
       result = reportLines(d, e, reports);
     }
@@ -132,13 +95,37 @@ export class Sports extends Backend {
     }
     return result;
   }
+  async segment(e: Edition, segment?: Segment): Promise<WireLine[]> {
+    if (!segment) return this.lines(e);
+    if (!segment.interval) {
+      if (segment.periods.length === 1) return this.lines(e, segment.periods[0]);
+      const rows = await Promise.all(segment.periods.map((q) => this.lines(e, q)));
+      return combinePeriods(rows.flat());
+    }
+    if (!e.provider) return [];
+    const d = await this.data();
+    const games = d.matches.filter(
+      (m) => m.edition === e.id && m.verified && isResult(m) && m.caps.SCORE_FLOW && m.game,
+    );
+    const shots: ShotIndex = games.some((m) => !m.liveSource)
+      ? await this.read('/_reports/s-' + e.provider[0] + '-shots.json')
+      : {};
+    const live = await this.recent.timelines(games.filter((m) => m.liveSource).map((m) => m.game!));
+    const data: ProviderSummary = {};
+    for (const game of games) {
+      const id = game.game!;
+      const source = game.liveSource ? live.get(id)?.shots : shots[id];
+      if (source) data[id] = shotsInWindow(source, segment, e.doubles);
+    }
+    return reportLines(d, e, data);
+  }
   async detail(m: Fixture): Promise<Timeline> {
     const d = await this.data();
     const e = d.editions.find((e) => e.id === m.edition)!;
-    if (m.game && (m.verified || this.recent.has(m.game))) {
-      const info =
-        this.recent.get(m.game)?.timeline ??
-        (await this.read<ProviderTimeline>('/_reports/m-' + m.game + '.json'));
+    if (m.game && m.verified) {
+      const info = m.liveSource
+        ? (await this.recent.timelines([m.game])).get(m.game)!
+        : await this.read<ProviderTimeline>('/_reports/m-' + m.game + '.json');
       return timeline(d, e, m, info);
     }
     const result = await this.query<Timeline | null>('select centrepass_web.timeline($1) as result', [m.id]);

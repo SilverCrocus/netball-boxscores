@@ -49,8 +49,10 @@ export function validateHint(raw: unknown, masked: string): Hint | undefined {
     Object.keys(result).sort().join() !== 'metric,mode,phrase,subject' ||
     typeof result.metric !== 'string' ||
     !Object.hasOwn(labels, result.metric) ||
-    !['total', 'average', 'per60'].includes(String(result.mode)) ||
-    !['team', 'player'].includes(String(result.subject)) ||
+    typeof result.mode !== 'string' ||
+    !['total', 'average', 'per60'].includes(result.mode) ||
+    typeof result.subject !== 'string' ||
+    !['team', 'player'].includes(result.subject) ||
     typeof result.phrase !== 'string' ||
     words(result.phrase).length < 3 ||
     !(' ' + masked + ' ').includes(' ' + words(result.phrase) + ' ') ||
@@ -161,12 +163,12 @@ export async function ask(api: Sports) {
   }
   let answer: Answer;
   if (plan.type === 'plan') {
-    const quarter = plan.quarter;
+    const segment = plan.segment;
     const lines = await Promise.all(
       plan.editionIds.map((id) =>
-        api.lines(
+        api.segment(
           d.editions.find((o) => o.id === id)!,
-          quarter,
+          segment,
         ),
       ),
     );

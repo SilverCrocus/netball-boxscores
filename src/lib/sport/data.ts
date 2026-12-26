@@ -35,6 +35,7 @@ export type Player = Entry & {
   height?: string;
   captain?: boolean;
   legacyIds?: string[];
+  withdrawn?: boolean;
   photoUrl?: string;
   photoLicense?: string;
   photoCredit?: string;
@@ -75,6 +76,7 @@ export type Fixture = {
   feed?: number | null;
   game?: number | null;
   updated?: string;
+  editionPartial?: string[] | null;
   verified?: boolean;
   liveSource?: boolean;
 };
@@ -229,6 +231,8 @@ export function editionPath(e: Edition, page = '') {
   return '/competitions/' + e.series + '/' + e.slug + (page ? '/' + page : '');
 }
 export function sourceLink(m: Fixture, e: Edition) {
+  if (e.series === 'commonwealth-games-netball' && e.slug === 'glasgow-2026')
+    return 'https://www.glasgow2026.com/';
   if (m.game && m.feed && m.status !== 'SCHEDULED')
     return 'https://mc.championdata.com/data/' + m.feed + '/' + m.game + '.json';
   return e.source ?? 'https://www.glasgow2026.com/';

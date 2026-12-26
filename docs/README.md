@@ -3,20 +3,41 @@
 This directory contains the current architecture, performance policy, release
 evidence templates, and operational runbooks for CentrePass.
 
-Last full documentation audit: **2026-07-24**. Runtime behavior was verified
-against `main@da2f523e23dcaf89a56976fbc7dc5591963d3226`; the navigation regression
-monitor was introduced alongside this audit.
+Cloudflare Workers became the public origin on 26 December 2026. Use the
+[Cloudflare runbook](runbooks/cloudflare.md) for deployments, DNS, recovery
+and verification. The earlier Render service was suspended at handoff.
 
 ## Start here
 
-- [Architecture](architecture.md) — current runtime, domain model, data flow,
+- [Architecture](architecture.md) covers the current runtime, domain model, data flow,
   route groups, security boundaries, and sources of truth.
-- [Performance](performance.md) — implemented performance work, accepted and
+- [Performance](performance.md) covers implemented performance work, accepted and
   pending evidence, automated monitoring, budgets, and the next decision gates.
-- [Project README](../README.md) — local setup, safe development defaults, and
+- [Project README](../README.md) covers local setup, safe development defaults, and
   everyday commands.
 
-## Current operational documents
+## Operations
+
+| Area | Document | Purpose |
+| --- | --- | --- |
+| Production | [Cloudflare](runbooks/cloudflare.md) | Worker build, security, DNS, publication and verification |
+| Performance | [Navigation monitoring](runbooks/navigation-performance-monitoring.md) | Release-specific desktop and mobile checks |
+| Glasgow | [Source provenance](runbooks/glasgow-2026-source-provenance.md) | Source and receipt evidence |
+| Glasgow | [Launch](runbooks/glasgow-2026-launch.md) | Governed DRAFT-to-PUBLISHED flow |
+| Glasgow | [Results fallback](runbooks/glasgow-2026-results.md) | Emergency guarded manual imports |
+| Glasgow | [Correction](runbooks/glasgow-2026-compensating-correction.md) | Immutable compensating corrections |
+| Glasgow | [Rollback](runbooks/glasgow-2026-rollback.md) | Data-preserving emergency unpublish |
+
+The correction JSON template is
+[`runbooks/templates/glasgow-2026-results-correction.json`](runbooks/templates/glasgow-2026-results-correction.json).
+The Glasgow flag asset licence and provenance live beside the assets in
+[`public/flags/glasgow-2026/README.md`](../public/flags/glasgow-2026/README.md).
+
+## Earlier Node and Render stack
+
+These documents explain earlier controls and recovery dependencies. Their
+environment flags, polling process and deployment instructions apply to the
+Node service. The Cloudflare commands above govern the live application.
 
 | Area | Document | Purpose |
 | --- | --- | --- |
@@ -27,19 +48,8 @@ monitor was introduced alongside this audit.
 | Verification | [Production smoke](runbooks/production-smoke.md) | Automated and browser QA |
 | Monitoring | [Production monitoring](runbooks/production-monitoring.md) | Post-deploy and incident observation |
 | Performance | [Live measurement](runbooks/live-performance-measurement.md) | Server/data timing capture and interpretation |
-| Performance | [Navigation monitoring](runbooks/navigation-performance-monitoring.md) | Scheduled browser regression monitor |
 | Recovery | [Production rollback](runbooks/production-rollback.md) | Application and feature containment |
-| Glasgow | [Source provenance](runbooks/glasgow-2026-source-provenance.md) | Source and receipt evidence |
-| Glasgow | [Launch](runbooks/glasgow-2026-launch.md) | Governed DRAFT-to-PUBLISHED flow |
 | Glasgow | [Automatic live results](runbooks/glasgow-2026-live-feed.md) | Official-feed polling, audit, monitoring, and containment |
-| Glasgow | [Results fallback](runbooks/glasgow-2026-results.md) | Emergency guarded manual imports |
-| Glasgow | [Correction](runbooks/glasgow-2026-compensating-correction.md) | Immutable compensating corrections |
-| Glasgow | [Rollback](runbooks/glasgow-2026-rollback.md) | Data-preserving emergency unpublish |
-
-The correction JSON template is
-[`runbooks/templates/glasgow-2026-results-correction.json`](runbooks/templates/glasgow-2026-results-correction.json).
-The Glasgow flag asset licence and provenance live beside the assets in
-[`public/flags/glasgow-2026/README.md`](../public/flags/glasgow-2026/README.md).
 
 ## Historical evidence
 
@@ -54,7 +64,7 @@ current evidence without verifying it again.
 
 ## Documentation lifecycle
 
-- The code, Prisma migrations, `render.yaml`, workflow files, and runtime
+- The code, Prisma migrations, `cloudflare.config.ts`, `render.yaml`, workflows and runtime
   health/readiness responses are authoritative when prose and implementation
   disagree.
 - Operational runbooks must describe commands that exist in `package.json` and

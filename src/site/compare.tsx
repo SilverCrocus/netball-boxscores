@@ -71,7 +71,7 @@ function CompareHead({ p, rows, edit }: { p: Player; rows: StatRow[]; edit: () =
   const { club } = useSite();
   return (
     <div className="card compared-person" style={teamTint(club(p.team))}>
-      <a href={playerUrl(p)} className="compare-profile">
+      <a href={playerUrl(p)} className="compare-profile" aria-label={'View ' + p.name + '’s profile'}>
         <Avatar p={p} size={84} />
       </a>
       <div>
@@ -231,8 +231,12 @@ export function Compare() {
   const { v, d, e, person, link } = useSite();
   const { stats, loading, lines, error, retry } = useLines();
   const roster = useRoster().players;
-  const [left, setLeft] = useState(v.params.get('left') || '');
-  const [right, setRight] = useState(v.params.get('right') || '');
+  const initial = (side: string) => {
+    const id = v.params.get(side) ?? '';
+    return roster.find((p) => p.legacyIds?.includes(id))?.id ?? id;
+  };
+  const [left, setLeft] = useState(() => initial('left'));
+  const [right, setRight] = useState(() => initial('right'));
   const [side, setSide] = useState<'a' | 'b'>();
   const candidates = useMemo(
     () =>

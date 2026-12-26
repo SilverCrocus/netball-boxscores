@@ -1,5 +1,7 @@
 # Analytics and Ask CentrePass database roles
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 CentrePass analytics live in the private `analytics` Postgres schema. A
 Supabase project may be configured to expose `public` through the Data API, but
 schema exposure, PostgreSQL grants, and RLS are separate controls. New tables

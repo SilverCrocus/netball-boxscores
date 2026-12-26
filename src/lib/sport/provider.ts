@@ -145,7 +145,7 @@ export function fixtureFromSource(feed: number, m: CDFixtureMatch, series = fals
       abandoned: 'ABANDONED',
     } as const
   )[status as 'complete' | 'playing' | 'scheduled'];
-  if (!state) throw new Error('Unknown fixture state');
+  if (typeof state !== 'string') throw new Error('Unknown fixture state');
   const scored = state === 'COMPLETED' || state === 'LIVE';
   if (scored && (!validScore(m.homeSquadScore) || !validScore(m.awaySquadScore)))
     throw new Error('Missing score');
@@ -194,7 +194,7 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
   if (
     teams.length !== 2 ||
     new Set(players.map((p) => p.playerId)).size !== players.length ||
-    players.some((p) => !p.playerId || ![match.home, match.away].includes(p.squadId))
+    players.some((p) => !validId(p.playerId!) || ![match.home, match.away].includes(p.squadId))
   )
     throw new Error('Invalid participants');
   const athletes: ProviderAthlete[] = players.map((row) => {
@@ -208,6 +208,8 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
     return [p.playerId, row.squadId, (p.firstname.trim() + ' ' + p.surname.trim()).normalize('NFC'), bib ?? ''];
   });
   const durations = d.periodInfo?.qtr ?? [];
+  if (match.status === 'COMPLETED' && (durations.length < 4 || durations.length > 6))
+    throw new Error('Unexpected number of periods');
   const lengths = durations.map((p) => p.periodSeconds);
   const quarters: Quarter[] = durations.map((item, i) => {
     if (
@@ -226,7 +228,10 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
       ![match.home, match.away].includes(s.squadId) ||
       !players.some((p) => p.playerId === s.playerId && p.squadId === s.squadId) ||
       !validId(s.period) ||
-      s.period > 16 ||
+      s.period > 6 ||
+      (match.status === 'COMPLETED' &&
+        (s.period > lengths.length || s.periodSeconds > lengths[s.period - 1])) ||
+      typeof s.scoreName !== 'string' ||
       !Number.isInteger(s.periodSeconds) ||
       s.periodSeconds < 0
     ) {
@@ -246,20 +251,45 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
       s.scoreName.toLowerCase().includes('2pt') || s.scorepoints === 2 ? 2 : 1,
     ]);
   }
+  if (match.status === 'COMPLETED')
+    for (const row of players) {
+      const attempts = flow.filter((shot) => shot.playerId === row.playerId);
+      if (
+        attempts.length !== row.goalAttempts ||
+        attempts.filter((s) => s.scorepoints > 0).length !== row.goals ||
+        attempts.reduce((sum, shot) => sum + shot.scorepoints, 0) !== row.points
+      )
+        throw new Error('Player shot totals disagree');
+    }
+  const validBib = /^(?:S|GS|GA|WA|C|WD|GD|GK)$/;
+  for (const change of changes) {
+    if (
+      !players.some((p) => p.playerId === change.playerId && p.squadId === change.squadId) ||
+      !validId(change.period) ||
+      change.period > 6 ||
+      !Number.isInteger(change.periodSeconds) ||
+      change.periodSeconds < 0 ||
+      !validBib.test(change.fromPos) ||
+      !validBib.test(change.toPos)
+    ) {
+      throw new Error('Invalid position change');
+    }
+  }
   for (const id of [match.home, match.away]) {
     const team = teams.find((row) => row.squadId === id);
     const sums = players.filter((p) => p.squadId === id);
     const score = match.home === id ? match.hs : match.aws;
     if (
       !team ||
+      score !== team.points ||
+      flow.reduce((n, s) => n + (s.squadId === id ? s.scorepoints : 0), 0) !== score ||
       (match.status === 'COMPLETED' &&
-        (score !== team.points ||
+        (team.goals !== flow.filter((s) => s.squadId === id && s.scorepoints > 0).length ||
           sums.reduce((n, p) => n + Number(p.points), 0) !== score ||
           sums.reduce((n, p) => n + Number(p.goals), 0) !== team.goals ||
           flow.filter((s) => s.squadId === id).length !== team.goalAttempts ||
           flow.filter((s) => s.squadId === id && s.scoreName.toLowerCase().includes('2pt')).length !==
-            (team.attempt2 ?? 0) ||
-          flow.reduce((n, s) => n + (s.squadId === id ? s.scorepoints : 0), 0) !== score))
+            (team.attempt2 ?? 0)))
     ) {
       throw new Error('The draw, scoreboard, player and shot totals disagree');
     }

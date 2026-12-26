@@ -1,5 +1,7 @@
 # Glasgow 2026 automatic live-results runbook
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 This is the normal production workflow for Glasgow 2026 scores. The existing
 worker reads the official Commonwealth Sport feed on the server, validates each
 observation, applies accepted changes through the governed Glasgow results

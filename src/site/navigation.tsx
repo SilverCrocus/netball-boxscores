@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { editionTitle, type Edition } from '../lib/sport/data';
-import { directorySearch, switchEdition, type Page } from '../lib/sport/routes';
+import { changeCompetition, directorySearch, type Page } from '../lib/sport/routes';
 import { Badge, Dialog, EditionMark, Empty } from './common';
 import { useSite, type OpenPanel } from './context';
 
@@ -181,7 +181,7 @@ export function Header() {
 function Competitions({ seasons = false, active }: { seasons?: boolean; active?: Edition }) {
   const { v, e: current, d, url } = useSite();
   const e = active ?? current;
-  const suffix = v.page === 'explore' ? url.hash : '';
+  const change = (next: Edition) => changeCompetition(d, v, next, e, url);
   const series = [...new Set(d.editions.map((x) => x.series))];
   return (
     <div className="choices">
@@ -190,7 +190,7 @@ function Competitions({ seasons = false, active }: { seasons?: boolean; active?:
         const pick = options.find((o) => o.season === e.season) ?? options[0];
         return (
           <div key={key}>
-            <a className="choice" href={switchEdition(d, v, pick) + suffix}>
+            <a className="choice" href={change(pick)}>
               <EditionMark e={pick} />
               <span>{pick.name}</span>
               {e.series === key ? <Check size={19} /> : <ChevronRight size={19} />}
@@ -198,11 +198,7 @@ function Competitions({ seasons = false, active }: { seasons?: boolean; active?:
             {seasons && (
               <div className="year-choices">
                 {options.map((o) => (
-                  <a
-                    key={o.id}
-                    href={switchEdition(d, v, o) + suffix}
-                    aria-current={e.id === o.id ? 'page' : undefined}
-                  >
+                  <a key={o.id} href={change(o)} aria-current={e.id === o.id ? 'page' : undefined}>
                     {o.label}
                   </a>
                 ))}
@@ -217,7 +213,7 @@ function Competitions({ seasons = false, active }: { seasons?: boolean; active?:
 export function CompetitionBar({ active }: { active?: Edition } = {}) {
   const { e: current, v, d, open, url } = useSite();
   const e = active ?? current;
-  const suffix = v.page === 'explore' ? url.hash : '';
+  const change = (next: Edition) => changeCompetition(d, v, next, e, url);
   const options = d.editions.filter((x) => x.series === e.series).sort((a, b) => b.season - a.season);
   return (
     <div className="competition-bar">
@@ -237,7 +233,7 @@ export function CompetitionBar({ active }: { active?: Edition } = {}) {
       {options.length > 1 ? (
         <Dropdown label={e.label} aria={'Change season, ' + e.label} className="seasons">
           {options.map((o) => (
-            <a key={o.id} href={switchEdition(d, v, o) + suffix}>
+            <a key={o.id} href={change(o)}>
               {o.label}
               {o.id === e.id && <Check size={17} />}
             </a>
@@ -259,17 +255,48 @@ export function questions(e: Edition, latest?: string) {
   if (latest === 'upcoming') return ['When is round 1?', 'Vixens fixtures', 'Most goals in 2026'];
   return ['Most goals this season', 'Grace Nweke stats', 'Most intercepts'];
 }
-export function AskBar({ initial = '', hero = false }: { initial?: string; hero?: boolean }) {
-  const { e, link, go, d } = useSite();
+export function AskBar({
+  initial = '',
+  hero = false,
+  active,
+}: {
+  initial?: string;
+  hero?: boolean;
+  active?: Edition;
+}) {
+  const { e: current, link, go, d } = useSite();
+  const e = active ?? current;
   const [question, setQuestion] = useState(initial);
-  const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const inputProps = {
+    name: 'question',
+    enterKeyHint: 'search' as const,
+    'aria-label': 'Ask a question about netball',
+    placeholder: 'Ask a question about netball…',
+    maxLength: 300,
+    autoComplete: 'off',
+    value: question,
+    onChange: (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setQuestion(ev.target.value),
+  };
+  useEffect(() => {
+    if (hero || CSS.supports('field-sizing', 'content')) return;
+    const area = form.current?.querySelector('textarea');
+    if (!area) return;
+    const resize = () => {
+      area.style.height = 'auto';
+      area.style.height = area.scrollHeight + 'px';
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [hero, question]);
   const examples = questions(
     e,
     d.matches.some((m) => m.edition === e.id && m.status === 'COMPLETED') ? undefined : 'upcoming',
   );
   function ask(value: string) {
-    if (!value.trim()) return input.current?.focus();
-    go(link('explore') + '#q=' + encodeURIComponent(value.trim()));
+    if (!value.trim()) return form.current?.querySelector<HTMLElement>('[name="question"]')?.focus();
+    go(link('explore', e) + '#q=' + encodeURIComponent(value.trim()));
   }
   return (
     <section className={hero ? 'ask-area hero' : 'ask-area compact-ask'} aria-label="Ask CentrePass">
@@ -282,6 +309,7 @@ export function AskBar({ initial = '', hero = false }: { initial?: string; hero?
         </h1>
       )}
       <form
+        ref={form}
         className="question"
         role="search"
         onSubmit={(ev) => {
@@ -290,18 +318,20 @@ export function AskBar({ initial = '', hero = false }: { initial?: string; hero?
         }}
       >
         <Search className="ask-icon" size={29} strokeWidth={2.4} />
-        <input
-          ref={input}
-          name="question"
-          type="text"
-          enterKeyHint="search"
-          aria-label="Ask a question about netball"
-          placeholder="Ask a question about netball…"
-          maxLength={300}
-          autoComplete="off"
-          value={question}
-          onChange={(ev) => setQuestion(ev.target.value)}
-        />
+        {hero ? (
+          <input type="text" {...inputProps} />
+        ) : (
+          <textarea
+            rows={1}
+            {...inputProps}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' && !ev.nativeEvent.isComposing) {
+                ev.preventDefault();
+                form.current?.requestSubmit();
+              }
+            }}
+          />
+        )}
         <button className="ask-go" type="submit" aria-label="Ask CentrePass">
           <ArrowUpRight size={35} strokeWidth={3} />
         </button>
@@ -439,6 +469,8 @@ export function Footer() {
       </div>
       <nav aria-label="Footer">
         <a href="/competitions">Competitions</a>
+        <a href={link('live')}>Live scores</a>
+        <a href={link('rankings')}>Rankings</a>
         <a href={link('records')}>Records</a>
         <a href={link('explore')}>Ask CentrePass</a>
         <a href="/about">About the data</a>

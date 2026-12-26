@@ -164,14 +164,16 @@ export function Empty({
   title,
   children,
   action,
+  as: Title = 'h2',
 }: {
   title: string;
+  as?: 'h1' | 'h2' | 'h3';
   children?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="empty">
-      <h3>{title}</h3>
+      <Title>{title}</Title>
       {children && <p>{children}</p>}
       {action}
     </div>

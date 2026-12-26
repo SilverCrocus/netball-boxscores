@@ -49,14 +49,21 @@ export function useResource<T>(key: string | undefined, pollMs = 0) {
   useEffect(() => {
     if (!key) return;
     const controller = new AbortController();
-    const load = () =>
-      fetchJson<T>(key, { signal: controller.signal })
+    let pending = false;
+    const load = () => {
+      if (pending) return;
+      pending = true;
+      return fetchJson<T>(key, { signal: controller.signal })
         .then((value) => {
           if (!controller.signal.aborted) setState({ key, value });
         })
         .catch((error) => {
           if (!controller.signal.aborted) setState({ key, error: error.message });
+        })
+        .finally(() => {
+          pending = false;
         });
+    };
     void load();
     const timer = pollMs
       ? window.setInterval(() => {

@@ -1,5 +1,7 @@
 # CentrePass production environment matrix
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 The checked-in Render Blueprint defines a Node 24.14.1 `centrepass` web service
 in Oregon. Secrets are supplied by Render/Supabase and must never be committed,
 printed, pasted into tickets, or exposed through `NEXT_PUBLIC_` variables.

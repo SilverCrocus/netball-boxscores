@@ -68,6 +68,23 @@ function sample(
 }
 
 describe('navigation performance monitor policy', () => {
+  it('checks Worker routing without requiring a Next.js prefetch', () => {
+    const worker = sample({
+      intentTargetRscRequests: 0, intentTargetRscSettled: 0,
+      intentTargetRscCompleted: 0, intentTargetRscSized: 0,
+    });
+    function evaluate(source: NavigationSample) {
+      return evaluateNavigationPerformance({
+        runtime: 'cloudflare',
+        summaries: summarizeNavigationSamples([source]),
+        configuredSamples: 1, idlePrefetch: idle(), policyContracts: [],
+      });
+    }
+    expect(evaluate(worker).find(g => g.id.startsWith('worker-routing:'))?.status).toBe('pass');
+    expect(evaluate(sample()).find(g => g.id.startsWith('worker-routing:'))?.status).toBe('fail');
+    expect(evaluate({ ...worker, durationMs: 5000 }).find(g => g.id.startsWith('route-p95:'))?.status).toBe('fail');
+  });
+
   it('uses deterministic nearest-rank quantiles', () => {
     const values = Array.from({ length: 20 }, (_, index) => index + 1);
 

@@ -11,21 +11,23 @@ export function words(input: string) {
 
 const vocabulary: Partial<Record<Metric, string>> = {
   twoAccuracy:
-    'two point accuracy|super shot accuracy|two point percentage|super shot percentage|2 point accuracy|2pt accuracy',
-  oneAccuracy: 'one point accuracy|one point percentage|1 point accuracy|1pt accuracy',
+    'two point accuracy|super shot accuracy|two point percentage|super shot percentage|2 point accuracy|2 point percentage|2 point %|2pt accuracy|2pt percentage|2pt %|super shot %|super shot conversion|super shot conversion rate|supershot accuracy|supershot percentage',
+  oneAccuracy:
+    'one point accuracy|one point percentage|1 point accuracy|1 point percentage|1pt accuracy|1pt percentage',
   twoAttempts: 'super shot attempts|supershot attempts|two point attempts|2 point attempts|2pt attempts',
-  twos: 'super shot|super shots|supershot|supershots|2 point goals|2 point shots|two point goals|two point shots|two pointers|two pointer|2 pointers|2pt goals|twos|2s',
+  twos: 'super shot|super shots|supers|double goals|2pt|supershot|supershots|2 point goals|2 point shots|two point goals|two point shots|two pointers|two pointer|2 pointers|2pt goals|twos|2s',
   singles: 'one point goals|one point shots|1 point goals|one pointers|singles|1pt goals',
   accuracy:
     'accuracy|accurate|most accurate shooter|shooting %|shooting percentage|shooting percent|goal percentage|shot percentage|shot accuracy|hit rate|conversion rate|shooting efficiency|goal accuracy|goals percentage|scoring percentage|goals from attempts|shooting pct|shooting%|shot %|goal %|percentage shooting',
   goals:
-    'goal|goals scored|goals made|made shots|top scorer|leading scorer|leading scorers|top scorers|top goal scorer|goal scorers|goal scorer|most goals scored|most shots made|highest scorer|scorer|scorers|scoring leaders|shots made|buckets|goals did|goals per game|goals per match|scoring average|goal tally',
+    'goal|goal count|goal total|top goal scorers|goals scored|goals made|made shots|top scorer|leading scorer|leading scorers|top scorers|top goal scorer|goal scorers|goal scorer|most goals scored|most shots made|highest scorer|scorer|scorers|scoring leaders|shots made|buckets|goals did|goals per game|goals per match|scoring average|goal tally|top shooter|top shooters|leading shooter|leading shooters|shot the most goals',
   points: 'point|points scored|match points|scoreboard points|pts',
   attempts:
     'attempts|attempt|shots attempted|shots taken|shot attempts|shots|goal attempt|shot volume|shooting volume',
-  assists: 'assists|assist|goal assist|feeds resulting in goals|goals assisted|dimes|set up the most goals',
+  assists:
+    'assists|assist|goal assist|assisted goals|feeds resulting in goals|goals assisted|dimes|set up the most goals',
   netPoints: 'net point|netpoints|net pts|netball points|netpts|np',
-  intercepts: 'intercept|interception|interceptions|ints|intercepted passes|steals',
+  intercepts: 'intercept|interception|interceptions|intercepted|ints|intercepted passes|steals',
   gains: 'gain|ball gains|possessions gained',
   deflections: 'deflection|deflects|tips',
   pickups: 'pick ups|pick up|pickup|loose ball pickups',
@@ -34,7 +36,7 @@ const vocabulary: Partial<Record<Metric, string>> = {
   feeds: 'feed|circle feeds|feeds into the circle',
   receives:
     'cpr|centre pass receive|centre passes received|center pass receives|centre pass receptions|centre receives|received the most centre passes',
-  turnovers: 'turnover|general play turnovers|balls lost|turning the ball over',
+  turnovers: 'turnover|turn overs|general play turnovers|balls lost|turning the ball over',
   penalties: 'penalty|total penalties|penalised|penalized|most penalties conceded',
   contacts: 'contact penalty|contacts|contact|contact calls',
   obstructions: 'obstruction|obstruction penalties',
@@ -42,7 +44,7 @@ const vocabulary: Partial<Record<Metric, string>> = {
   unforced: 'unforced errors',
   secondPhase: 'second phase receives|second phase receptions',
   interceptsThrown: 'intercepts thrown|interceptions thrown|intercept passes|intercept pass thrown',
-  misses: 'misses|missed goals|goal misses|shots missed|shots did they miss|missed attempts',
+  misses: 'miss|missed|misses|missed goals|goal misses|shots missed|shots did they miss|missed attempts',
   minutes: 'minutes played|minute|mins|time on court|court time',
   quarters: 'quarters played',
   feedAttempts: 'feeds with attempts|feed with attempt|feeds with attempt|feeds to attempts',
@@ -54,14 +56,16 @@ const vocabulary: Partial<Record<Metric, string>> = {
   fromCentre: 'goals from centre passes|goals from center passes|goals from centre pass',
   fromGains: 'goals from gain|goals from gains',
   held: 'held ball|held ball turnovers',
-  games: 'games|appearances|games played|matches played|caps|matches did|games did',
+  games:
+    'games|appearances|games played|matches played|caps|matches did|games did|matches has|games has|tests played',
   winRate: 'win %|win percentage|winning percentage|win ratio|win percent|win loss percentage',
-  wins: 'victories|wins|games won|matches won|tests won',
+  wins: 'victories|wins|games won|matches won|tests won|win count',
   losses: 'defeats|losses|games lost|matches lost',
   draws: 'draws|ties',
   margin:
     'point differential|goal differential|goal difference|margin|winning margin|margins|biggest win|biggest loss|largest win|biggest victory|biggest defeat|largest margin|biggest margin|won by|winning by',
-  against: 'goals conceded|points allowed|goals allowed|conceded|goals against',
+  against: 'points allowed|points against|conceded|points given up',
+  goalsAgainst: 'goals allowed|goals against|goals given up|goals conceded',
 };
 const entries = (Object.keys(labels) as Metric[])
   .flatMap((metric) =>
@@ -69,8 +73,14 @@ const entries = (Object.keys(labels) as Metric[])
   )
   .sort((a, b) => b.word.length - a.word.length);
 
+const vocabularyWords = new Set(entries.flatMap((e) => e.word.split(' ')));
+export const isMetricWord = (word: string) => vocabularyWords.has(word);
 export function parseMetrics(q: string): Metric[] {
-  let sentence = ' ' + q + ' ';
+  const clean = q
+    .replace(/\bgoal (shooter|keeper|attack|defen[cs]e)s?\b/g, 'role')
+    .replace(/\b(?:in|during) (?:wins|losses|defeats|victories)\b/g, '')
+    .replace(/\bwhen (?:they|she|he) (?:won|lost)\b/g, '');
+  let sentence = ' ' + clean + ' ';
   const matches: { metric: Metric; offset: number }[] = [];
   for (const { metric, word } of entries) {
     const i = sentence.indexOf(' ' + word + ' ');
@@ -140,7 +150,8 @@ export function matchPlayers(players: Player[], q: string) {
     );
     if (split[0].length >= 4 && !['Court', 'Hope', 'April', 'May', 'June', 'Jordan'].includes(split[0]))
       additional.push(split[0]);
-    if (p.name.includes('Fowler')) additional.push('Jhaniele Fowler Nembhard', 'Fowler Nembhard');
+    if (p.name.includes('Fowler'))
+      additional.push('Jhaniele Fowler Nembhard', 'Fowler Nembhard', 'Jhaniele Fowler', 'Fowler');
     if (p.name.includes('Aiken')) additional.push('Romelda Aiken', 'Aiken');
     return [p.name, ...p.aliases, ...additional];
   });

@@ -61,6 +61,7 @@ function PageBody() {
       return (
         <div className="card">
           <Empty
+            as="h1"
             title="That page couldn’t be found"
             action={
               <a className="solid" href="/">
@@ -145,6 +146,16 @@ export function App({ initial, path }: { initial: Directory; path: string }) {
     };
   }, []);
   useEffect(() => {
+    if (!url.hash || url.hash.startsWith('#q=')) return;
+    const node = document.getElementById(url.hash.slice(1));
+    if (!node) return;
+    const id = requestAnimationFrame(() => {
+      node.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (node.hasAttribute('tabindex')) node.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [url]);
+  useEffect(() => {
     document.title = v.title;
     const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonicalLink)
@@ -174,24 +185,31 @@ export function App({ initial, path }: { initial: Directory; path: string }) {
   }, [panel]);
   const hasLive = d.matches.some((m) => m.status === 'LIVE');
   useEffect(() => {
+    let pending = false;
+    const controller = new AbortController();
     const update = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (pending || document.visibilityState !== 'visible') return;
       const near = d.matches.some(
         (m) => m.status === 'SCHEDULED' && Math.abs(Date.parse(m.start) - Date.now()) < 3 * 3600_000,
       );
       if (hasLive || near || Date.now() - last > 300_000) {
         last = Date.now();
-        fetchJson<Directory>('/api/directory')
+        pending = true;
+        fetchJson<Directory>('/api/directory', { signal: controller.signal })
           .then((res) => {
-            if (res.editions.length) setData(res);
+            if (!controller.signal.aborted && res.editions.length) setData(res);
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            pending = false;
+          });
       }
     };
     let last = Date.now();
     const timer = window.setInterval(update, hasLive ? 15_000 : 45_000);
     document.addEventListener('visibilitychange', update);
     return () => {
+      controller.abort();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', update);
     };

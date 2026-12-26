@@ -196,6 +196,7 @@ export interface ProductionEndpointEvidence {
 }
 
 export interface NavigationPerformanceReport {
+  runtime?: 'cloudflare' | 'next';
   schema: typeof NAVIGATION_PERFORMANCE_SCHEMA;
   startedAt: string;
   completedAt: string;
@@ -497,6 +498,7 @@ export function summarizeNavigationSamples(
 }
 
 interface GateInput {
+  runtime?: 'cloudflare' | 'next';
   summaries: readonly NavigationSummary[];
   configuredSamples: number;
   idlePrefetch: IdlePrefetchMeasurement;
@@ -518,6 +520,7 @@ function hasCompleteIdlePrefetchEvidence(
 }
 
 export function evaluateNavigationPerformance({
+  runtime = 'next',
   summaries,
   configuredSamples,
   idlePrefetch,
@@ -577,7 +580,16 @@ export function evaluateNavigationPerformance({
       && ['pointer', 'keyboard'].includes(summary.interaction)
       && ['records-to-rankings', 'live-to-records'].includes(summary.transitionId)
     );
-    if (shouldRequireIntentPrefetchEvidence) {
+    if (runtime === 'cloudflare') {
+      // The Vite client ships all routes together. A Worker transition must
+      // not emit Next.js flight requests at any stage of navigation.
+      const requests = summary.intentTargetRscRequests + summary.postClickTargetRscRequests;
+      gates.push({
+        id: `worker-routing:${label}`,
+        status: requests === 0 ? 'pass' : 'fail',
+        message: `${label} emitted ${requests} unexpected Next.js route requests on Cloudflare`,
+      });
+    } else if (shouldRequireIntentPrefetchEvidence) {
       const hasCompleteIntentPrefetchEvidence = (
         summary.intentRequestSamples === summary.count
         && summary.intentSettledSamples === summary.count
@@ -657,6 +669,7 @@ export function renderNavigationPerformanceMarkdown(
     '# CentrePass navigation performance',
     '',
     `- Result: **${report.passed ? 'PASS' : 'FAIL'}${report.budgetsEnforced ? '' : ' (report-only budgets)'}**`,
+    `- Runtime: ${report.runtime === 'cloudflare' ? 'Cloudflare Worker' : 'Next.js'}`,
     `- Release: \`${report.observedRelease}\``,
     `- Expected release: ${report.expectedRelease ? `\`${report.expectedRelease}\`` : 'not supplied'}`,
     `- Window: ${report.startedAt} to ${report.completedAt}`,

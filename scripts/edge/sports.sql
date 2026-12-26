@@ -36,14 +36,15 @@ select m.id, e.id edition, m."homeTeamId" home, m."awayTeamId" away,
     case when m.status in ('LIVE','COMPLETED','DELAYED') and caps ? 'FINAL_SCORE' then m."homeScore" end as hs,
     case when m.status in ('LIVE','COMPLETED','DELAYED') and caps ? 'FINAL_SCORE' then m."awayScore" end as aws,
     m."updatedAt" at time zone 'UTC' as updated, cap.caps,
-    coalesce(m."sourceCompetitionId",c."championDataId") feed, m."championDataMatchId" game
+    coalesce(m."sourceCompetitionId",c."championDataId") feed, m."championDataMatchId" game, cap.edition_partial as "editionPartial"
 from public."Match" m join centrepass_web.editions e on e.id=m."competitionId"
 join public."Competition" c on c.id=e.id
 left join public."Stage" st on st.id=m."stageId" and st."competitionId"=e.id
 left join public."StageGroup" g on g.id=m."stageGroupId" and g."stageId"=st.id
 cross join lateral (
-  select coalesce(jsonb_object_agg(k.capability,k.state) filter(where k.state in ('PARTIAL','AVAILABLE')), '{}') caps
-    from (select distinct on (d.capability) d.capability,d.state from public."DataCoverage" d
+  select coalesce(jsonb_object_agg(k.capability,k.state) filter(where k.state in ('PARTIAL','AVAILABLE')), '{}') caps,
+    jsonb_agg(k.capability order by k.capability) filter(where k.state='PARTIAL' and k."matchId" is null) edition_partial
+    from (select distinct on (d.capability) d.capability,d.state,d."matchId" from public."DataCoverage" d
           where d."competitionId"=m."competitionId" and (d."matchId"=m.id or d."matchId" is null)
           order by d.capability, d."matchId" nulls last, d."observedAt" desc, d.id) k
 ) cap

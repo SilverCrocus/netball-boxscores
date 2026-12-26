@@ -38,8 +38,8 @@ export function PlayByPlay({ report, m }: { report: Timeline; m: Fixture }) {
     ['', 'All plays'],
     ['score', 'Goals'],
     ['miss', 'Misses'],
-    ['change', 'Changes'],
   ];
+  if (events.some((ev) => ev.type === 'change')) options.push(['change', 'Changes']);
   if (events.some((ev) => ev.points === 2)) options.splice(2, 0, ['two', 'Super Shots']);
   const ordered = reverse ? items.reverse() : items;
   function clear() {
@@ -132,7 +132,8 @@ export function PlayByPlay({ report, m }: { report: Timeline; m: Fixture }) {
         </button>
       )}
       <p className="caption">
-        Scoring attempts and changes reported in the match feed. Scores follow the team order at the top.
+        {report.events?.length ? 'Scoring attempts and changes' : 'Scoring attempts'} from the match report.
+        Scores follow the team order at the top.
       </p>
     </section>
   );

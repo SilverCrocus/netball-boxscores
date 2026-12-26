@@ -1,193 +1,58 @@
 # CentrePass architecture
 
-Status: current as of 2026-07-24. Verified against
-`main@da2f523e23dcaf89a56976fbc7dc5591963d3226`.
+Updated 26 December 2026. [Operations and recovery](runbooks/cloudflare.md) covers the live service. The repository also retains the previous Node application and the governed import tools.
 
-## Product and runtime
+## Website and request path
 
-CentrePass is a multi-competition netball results application. It serves live
-scores, fixtures, results, standings, brackets, teams, players, rankings,
-records, comparisons, and deterministic statistical questions.
-
-| Layer | Current implementation |
-| --- | --- |
-| Web | Next.js 16.2.11 App Router and React 19 |
-| Server | Custom Express 5 launcher with Socket.IO 4 |
-| Runtime | Node.js 24.14.1 |
-| Data | Supabase PostgreSQL through Prisma 6.19.3 |
-| Authentication | NextAuth 4 with Prisma adapter |
-| Styling | Tailwind CSS 4 |
-| Hosting | Render Starter service in Oregon |
-| Testing | Vitest, Testing Library, production smoke scripts, and Playwright browser monitoring |
-
-`package.json`, `render.yaml`, `prisma/schema.prisma`, and the route files under
-`src/app/` are the source of truth for versions and topology.
-
-## Runtime flow
-
-```mermaid
-flowchart LR
-    U["Browser"] --> N["Next.js App Router"]
-    N --> P["Public access and publication policy"]
-    P --> D["Prisma and scoped PostgreSQL clients"]
-    D --> S["Supabase PostgreSQL"]
-    C["Champion Data"] --> W["Polling worker"]
-    F["Commonwealth Sport"] --> W
-    W --> I["Ingest, validate, process"]
-    I --> S
-    I --> O["Socket.IO updates"]
-    O --> U
-    G["Governed Glasgow bundles and results"] --> R["Preview, receipt, apply, publish guards"]
-    R --> S
-```
-
-The custom launcher prepares Next before loading Socket.IO and the worker. A
-normal local start is read-only in the background because
-`WORKER_ENABLED=false` by default. Production requires the worker and reports
-its freshness through readiness.
-
-## Competition and publication model
-
-The primary domain hierarchy is:
+[www.centrepass.io](https://www.centrepass.io/) runs on the Cloudflare Worker `centrepass`. Porkbun holds the registration. The authoritative zone and both website hostnames are on Cloudflare. Requests for pages on the apex go to the canonical HTTPS host with their path and query string preserved.
 
 ```text
-CompetitionSeries
-└── Competition (an edition/season)
-    ├── Stage
-    │   ├── StageGroup
-    │   └── StageStanding
-    ├── EditionEntry
-    │   └── RosterMembership
-    ├── Match
-    │   ├── MatchSlot
-    │   ├── MatchQuarter
-    │   ├── PlayerMatchStats
-    │   ├── TeamMatchStats
-    │   ├── ScoreFlow
-    │   └── MatchEvent
-    └── DataCoverage
+Browser
+  Cloudflare DNS and TLS
+    Workers Static Assets                    bundled scripts, styles, fonts, media
+    centrepass Worker                        pages, JSON, calendar, sign-in
+      Vite + React                           HTML and browser navigation
+      Hyperdrive -> Supabase PostgreSQL      publication state, accounts, saved matches
+      Workers Static Assets                  verified match reports
+      Champion Data -> Workers KV            active draw and final reports
+      Workers AI                             optional metric classification
 ```
 
-`CompetitionSeries` represents a competition identity. `Competition`
-represents one edition and carries publication state, rules, time-zone, source
-identity, and readiness inputs. Public routes never rely on a slug alone:
-publication, stage visibility, import status, entry/match topology, and
-capability coverage are evaluated before data is exposed.
+- [Cloudflare config](../cloudflare.config.ts) binds the Worker, domains, static assets, Hyperdrive, KV, AI, rate limits, release ID and sampled logs. [Vite](../vite.config.mts) builds client and server bundles. The Worker owns HTML and API routes and denies direct access to `/_reports/`.
+- [Worker routing](../src/edge/worker.ts) applies origin redirects, request limits, response headers, [health](https://www.centrepass.io/api/health), [readiness](https://www.centrepass.io/api/readiness), robots and sitemap behaviour. The public HTML contains an escaped sports directory, never a signed-in user. [React](../src/site/client.tsx) hydrates that page. Account and report requests use separate endpoints.
+- [Routes](../src/lib/sport/routes.ts) resolve the series and edition before a deep link. A match selects its own edition. Changing season retains a player or team when the target roster supports it. The default is the most recent Super Netball season that has started.
+- Scores, draws, medal rounds and pool tables, profiles, rankings, records, comparisons, match reports and replays share the components in [src/site](../src/site/). A calendar download includes a 30-minute reminder. Account reminders are saved selections. The service sends no reminder email.
 
-Missing capability data remains unavailable. It must not be converted to a
-zero statistic.
+## Publication and provenance
 
-## Data sources and ingestion
+The [Prisma schema](../prisma/schema.prisma) and [migration ledger](../prisma/migrations/) own the relational data. A `CompetitionSeries` has editions. Each edition has rules, stages, groups, standings, entries and rosters. Match slots resolve teams. Periods, box scores, scoring events and coverage attach to each match. A roster can include a reserve who never played.
 
-### Champion Data worker
+The [sports access functions](../scripts/edge/sports.sql) filter published editions, active entries, published stages and real fixtures. The Glasgow gate also checks its 12 teams, 38 fixtures, 76 slots, four stages, stage topology and successful applied import receipt. A per-match coverage record takes precedence over a season default. A missing statistic stays unavailable.
 
-The worker fetches SSN fixture and match data, records bounded source evidence
-in `PollLog`, validates and transforms it, writes canonical match state, and
-broadcasts deltas through Socket.IO. The main modules are:
+[Report ingestion](../scripts/edge/refresh-results.ts) accepts a fixed list of public draws. It checks counts, IDs, teams, scores, time periods, shots and individual scoring totals. [The index](../data/results/index.json) contains teams, player references and match metadata. [Report assets](../public/_reports/) provide per-match events and separate season, period and clock summaries. They contain public sports data. The archive is versioned with the Worker.
 
-- `src/lib/worker.ts`
-- `src/lib/ingestion.ts`
-- `src/lib/processing.ts`
-- `src/lib/broadcasting.ts`
-- `src/lib/live-state.ts`
-- `src/lib/worker-health.ts`
+- For 2026 Super Netball, a report can fill a legacy season-wide gap only when the published match ID, source feed, home and away teams, official quality and scores agree. A withdrawn match, specific partial override, corrected result, or missing field blocks supplementation. The database remains the fallback for its permitted fields. Starters and substitutions need their own coverage.
+- The other Super Netball seasons and international series have independent, explicitly configured publications. They use provider IDs and reviewed [roster links](../src/edge/rosters.ts). Uncertain names stay separate. A new database edition takes precedence over a duplicate feed edition.
+- Glasgow uses the governed [source bundle](../data/glasgow-2026/v1/) and production results in PostgreSQL. It has 38 final scores, pool tables and 12 squads. [Selection lists](../src/edge/glasgow.ts) use the four verified final lists from the v1 sidecar that lacked complete primary positions. [Team England](https://teamengland.org/news/clark-ready-to-seize-her-commonwealth-chance) confirmed one late replacement. The original profile stays accessible as a withdrawal. The Worker keeps unverified positions blank and counts only active selections. Player minutes, shooting and detailed plays require individual reports. Existing import, correction and unpublish procedures remain in [the index](README.md).
+- [Season refresh](../src/edge/season.ts) checks eligible fixture lists on demand from seven days before a published fixture. It verifies the feed, match and both sides before accepting a live update. It stores completed, reconciled public reports in KV. In-progress numbers are provisional. Traffic drives the refresh. There is no permanent poller or guarantee of instant delivery.
 
-TheSportsDB is an optional enrichment source for team and player media and
-biographical fields.
+## Questions and statistics
 
-### Governed imports
+The browser sends a JSON POST to `/api/stats/query` with `question` and an optional `editionId`. The shared link uses a URL fragment. Anyone with the link can read the question.
 
-Provider-neutral source adapters resolve external identities before a
-transactional writer changes canonical data. Import runs preserve source
-snapshots, mappings, validation issues, mutation rows, checksums, and coverage
-declarations.
+1. [The planner](../src/lib/sport/questions.ts) resolves a competition, subject, player or team, metric, time period and filters. It can ask for clarification when names conflict or coverage is missing.
+2. [The classifier](../src/edge/ask.ts) may help only when a metric is missing. The server replaces recognised entities, rejects private-looking inputs and validates the proposed field, subject, calculation and evidence phrase. The default binding uses Workers AI. The optional OpenAI path requires a server secret. Neither path sends the account, database contents or match reports to a model.
+3. [The statistics code](../src/lib/sport/metrics.ts) computes values from published rows, including separate player and team totals. Every made shot counts once. A Super Shot counts twice on the scoreboard. Accuracy divides makes by attempts across the selection. An appearance requires playing time. [Timed splits](../src/lib/sport/segments.ts) use the match clock. [Thresholds and streaks](../src/lib/sport/conditions.ts) operate on the selected matches. Scores and answers include links to their evidence.
+4. Only the application issues fixed, parameterised database calls. Model output cannot execute a query or supply a statistical answer. The classifier has separate per-minute and daily budgets. Rules still work during a model outage.
 
-Glasgow 2026 foundation import and publication use the stricter guarded manual
-workflow documented in the Glasgow runbooks. After publication, the worker
-polls the official Commonwealth Sport feed for score-only live and completed
-results. Those writes reuse the governed transactional results service and
-record scheduled import receipts; the guarded manual results flow remains an
-emergency fallback. Publication is separate from import.
+## Security and state
 
-## Public application surfaces
+Hyperdrive uses verified TLS and a dedicated, non-inheriting PostgreSQL role with execute rights on seven scoped functions. [Provisioning](../scripts/edge/provision.ts) checks role ownership, refuses unexpected privileges, installs the private schema in a transaction and checks public reads. The role has no direct table grants. Owner credentials stay out of Cloudflare application code.
 
-- `/` — edition-aware fixtures and results.
-- `/live` and `/match/[matchId]/live` — live hub and live match experience.
-- `/match/[matchId]` and `/match/[matchId]/court` — result and court views.
-- `/competitions/[competitionSlug]/[editionSlug]/*` — canonical edition,
-  pools, standings, bracket, and teams.
-- `/standings` — legacy convenience resolver that redirects or renders the
-  current public edition context.
-- `/rankings`, `/records`, `/compare/players`, `/explore` — analytics and
-  deterministic statistical-query surfaces.
-- `/team/[teamSlug]`, `/player/[playerId]`, `/teams` — profiles/directories.
-- `/auth/*` and `/settings` — authentication and private personalization.
-- `/admin/preview/glasgow-2026` — fail-closed, allowlisted, bounded DRAFT QA.
-- `/admin/sim` — local-development simulation only.
+[Authentication](../src/edge/auth.ts) uses email and password. [Account functions](../scripts/edge/account.sql) use bcrypt, preserve existing account IDs and store digests of new session tokens. The browser uses a secure, HTTP-only, host-scoped SameSite cookie. State changes require the matching origin. Session reads and preferences bypass public caches. Earlier sign-in cookies do not transfer. Existing users sign in again.
 
-The API surface includes health, readiness, worker health, public matches,
-live status, bounded search, deterministic stats queries, and private
-user-resource endpoints.
+Supabase retains application and account data. The cache contains only public match information. The [directory cache](../src/edge/catalogue.ts) revalidates the published data with PostgreSQL on each read. A database failure cannot authorise serving a stale edition. See [performance](performance.md) for measurements and limits.
 
-## Analytics and Ask CentrePass
+## Retained Node application
 
-Analytics run in a private `analytics` PostgreSQL schema. The application uses
-two separate scoped credentials:
-
-- a read-only analytics role with an exact view allowlist; and
-- an operations role that can execute only the rate-limit and telemetry
-  functions.
-
-Ask CentrePass is deterministic. User text is parsed into the finite
-`QuerySpecV1` contract and executed against allowlisted metrics, dimensions,
-aggregations, and entities. It does not generate SQL from user text and has no
-LLM fallback. Request size, result size, statement time, and rate limits are
-bounded.
-
-Supabase's Data API exposure settings, PostgreSQL grants, and RLS are separate
-controls. CentrePass does not expose the private analytics schema through the
-Data API. Public-schema objects retain explicit least-privilege grants and RLS
-where browser/Data API access is intended.
-
-## Caching and performance boundaries
-
-- Changing live state remains request-fresh and fail-closed.
-- Public edition/readiness policy is evaluated before cached tournament data.
-- Rankings and records use bounded snapshots with explicit cache epochs and
-  size limits.
-- Canonical tournament standings use a short tagged stale-while-revalidate
-  cache behind a fresh policy gate.
-- Client navigation gives immediate pending feedback and limits expensive
-  prefetching to explicit intent.
-- Server operations, named phases, database queries, client navigation, and
-  RSC traffic are measured separately.
-
-See [performance.md](performance.md) and the two performance runbooks for the
-current evidence and regression gates.
-
-## Deployment and operations
-
-Render builds with `npm ci && npm run build`, runs guarded Prisma migrations in
-the pre-deploy step, and starts `server.ts`. Pull-request previews must skip
-production migrations. `/api/health` is process liveness and carries the
-release SHA; `/api/readiness` verifies database, configuration, scoped roles,
-and worker health.
-
-The checked-in Blueprint keeps analytics and Ask disabled by default. A
-production operator may enable them only after their scoped role and readiness
-checks pass.
-
-Operational detail belongs in [`runbooks/`](runbooks/), not in this overview.
-
-## Sources of truth
-
-| Question | Authoritative source |
-| --- | --- |
-| Dependency/runtime version | `package.json`, `package-lock.json`, `render.yaml` |
-| Database shape | `prisma/schema.prisma` and `prisma/migrations/` |
-| Routes | `src/app/` |
-| Feature/config validation | `src/lib/runtime-environment.ts`, `src/lib/server-feature-flags.ts` |
-| Public data policy | `src/lib/public-match.ts`, `src/lib/public-team.ts`, `src/lib/edition-publication-readiness.ts` |
-| Navigation policy | `src/lib/navigation.ts` |
-| Production state | exact `/api/health`, `/api/readiness`, Render deployment, and Supabase evidence |
-| Historical rationale | Git history and explicitly labelled files in `docs/history/` |
+`server.ts`, `src/app/`, `src/components/`, Prisma, NextAuth, Socket.IO and `render.yaml` describe the earlier application. Its ingestion and simulation tools remain available for controlled testing. They do not serve the Cloudflare domains. Running the old ingestion process would introduce a separate writer. Keep it disabled during ordinary local development. The [Cloudflare runbook](runbooks/cloudflare.md) explains rollback and the separate requirements for restoring that stack.

@@ -4,6 +4,7 @@ import { accountRoute } from './auth';
 import { type Background, type Bindings, HttpError, json, requireMethod } from './runtime';
 import { Sports } from './store';
 import { page } from './web';
+import { publicResponse } from './public-response';
 import { canonical, editionPath, isResult, stageName, type Directory, type Fixture } from '../lib/sport/data';
 import { directorySearch, landing, playerUrl, teamUrl } from '../lib/sport/routes';
 import { buildSecurityHeaders } from '../lib/security-headers';
@@ -269,7 +270,7 @@ async function dispatch(api: Sports) {
     );
   if (path === '/sitemap.xml') return sitemap(await api.data());
   if (path === '/favicon.ico') return api.asset('/centrepass/mark.svg');
-  if (path.startsWith('/_reports/') || path.startsWith('/admin/'))
+  if (path.startsWith('/_reports/') || path.startsWith('/_centrepass/') || path.startsWith('/admin/'))
     throw new HttpError(404, 'Page unavailable.');
   if (path.startsWith('/assets/') || path.startsWith('/flags/') || path.startsWith('/centrepass/'))
     return api.asset(path);
@@ -282,7 +283,7 @@ const handler = {
     const dev = ['localhost', '127.0.0.1', '[::1]'].includes(api.url.hostname);
     let response: Response;
     try {
-      response = await dispatch(api);
+      response = await publicResponse(api, () => dispatch(api));
     } catch (err) {
       const expected = err instanceof HttpError;
       if (!expected)
@@ -314,6 +315,10 @@ const handler = {
       api.close();
     }
     const headers = new Headers(response.headers);
+    if (api.catalogueState) {
+      headers.set('Server-Timing', 'directory;dur=' + api.catalogueMs + ';desc="' + api.catalogueState + '"');
+    }
+    if (api.renderState) headers.append('Server-Timing', 'render;desc="' + api.renderState + '"');
     for (const { key, value } of buildSecurityHeaders(dev ? 'development' : 'production')) {
       if (dev && key === 'Content-Security-Policy') continue;
       headers.set(

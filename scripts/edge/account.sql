@@ -19,7 +19,7 @@ create or replace function centrepass_web.login(email_address text, pass text, h
 returns boolean language plpgsql security definer set search_path='' as $fn$
 declare account_id text; digest text; actual text;
 begin
-  if handle is null or handle !~ '^[a-f0-9]{64}$' or pass is null or octet_length(pass)>72 then return false; end if;
+  if handle is null or handle !~ '^[a-f0-9]{64}$' or pass is null or length(pass) not between 1 and 128 then return false; end if;
   select u.id,u."passwordHash" into account_id,digest from public."User" u where u.email=email_address;
   -- pgcrypto emits 2a, current bcryptjs uses the compatible 2b prefix.
   if left(digest,4)='$2b$' then digest := '$2a$'||substr(digest,5); end if;

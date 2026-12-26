@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fetchJsonWithinLimits } from '../../src/lib/bounded-fetch';
+import type { ShotIndex } from '../../src/lib/sport/segments';
 import type { CDFixtureResponse } from '../../src/types/champion-data';
 import {
   fixtureFromSource,
@@ -84,6 +85,7 @@ async function refresh() {
     const squad = new Map<number, ProviderAthlete>();
     const positionCounts = new Map<number, Map<string, number>>();
     const lines: ProviderSummary = {};
+    const shots: ShotIndex = {};
     const periods: ProviderSummary[] = Array.from({ length: 6 }, () => ({}));
     for (const feed of config.feeds) {
       const draw = (await get<CDFixtureResponse>(feed)).fixture.match;
@@ -126,6 +128,7 @@ async function refresh() {
           squad.set(id, athlete);
         }
         lines[game.id] = report.lines;
+        shots[game.id] = report.timeline.shots;
         for (const [i, rows] of report.timeline.periods.entries()) {
           if (periods[i]) periods[i][game.id] = rows;
         }
@@ -140,7 +143,10 @@ async function refresh() {
       [...positionCounts.get(id)!.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
     ]);
     indexes.push({ ...config, games, athletes });
-    if (Object.keys(lines).length) files['s-' + config.feeds[0]] = lines;
+    if (Object.keys(lines).length) {
+      files['s-' + config.feeds[0]] = lines;
+      files['s-' + config.feeds[0] + '-shots'] = shots;
+    }
     if (Object.keys(lines).length)
       periods.forEach((games, index) => {
         files['s-' + config.feeds[0] + '-q' + (index + 1)] = games;

@@ -15,7 +15,7 @@
 :root {
   --paper: #f3f5f9;
   --ink: #0a0b10;
-  --muted: #626978;
+  --muted: #565e70;
   --stroke: #d3d7e0;
   --header: #edeff3;
   --green: #81f400;
@@ -61,12 +61,14 @@ a {
 a,
 button,
 input,
+textarea,
 select,
 summary {
   -webkit-tap-highlight-color: transparent;
 }
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;
@@ -469,12 +471,44 @@ main.shell {
 .questions {
   width: 46.3%;
 }
+.compact-ask .question {
+  height: auto;
+  min-height: clamp(55px, 4.15vw, 64px);
+}
+.compact-ask .question .ask-go {
+  height: clamp(41px, calc(4.15vw - 14px), 50px);
+}
+.compact-ask .question textarea {
+  field-sizing: content;
+  height: auto;
+  max-height: 6lh;
+  resize: none;
+  padding: 3px 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .compact-ask .question {
+    min-height: 50px;
+  }
+  .compact-ask .question .ask-go {
+    height: 38px;
+  }
+}
+@media (max-width: 680px) {
+  .compact-ask .question {
+    min-height: 45px;
+  }
+  .compact-ask .question .ask-go {
+    height: 35px;
+  }
+}
 .question:focus-within {
   box-shadow:
     0 0 0 3px #8ef607,
     0 0 0 6px #8ef60733;
 }
-.question input,
+.question :is(input, textarea),
 .dialog-search input {
   flex: 1;
   min-width: 0;
@@ -488,7 +522,7 @@ main.shell {
   font-weight: 490;
   line-height: 1.2;
 }
-.question input::placeholder,
+.question :is(input, textarea)::placeholder,
 .dialog-search input::placeholder {
   opacity: 1;
   color: #646873;
@@ -1147,7 +1181,7 @@ tbody th {
   margin: 10px auto 0;
   line-height: 1.55;
 }
-.empty h3 {
+.empty :is(h1, h2, h3) {
   font-size: 21px;
 }
 .empty .outline,
@@ -1417,7 +1451,7 @@ tbody th {
   .ask-icon {
     width: 22px;
   }
-  .question input {
+  .question :is(input, textarea) {
     font-size: 16px;
   }
   .questions button {
@@ -1659,11 +1693,11 @@ tbody th {
     width: 20px;
     height: 20px;
   }
-  .question input {
+  .question :is(input, textarea) {
     font-size: 16px;
     letter-spacing: -0.035em;
   }
-  .question input::placeholder {
+  .question :is(input, textarea)::placeholder {
     font-size: 15px;
   }
   .questions button {
@@ -2019,7 +2053,7 @@ tbody th {
   .hero::before {
     width: 73%;
   }
-  .question input::placeholder {
+  .question :is(input, textarea)::placeholder {
     font-size: 13px;
   }
   .ask-icon {

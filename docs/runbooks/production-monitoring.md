@@ -1,5 +1,7 @@
 # CentrePass production monitoring runbook
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 ## Required ownership
 
 - Release/incident owner: `<REQUIRED_INPUT>`

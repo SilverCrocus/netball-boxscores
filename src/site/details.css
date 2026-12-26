@@ -91,12 +91,12 @@
   flex-direction: column;
   padding: clamp(20px, 2vw, 34px);
 }
-.stat-feature h1 {
+.stat-feature :is(h1, h2) {
   font-size: clamp(26px, 2.26vw, 36px);
   font-weight: 850;
   overflow-wrap: anywhere;
 }
-.stat-feature h1 a:hover,
+.stat-feature :is(h1, h2) a:hover,
 .breakdown h3 a:hover,
 .result-context a:hover {
   text-decoration: underline;
@@ -421,7 +421,7 @@
   .stat-feature {
     padding: 17px;
   }
-  .stat-feature h1 {
+  .stat-feature :is(h1, h2) {
     font-size: 25px;
   }
   .big-value {
@@ -979,5 +979,90 @@
   .about section > p,
   .definitions dd {
     font-size: 15px;
+  }
+}
+
+.stat-feature .longer-stat span {
+  font-size: clamp(20px, 2vw, 31px);
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+.unavailable-bar {
+  position: absolute;
+  bottom: 0;
+  color: var(--muted);
+}
+.series-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 0;
+}
+.series-choices button {
+  background: var(--soft, #eff1f6);
+  color: #353c4d;
+  border-radius: 7px;
+  min-height: 34px;
+  padding: 6px 11px;
+  font-size: 14px;
+  font-weight: 680;
+}
+.series-choices button[aria-pressed='true'],
+.series-choices button:hover {
+  background: #111522;
+  color: white;
+}
+.total-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.total-answer p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 600;
+}
+.answer-standings {
+  margin-block: 22px;
+  max-width: 850px;
+}
+.answer-standings h2 {
+  margin-bottom: 10px;
+}
+
+/* Keep the screen-reader title for the last column inside the scrolling table. */
+.breakdown .detail-table thead th:last-child {
+  position: relative;
+}
+.answer-profile {
+  margin-bottom: 16px;
+}
+.opponents table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.opponents th,
+.opponents td {
+  text-align: right;
+  padding: 11px 9px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.opponents th:first-child,
+.opponents td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.opponents h2 {
+  margin: 26px 0 12px;
+  font-size: 1.15rem;
+}
+@media (max-width: 520px) {
+  .opponents th,
+  .opponents td {
+    font-size: 13px;
+    padding: 10px 4px;
   }
 }

@@ -41,6 +41,7 @@ export const labels = {
   shootingGap: 'Shooting percentage differential',
   margin: 'Score differential',
   against: 'Points conceded',
+  goalsAgainst: 'Goals conceded',
   misses: 'Missed shots',
   contacts: 'Contact penalties',
   obstructions: 'Obstructions',
@@ -66,7 +67,7 @@ export const labels = {
   defence: 'Defensive activity',
 } as const;
 export type Metric = keyof typeof labels;
-export type Mode = 'total' | 'average' | 'per60' | 'best';
+export type Mode = 'total' | 'average' | 'per60' | 'perMinute' | 'best';
 export type Subject = 'player' | 'team';
 export type StatRow = {
   match: Fixture;
@@ -91,6 +92,7 @@ export const teamOnly: Metric[] = [
   'fromGains',
   'timeouts',
   'against',
+  'goalsAgainst',
   'margin',
   'turnoverGap',
   'shootingGap',
@@ -105,6 +107,7 @@ export const resultMetrics: Metric[] = [
   'draws',
   'margin',
   'against',
+  'goalsAgainst',
   'games',
   'winRate',
 ];
@@ -113,6 +116,7 @@ export const lowerBetter: Metric[] = [
   'turnovers',
   'penalties',
   'against',
+  'goalsAgainst',
   'misses',
   'contacts',
   'obstructions',
@@ -142,7 +146,9 @@ export function description(k: Metric, mode: Mode = 'total') {
         ? ' per match'
         : mode === 'per60'
           ? ' per 60 minutes'
-          : '')
+          : mode === 'perMinute'
+            ? ' per minute'
+            : '')
   );
 }
 export function show(n: number | null | undefined, k?: Metric, precision = 1) {
@@ -164,6 +170,7 @@ export function buildRows(
   wire: WireLine[],
   kind: Subject,
   period = false,
+  shootingOnly = false,
 ): StatRow[] {
   const selected = new Set(editionIds);
   const matches = d.matches.filter((m) => selected.has(m.edition)).filter(isResult);
@@ -213,7 +220,7 @@ export function buildRows(
     if (!match) continue;
     const line = unpack(raw);
     // A team list can include reserves who never took court.
-    if (line.player && (line.minutes == null || line.minutes <= 0)) continue;
+    if (line.player && !shootingOnly && (line.minutes == null || line.minutes <= 0)) continue;
     append(match, line.team, line.player, line);
   }
   if (kind === 'team' && !period)
@@ -226,6 +233,7 @@ export function buildRows(
     for (const r of rows) {
       const opp = pairs.get(r.match.id + '|' + r.opponent);
       if (!opp) continue;
+      if (opp.values.goals != null) r.values.goalsAgainst = opp.values.goals;
       const f = r.values.turnovers,
         a = opp.values.turnovers;
       if (f != null && a != null) r.values.turnoverGap = a - f;
@@ -277,7 +285,8 @@ export function value(rows: StatRow[], key: Metric, mode: Mode = 'total'): numbe
   const sum = total(rows, key);
   if (sum === null || rates.includes(key) || key === 'gainRatio' || key === 'games') return sum;
   if (mode === 'average') return sum / rows.length;
-  if (mode === 'per60') return ratio(sum, total(rows, 'minutes'), 60);
+  if (mode === 'per60' || mode === 'perMinute')
+    return ratio(sum, total(rows, 'minutes'), mode === 'per60' ? 60 : 1);
   return sum;
 }
 export type Group = { id: string; rows: StatRow[]; result: number; rank: number };

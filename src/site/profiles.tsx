@@ -11,7 +11,7 @@ import {
   type Fixture,
 } from '../lib/sport/data';
 import { positionWords, words } from '../lib/sport/language';
-import { playerUrl, teamUrl, matchUrl } from '../lib/sport/routes';
+import { playerUrl, teamUrl, matchUrl, profileInEdition } from '../lib/sport/routes';
 import {
   buildRows,
   description,
@@ -59,7 +59,10 @@ export function positions() {
 export function useRoster() {
   const { d, e, club } = useSite();
   const players = useMemo(
-    () => d.players.filter((p) => p.edition === e.id).sort((a, b) => a.name.localeCompare(b.name, 'en')),
+    () =>
+      d.players
+        .filter((p) => p.edition === e.id && !p.withdrawn)
+        .sort((a, b) => a.name.localeCompare(b.name, 'en')),
     [d, e.id],
   );
   const teams = d.entries
@@ -193,7 +196,7 @@ export function SearchField({
     </div>
   );
 }
-function RosterGrid({ items }: { items: Player[] }) {
+export function RosterGrid({ items }: { items: Player[] }) {
   const { club } = useSite();
   return (
     <div className="player-index">
@@ -316,7 +319,11 @@ function ProfileHeading({ team, p }: { team: Team; p?: Player }) {
   const credit = p && (p.photoCredit || p.photoSourceUrl || p.photoLicense);
   const data = p
     ? [
-        positionWords[p.position] ?? p.position,
+        p.withdrawn
+          ? 'Withdrew before the tournament'
+          : p.position
+            ? (positionWords[p.position] ?? p.position)
+            : 'Selected squad',
         p.nationality,
         p.height?.replace(/\)$/, ''),
         p.captain ? 'Captain' : null,
@@ -378,7 +385,7 @@ function OtherEditions({ person, team }: { person?: Player; team?: Team }) {
     (x) =>
       x.id !== e.id &&
       (person
-        ? d.players.some((p) => p.edition === x.id && p.id === person.id)
+        ? profileInEdition(d, person, x.id)
         : team && d.entries.some((t) => t.edition === x.id && t.team === team.id)),
   );
   if (!options.length) return null;
@@ -386,7 +393,7 @@ function OtherEditions({ person, team }: { person?: Player; team?: Team }) {
     <section className="card also-in">
       <h3>Other competitions and seasons</h3>
       {options.map((o) => (
-        <a key={o.id} href={person ? playerUrl({ ...person, edition: o.id }) : teamUrl(team!, o)}>
+        <a key={o.id} href={person ? playerUrl(profileInEdition(d, person, o.id)!) : teamUrl(team!, o)}>
           {editionTitle(o)} <ArrowUpRight size={16} />
         </a>
       ))}
@@ -505,6 +512,9 @@ export function TeamPage() {
       )}
       <section className="card">
         <SectionTitle>Squad</SectionTitle>
+        {roster.length > 0 && roster.every((p) => !p.position) && (
+          <p className="caption squad-info">Selected players. Primary positions are unavailable.</p>
+        )}
         {roster.length ? <RosterGrid items={roster} /> : <Empty title="Squad not published yet" />}
       </section>
       <OtherEditions team={team} />
@@ -810,7 +820,25 @@ export function PlayerPage() {
       ) : (
         <>
           <div className="card">
-            {stats ? (
+            {p.withdrawn ? (
+              <Empty
+                title="Squad change"
+                action={
+                  <a className="outline" href={teamUrl(team, e)}>
+                    See the squad <ArrowUpRight size={17} />
+                  </a>
+                }
+              >
+                <a
+                  href="https://teamengland.org/news/clark-ready-to-seize-her-commonwealth-chance"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Team England
+                </a>{' '}
+                confirmed Ella Clark replaced Natalie Metcalf before the first match.
+              </Empty>
+            ) : stats ? (
               <Empty
                 title="No recorded court time"
                 action={

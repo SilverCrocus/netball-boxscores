@@ -1,7 +1,13 @@
 import { Client } from 'pg';
 
 type Limiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
+export interface MatchCache {
+  get<T>(key: string, type: 'json'): Promise<T | null>;
+  get<T>(keys: string[], type: 'json'): Promise<Map<string, T | null>>;
+  put(key: string, value: string): Promise<void>;
+}
 export interface Bindings {
+  PUBLIC_MATCHES?: MatchCache;
   ASSETS: { fetch(request: Request): Promise<Response> };
   DB: { connectionString: string };
   AUTH_LIMIT: Limiter;

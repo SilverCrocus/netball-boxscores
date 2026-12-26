@@ -7,6 +7,8 @@ import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { useSite } from './context';
 import { fetchJson } from './context';
 import { Athlete, Badge, ClubLink, Empty, Loading, MatchRow, Retry, SectionTitle, Share } from './common';
+import { RosterGrid } from './profiles';
+import { StandingsTable } from './home';
 import { AskBar, CompetitionBar } from './navigation';
 
 export const ideas = (e: Edition) =>
@@ -17,7 +19,7 @@ export const ideas = (e: Edition) =>
         'Australia results in Glasgow',
         'Who won the bronze medal?',
         'Pool A standings',
-        'New Zealand results',
+        'Who was in Uganda’s Glasgow squad?',
       ]
     : e.kind === 'SERIES'
       ? [
@@ -31,6 +33,9 @@ export const ideas = (e: Edition) =>
       : [
           'Who scored the most goals this season?',
           'Grace Nweke stats',
+          'How many times did Grace Nweke score over 50 goals?',
+          'Who had the longest winning streak?',
+          'Most points in the Power Five',
           'Top 5 players for intercepts',
           'Who scored the most Super Shots in 2025?',
           'Compare Grace Nweke and Donnell Wallam',
@@ -62,11 +67,12 @@ function figureLabel(k: Metric, answer: StatAnswer) {
 }
 export function StatBars({ series, metric }: { series: StatSample[]; metric: Metric }) {
   const { d, club } = useSite();
-  const matches = [...series].reverse();
-  const values = matches.map((s) => s.values[metric] ?? 0);
+  const matches = [...series].reverse().filter((s) => d.matches.some((m) => m.id === s.game));
+  const values = matches.map((s) => s.values[metric] ?? null);
+  const visible = values.filter((v): v is number => v !== null);
   if (!matches.length) return null;
-  const max = Math.max(1, ...values),
-    min = Math.min(0, ...values);
+  const max = Math.max(1, ...visible),
+    min = Math.min(0, ...visible);
   const raw = (max - min) / 4;
   const base = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => n * base >= raw) ?? 10) * base;
@@ -91,19 +97,26 @@ export function StatBars({ series, metric }: { series: StatSample[]; metric: Met
           const m = d.matches.find((m) => m.id === item.game)!;
           const opponent = club(m.home === item.team ? m.away : m.home);
           const v = values[i];
-          const name = opponent.name + ' · ' + show(item.values[metric], metric) + ' ' + labels[metric];
+          const title = v === null ? 'No value' : show(v, metric);
+          const name = opponent.name + ' · ' + title + ' ' + labels[metric];
           return (
             <a key={item.game} className="bar" href={matchUrl(m)} aria-label={name}>
               <span className="bar-tooltip" aria-hidden="true">
-                {opponent.abbreviation} · {show(item.values[metric], metric)}
+                {opponent.abbreviation} · {title}
               </span>
-              <span
-                className={'fill' + (v < 0 ? ' negative' : '')}
-                style={{
-                  bottom: (v < 0 ? zero + (100 * v) / range : zero) + '%',
-                  height: (Math.abs(v) * 100) / range + '%',
-                }}
-              />
+              {v === null ? (
+                <span className="unavailable-bar" aria-hidden="true">
+                  –
+                </span>
+              ) : (
+                <span
+                  className={'fill' + (v < 0 ? ' negative' : '')}
+                  style={{
+                    bottom: (v < 0 ? zero + (100 * v) / range : zero) + '%',
+                    height: (Math.abs(v) * 100) / range + '%',
+                  }}
+                />
+              )}
               <small>
                 {matches.length < 6
                   ? opponent.abbreviation
@@ -117,6 +130,7 @@ export function StatBars({ series, metric }: { series: StatSample[]; metric: Met
       </div>
       <figcaption>
         {matches.length < 6 ? 'Opponent' : 'Match'} · {labels[metric]}
+        {visible.length !== values.length && ' · A dash means no recorded rate'}
       </figcaption>
     </figure>
   );
@@ -131,9 +145,10 @@ function ResultIdentity({
   big?: boolean;
 }) {
   const { d, club } = useSite();
-  const p = d.players.find((p) => answer.editionIds.includes(p.edition) && p.id === group.id);
+  const p = d.players.find((p) => p.edition === group.edition && p.id === group.id);
   const team = club(group.team);
-  const e = d.editions.find((e) => e.id === answer.editionIds[0])!;
+  const e =
+    d.editions.find((e) => e.id === group.edition) ?? d.editions.find((e) => e.id === answer.editionIds[0])!;
   if (big) return <a href={p ? playerUrl(p) : teamUrl(team, e)}>{p?.name ?? team.name}</a>;
   return p ? <Athlete p={p} size={38} detail={false} /> : <ClubLink team={team} size={30} edition={e} />;
 }
@@ -141,25 +156,67 @@ function BigStat({ answer, group }: { answer: StatAnswer; group: StatGroup }) {
   const { club, d } = useSite();
   const k = answer.metrics[0];
   const m = d.matches.find((m) => m.id === group.series[0]?.game);
-  const e = d.editions.find((e) => e.id === m?.edition)!;
+  const e = d.editions.find((e) => e.id === group.edition)!;
   const team = club(group.team);
+  const Title = answer.compare || answer.aggregate ? 'h2' : 'h1';
+  const showMargin =
+    answer.subject === 'team' &&
+    ['games', 'wins', 'losses', 'draws', 'winRate'].includes(k) &&
+    group.values.margin != null;
+  const choices = answer.metrics.filter((field) => group.values[field] != null);
+  const [chart, select] = useState<Metric>(showMargin ? 'margin' : k);
+  const label = answer.run
+    ? answer.heading.startsWith('Matches with')
+      ? answer.heading.replace('Matches', group.score === 1 ? 'match' : 'matches')
+      : /winning streak/.test(answer.heading)
+        ? group.score === 1
+          ? 'win'
+          : 'wins in a row'
+        : /losing streak/.test(answer.heading)
+          ? group.score === 1
+            ? 'loss'
+            : 'losses in a row'
+          : /unbeaten streak/.test(answer.heading)
+            ? 'unbeaten matches'
+            : answer.heading.toLowerCase().replace(/^(?:longest|current) streak/, 'straight matches')
+    : figureLabel(k, answer);
+  const unit =
+    group.score === 1 && label === labels[k].toLowerCase()
+      ? k === 'games'
+        ? 'match'
+        : label.replace(/s$/, '')
+      : label;
   return (
     <section className="card stat-feature">
-      <h1>
+      <Title>
         <ResultIdentity answer={answer} group={group} big />
-      </h1>
-      <div className="big-value">
-        <strong>{show(group.score, k)}</strong> <span>{figureLabel(k, answer)}</span>
+      </Title>
+      <div className={'big-value' + (label.length > 19 ? ' longer-stat' : '')}>
+        <strong>{show(group.score, answer.run ? undefined : k, 2)}</strong>
+        <span>{unit}</span>
       </div>
       <div className="result-context">
         {answer.subject === 'player' && <ClubLink team={team} size={29} edition={e} />}
-        <span>
-          {group.games} {group.games === 1 ? 'match' : 'matches'}
-        </span>
+        {!answer.run && k !== 'games' && (
+          <span>
+            {group.games} {group.games === 1 ? 'match' : 'matches'}
+          </span>
+        )}
         {answer.ties > 1 && !answer.compare && <span>Joint first · {answer.ties} tied</span>}
       </div>
       {group.series.length > 1 ? (
-        <StatBars series={group.series} metric={k} />
+        <>
+          {choices.length > 1 && !showMargin && (
+            <div className="series-choices" role="group" aria-label="Chart stat">
+              {choices.map((field) => (
+                <button type="button" key={field} aria-pressed={field === chart} onClick={() => select(field)}>
+                  {labels[field]}
+                </button>
+              ))}
+            </div>
+          )}
+          <StatBars series={group.series} metric={chart} />
+        </>
       ) : (
         m && (
           <div className="one-match">
@@ -191,12 +248,15 @@ function AnswerBreakdown({ answer, group }: { answer: StatAnswer; group: StatGro
               {columns.map((k) => (
                 <th key={k}>{labels[k]}</th>
               ))}
-              <th aria-label="Match" />
+              <th>
+                <span className="sr-only">Match</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {group.series.map((s) => {
-              const m = d.matches.find((item) => item.id === s.game)!;
+              const m = d.matches.find((item) => item.id === s.game);
+              if (!m) return null;
               const e = d.editions.find((e) => e.id === m.edition)!;
               const opp = club(m.home === s.team ? m.away : m.home);
               return (
@@ -244,17 +304,23 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
     k = answer.metrics[0];
   const multiple = answer.groups.length > 1;
   const rows = answer.groups;
-  const keys = Object.keys(group.values).filter((key) => group.values[key as Metric] !== null) as Metric[];
+  const keys = (Object.keys(group.values) as Metric[]).filter(
+    (key) => answer.metrics.includes(key) || rows.some((g) => g.values[key] != null),
+  );
   const hasMatch = answer.single && multiple;
   const scope = answer.scope === editionTitle(e) ? '' : answer.scope.replace(editionTitle(e) + ' · ', '');
   const visible = expanded ? rows : rows.slice(0, 5);
-  const title = answer.single
-    ? 'Best performances'
-    : answer.subject === 'player'
-      ? k === 'goals'
-        ? 'Top scorers'
-        : 'Player rankings'
-      : 'Team rankings';
+  const title = answer.run
+    ? answer.run === 'matches'
+      ? 'Qualifying matches'
+      : 'Streaks'
+    : answer.single
+      ? 'Best performances'
+      : answer.subject === 'player'
+        ? k === 'goals'
+          ? 'Top scorers'
+          : 'Player rankings'
+        : 'Team rankings';
   return (
     <div className="stack results-area">
       {scope && (
@@ -262,6 +328,20 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
           <span>{scope}</span>
           <span>{answer.single ? 'Single match' : answer.heading}</span>
         </div>
+      )}
+      {answer.compare && !answer.aggregate && (
+        <h1 className="sr-only">Compare {answer.subject === 'player' ? 'players' : 'teams'}</h1>
+      )}
+      {answer.aggregate && (
+        <section className="card total-answer">
+          <div>
+            <h1>
+              {show(answer.aggregate.score, answer.aggregate.metric, 2)} {answer.aggregate.label}
+            </h1>
+            <p>{answer.aggregate.context}</p>
+          </div>
+          <Share />
+        </section>
       )}
       <div className={answer.compare ? 'pair-grid' : 'answer-grid'}>
         <BigStat answer={answer} group={group} />
@@ -277,8 +357,10 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                     <tr>
                       <th>#</th>
                       <th>{answer.subject === 'player' ? 'Player' : 'Team'}</th>
-                      <th title="Matches">{hasMatch ? 'Date' : 'M'}</th>
-                      <th>{labels[k]}</th>
+                      {!answer.run && k !== 'games' && <th title="Matches">{hasMatch ? 'Date' : 'M'}</th>}
+                      <th>{answer.run ? 'Matches' : labels[k]}</th>
+                      {!answer.run &&
+                        answer.metrics.slice(1).map((field) => <th key={field}>{labels[field]}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -291,20 +373,26 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                           <th scope="row">
                             <ResultIdentity group={g} answer={answer} />
                           </th>
-                          <td>
-                            {match ? (
-                              <a href={matchUrl(match)}>
-                                {new Date(match.start).toLocaleDateString('en-GB', {
-                                  day: 'numeric',
-                                  month: 'short',
-                                  timeZone: 'UTC',
-                                })}
-                              </a>
-                            ) : (
-                              g.games
-                            )}
-                          </td>
-                          <td className="strong">{show(g.score, k)}</td>
+                          {!answer.run && k !== 'games' && (
+                            <td>
+                              {match ? (
+                                <a href={matchUrl(match)}>
+                                  {new Date(match.start).toLocaleDateString('en-GB', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    timeZone: 'UTC',
+                                  })}
+                                </a>
+                              ) : (
+                                g.games
+                              )}
+                            </td>
+                          )}
+                          <td className="strong">{show(g.score, answer.run ? undefined : k, 2)}</td>
+                          {!answer.run &&
+                            answer.metrics
+                              .slice(1)
+                              .map((field) => <td key={field}>{show(g.values[field], field, 2)}</td>)}
                         </tr>
                       );
                     })}
@@ -330,7 +418,7 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
           </section>
         )}
       </div>
-      {answer.compare && (
+      {answer.compare && rows[1] && (
         <div className="card">
           <SectionTitle>Head to head</SectionTitle>
           <table className="compare-scores">
@@ -367,18 +455,88 @@ function MatchesAnswer({ answer }: { answer: GameAnswer }) {
         <Share />
       </div>
       <div className="game-answer-title">
-        {answer.winner && <Badge team={club(answer.winner)} size={66} />}
+        {(answer.winner || answer.club) && <Badge team={club(answer.winner ?? answer.club!)} size={66} />}
         <h1>{answer.title}</h1>
       </div>
       {answer.subtitle !== answer.scope && <p>{answer.subtitle}</p>}
+      {answer.roster && (
+        <>
+          <RosterGrid
+            items={answer.roster.flatMap((id) =>
+              d.players.filter((p) => p.id === id && p.edition === e.id && !p.withdrawn),
+            )}
+          />
+          <p className="caption">
+            {answer.note} {answer.club && <a href={teamUrl(club(answer.club), e)}>See team results</a>}
+          </p>
+        </>
+      )}
+      {answer.profile && (
+        <a className="outline answer-profile" href={playerUrl(answer.profile)}>
+          Player profile <ArrowUpRight size={17} />
+        </a>
+      )}
+      {answer.table && answer.tableMetric && (
+        <div className="opponents table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Opponent</th>
+                <th>Matches</th>
+                <th>{labels[answer.tableMetric]}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {answer.table.map((t) => (
+                <tr key={t.team}>
+                  <td>
+                    <ClubLink team={club(t.team)} edition={e} size={24} />
+                  </td>
+                  <td>{t.games}</td>
+                  <td>
+                    <strong>{show(t.score, answer.tableMetric, 2)}</strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h2>
+            Matches against the{' '}
+            {answer.table.filter((t) => t.score === answer.table![0].score).length > 1
+              ? 'tied teams'
+              : 'selected team'}
+          </h2>
+        </div>
+      )}
+      {answer.standingIds &&
+        [
+          ...new Set(
+            d.standings
+              .filter((r) => r.edition === e.id && answer.standingIds!.includes(r.team))
+              .map((r) => r.pool),
+          ),
+        ].map((pool) => (
+          <div className="answer-standings" key={pool ?? 'main'}>
+            {pool && <h2>{pool}</h2>}
+            <StandingsTable
+              rows={d.standings.filter(
+                (r) => r.edition === e.id && r.pool === pool && answer.standingIds!.includes(r.team),
+              )}
+              edition={e}
+              compact
+            />
+          </div>
+        ))}
       {answer.standings && (
         <a className="solid" href={link('standings', e)}>
           See standings <ArrowUpRight size={18} />
         </a>
       )}
-      {answer.matchIds.map((id) => (
-        <MatchRow key={id} m={d.matches.find((m) => m.id === id)!} venue />
-      ))}
+      {answer.matchIds
+        .filter((id) => d.matches.some((m) => m.id === id))
+        .map((id) => (
+          <MatchRow key={id} m={d.matches.find((m) => m.id === id)!} venue />
+        ))}
       {e.source && (
         <p className="caption">
           <a href={e.source}>Competition source</a>
@@ -410,16 +568,14 @@ export function Explore() {
       });
     return () => controller.abort();
   }, [e.id, q, tries]);
+  const active =
+    result && result.type !== 'help' && result.editionIds.length === 1
+      ? d.editions.find((x) => x.id === result.editionIds[0])
+      : undefined;
   return (
     <>
-      <AskBar initial={q} hero={!q} />
-      <CompetitionBar
-        active={
-          result && result.type !== 'help' && result.editionIds.length === 1
-            ? d.editions.find((x) => x.id === result.editionIds[0])
-            : undefined
-        }
-      />
+      <AskBar initial={q} hero={!q} active={active} />
+      <CompetitionBar active={active} />
       {q ? (
         error ? (
           <div className="card">
@@ -448,7 +604,9 @@ export function Explore() {
               <MatchesAnswer answer={result} />
             ) : (
               <div className="card">
-                <Empty title={result.title}>{result.message}</Empty>
+                <Empty as="h1" title={result.title}>
+                  {result.message}
+                </Empty>
                 <Ideas options={result.options} />
               </div>
             )}

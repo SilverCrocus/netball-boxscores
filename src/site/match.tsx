@@ -662,6 +662,70 @@ function FixturePreview({ m }: { m: Fixture }) {
   );
 }
 
+function TournamentResult({ m }: { m: Fixture }) {
+  const { d, e, link, club } = useSite();
+  if (!isResult(m)) return null;
+  const margin = Math.abs(m.hs - m.aws);
+  const winner = m.hs > m.aws ? m.home : m.away;
+  const medal = stageName(m) === 'Gold medal' ? ' gold' : stageName(m) === 'Bronze medal' ? ' bronze' : '';
+  return (
+    <>
+      <section className="card upcoming-info">
+        <div>
+          <h2>
+            {margin
+              ? club(winner).name + ' won' + medal + ' by ' + margin + (margin === 1 ? ' goal' : ' goals')
+              : 'Draw'}
+          </h2>
+          <p className="caption">
+            For individual stats, see the netball results on the{' '}
+            <a href={sourceLink(m, e)} target="_blank" rel="noreferrer">
+              Glasgow 2026 website
+            </a>
+            .
+          </p>
+        </div>
+        <a className="outline" href={link(m.phase === 'POOL' ? 'pools' : 'bracket')}>
+          {m.phase === 'POOL' ? 'Pool tables' : 'Finals'} <ArrowUpRight size={17} />
+        </a>
+      </section>
+      <div className="pair-grid">
+        {[m.home, m.away].map((id) => {
+          const side = club(id);
+          const previous = d.matches
+            .filter(isResult)
+            .filter((g) => g.edition === e.id && involves(g, id) && Date.parse(g.start) < Date.parse(m.start));
+          const wins = previous.filter((g) => (g.home === id ? g.hs > g.aws : g.aws > g.hs)).length;
+          const drawn = previous.filter((g) => g.hs === g.aws).length;
+          return (
+            <section key={id} className="card tournament-form">
+              <SectionTitle href={link('players') + '?team=' + side.slug} action="Squad">
+                <ClubLink team={side} short size={30} />
+              </SectionTitle>
+              {previous.length ? (
+                <>
+                  <p className="caption">
+                    Before this match · {wins}W {drawn > 0 && drawn + 'D '}
+                    {previous.length - wins - drawn}L
+                  </p>
+                  {previous.map((g) => (
+                    <MatchRow key={g.id} m={g} />
+                  ))}
+                </>
+              ) : (
+                <p className="caption">First match of the tournament.</p>
+              )}
+              <a className="more-link" href={teamUrl(side, e)}>
+                All results <ArrowUpRight size={16} />
+              </a>
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function MatchPage() {
   const { v, e, link } = useSite();
   const m = v.match!;
@@ -707,6 +771,8 @@ export function MatchPage() {
       </div>
       {m.status === 'SCHEDULED' ? (
         <FixturePreview m={m} />
+      ) : !enabled && isResult(m) && e.slug === 'glasgow-2026' ? (
+        <TournamentResult m={m} />
       ) : !enabled ? (
         <section className="card">
           <Empty
@@ -766,7 +832,11 @@ export function MatchPage() {
           All matches <ArrowUpRight size={16} />
         </a>
         <a className="more-link" href={sourceLink(m, e)} rel="noreferrer" target="_blank">
-          {m.feed && m.game && m.status !== 'SCHEDULED' ? 'Match report' : 'Competition source'}{' '}
+          {e.slug === 'glasgow-2026'
+            ? 'Glasgow 2026'
+            : m.feed && m.game && m.status !== 'SCHEDULED'
+              ? 'Match report'
+              : 'Competition source'}{' '}
           <ArrowUpRight size={16} />
         </a>
       </div>

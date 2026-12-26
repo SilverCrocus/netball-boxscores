@@ -1,3 +1,5 @@
+import { glasgowSquads } from './glasgow';
+import { connectRosters } from './rosters';
 import reportIndex from '../../data/results/index.json';
 import type {
   ProviderLine,
@@ -101,16 +103,25 @@ function newMatch(m: ProviderMatch, e: Edition, home: Team, away: Team): Fixture
     caps: { FINAL_SCORE: 'AVAILABLE' },
   };
 }
+const reportFields = [
+  'PLAYER_BOX_SCORE',
+  'TEAM_BOX_SCORE',
+  'PERIOD_SCORES',
+  'SCORE_FLOW',
+  'NET_POINTS',
+] as const;
+function canSupplement(m: Fixture, doubles: boolean) {
+  // The legacy edition-wide PARTIAL flag describes historical import gaps.
+  // A reconciled report can fill them. A specific match override always wins.
+  const allowed = (field: string) =>
+    m.caps[field] === 'AVAILABLE' || (m.caps[field] === 'PARTIAL' && m.editionPartial?.includes(field));
+  return (
+    m.caps.FINAL_SCORE === 'AVAILABLE' && reportFields.every(allowed) && (!doubles || allowed('SUPER_SHOTS'))
+  );
+}
 export function markVerified(m: Fixture, doubles: boolean) {
   m.verified = true;
-  for (const field of [
-    'PLAYER_BOX_SCORE',
-    'TEAM_BOX_SCORE',
-    'PERIOD_SCORES',
-    'SCORE_FLOW',
-    'NET_POINTS',
-    'MATCH_EVENTS',
-  ]) {
+  for (const field of reportFields) {
     m.caps[field] = 'AVAILABLE';
   }
   if (doubles) m.caps.SUPER_SHOTS = 'AVAILABLE';
@@ -160,8 +171,7 @@ export function attachReports(d: Directory, indexes = publications): Directory {
           found.aws !== game.aws ||
           found.home !== clubs.get(game.home)?.id ||
           found.away !== clubs.get(game.away)?.id ||
-          !found.caps.PLAYER_BOX_SCORE ||
-          !found.caps.TEAM_BOX_SCORE
+          !canSupplement(found, e.doubles)
         )
           continue;
         m = found;
@@ -173,19 +183,13 @@ export function attachReports(d: Directory, indexes = publications): Directory {
         if (!squads.has(id)) squads.set(id, resolveTeam(d, id));
       }
       if (game.status === 'COMPLETED') {
-        if (
-          !linked ||
-          (m.caps.FINAL_SCORE &&
-            m.caps.MATCH_EVENTS &&
-            m.caps.SCORE_FLOW &&
-            m.caps.PERIOD_SCORES &&
-            m.caps.NET_POINTS &&
-            (!e.doubles || m.caps.SUPER_SHOTS))
-        ) {
-          markVerified(m, e.doubles);
-          if (!linked) m.caps.LINEUPS = 'AVAILABLE';
-          usable.add(game.id);
+        markVerified(m, e.doubles);
+        if (!linked) {
+          m.caps.LINEUPS = 'AVAILABLE';
+          m.caps.MATCH_EVENTS = 'AVAILABLE';
+          m.caps.SUBSTITUTIONS = 'AVAILABLE';
         }
+        usable.add(game.id);
       }
     }
     if (!linked) {
@@ -241,6 +245,9 @@ export function attachReports(d: Directory, indexes = publications): Directory {
       d.players = d.players.filter((p) => p !== alias);
     }
   }
+  for (const m of d.matches) delete m.editionPartial;
+  glasgowSquads(d);
+  connectRosters(d);
   d.matches.sort(byDate);
   return d;
 }
@@ -288,20 +295,23 @@ export function timeline(d: Directory, e: Edition, m: Fixture, detail: ProviderT
           return [q, sec, home, away, pts, ids.person(id), scoring, zone, dist, attempt];
         })
       : null,
-    events: m.caps.MATCH_EVENTS
-      ? detail.changes.map(([q, sec, s, p, from, to]) => [
-          q,
-          sec,
-          (from === 'S' ? 'Bench' : from) + ' → ' + (to === 'S' ? 'Bench' : to),
-          ids.person(p),
-          ids.team(s) ?? null,
-        ])
-      : null,
+    events:
+      m.caps.MATCH_EVENTS && m.caps.SUBSTITUTIONS
+        ? detail.changes.map(([q, sec, s, p, from, to]) => [
+            q,
+            sec,
+            (from === 'S' ? 'Bench' : from) + ' → ' + (to === 'S' ? 'Bench' : to),
+            ids.person(p),
+            ids.team(s) ?? null,
+          ])
+        : null,
     periods: m.caps.PERIOD_SCORES ? detail.periods.map((rows) => ids.convert(m, rows)) : undefined,
     lengths: m.caps.PERIOD_SCORES ? detail.lengths : undefined,
     lines: ids.convert(m, detail.lines),
     starters:
-      m.caps.LINEUPS && m.caps.PLAYER_BOX_SCORE
+      (m.caps.LINEUPS === 'AVAILABLE' ||
+        (m.liveSource && m.status === 'LIVE' && m.caps.LINEUPS === 'PROVISIONAL')) &&
+      m.caps.PLAYER_BOX_SCORE
         ? detail.starters?.flatMap(([s, p, bib]) => {
             const t = ids.team(s),
               player = ids.person(p);

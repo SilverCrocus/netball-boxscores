@@ -1,118 +1,46 @@
-# CentrePass performance status and roadmap
+# CentrePass performance and cost
 
-Status: current as of 2026-07-24. Production release at the audit point:
-`da2f523e23dcaf89a56976fbc7dc5591963d3226`.
+Updated 26 December 2026. The [Worker runbook](runbooks/cloudflare.md) is the operating reference. Compare only measurements from comparable deployments, devices, routes, time windows and cache states.
 
-This document is the current performance roadmap. It replaces completed
-implementation plans retained in Git history.
+## What happens on a page load
 
-## Principles
+The Worker serves React HTML with a public sports directory. Navigation runs in the browser. Images and bundled files use Workers Static Assets. Stats tables, account state and match details load separately. Rankings use season summaries. Timed shooting questions load a dedicated shot index. The browser fetches newer scores while the page is visible and a match is active or close to starting.
 
-- Measure server/data latency separately from client navigation feedback.
-- Use at least 20 comparable successful samples before calling a result p50 or
-  p95 evidence.
-- Bind production evidence to the exact deployed release, route, cache state,
-  device profile, and concurrency.
-- Preserve publication, access, capability, and freshness policies while
-  optimizing.
-- Treat missing data as unavailable, never as zero.
-- Do not introduce a new runtime or cache because one diagnostic request is
-  slow; profile the actual bottleneck first.
+[The publication query](../src/edge/catalogue.ts) builds the current PostgreSQL directory in a single statement and checks its digest. When nothing has changed, the database sends only the revision and a null payload. A local rehearsal measured about 125 kB for a directory and 96 bytes for a confirmation before the additional coverage metadata. This comparison measures the database response, not the HTML size.
 
-## Implemented work
+[Anonymous page reuse](../src/edge/public-response.ts) has a ten-minute upper bound. Eligibility requires the same release and a newly validated database revision on every request. The Worker bypasses reuse for credentials, cookies, arbitrary query strings, personal pages, questions, live fixtures, pending feed updates and unverified detailed reports. Calendar downloads and account actions are separate. A failed validation cannot serve the cached page. Inspect `Server-Timing` for `directory` and, when eligible, `render`. These measurements do not include all browser rendering and data requests.
 
-| Area | Current implementation | Evidence posture |
-| --- | --- | --- |
-| Server attribution | Request-local server operation, phase, query, and cache timing | Shipped; use the Live measurement runbook for new evidence |
-| Live data path | Bounded fallback projections, snapshot-consistent selection, batched access checks, and Prisma relation joins | Shipped; continue exact-release production measurement |
-| Standings | Fresh edition/readiness gate, joined legacy selector, and tagged canonical standings cache | Shipped; policy correctness remains mandatory even when cache is warm |
-| Navigation feedback | Route loading states and link-local pending acknowledgement | Shipped |
-| Navigation traffic | Intent-only full prefetch for Rankings/Records and no viewport prefetch for low-value destinations | Accepted by an exact-release navigation audit |
-| Analytics snapshots | Versioned cache epoch, bounded snapshot size, explicit invalidation | Shipped; memory and correctness gates remain separate |
-| Regression automation | Daily sequential Playwright monitor for Live, Standings, Rankings, and Records | Workflow checked in; its schedule runs from the default branch |
+## Measurement
 
-An earlier production sample did not meet its target: `/live` remained near
-four seconds on the measured no-live path. That failed result is historical
-evidence, not current acceptance. Subsequent relation-join and route-shape work
-shipped to reduce round trips without changing data policy.
+[The navigation monitor](runbooks/navigation-performance-monitoring.md) uses pointer, keyboard and touch. It checks 10 transition groups with one excluded warmup and 20 measured samples per group. It stops route timing at a changed URL and meaningful main heading. This measures route feedback. Check data readiness independently with `npm run test:site`. The previous Next.js stack required a React Server Components prefetch for some transitions. Cloudflare ships the Vite routes together, so the Worker gate checks for zero such requests.
 
-## Current automated monitor
+```sh
+PERF_BASE_URL=https://www.centrepass.io \
+PERF_EXPECTED_RELEASE_SHA="$(git rev-parse HEAD)" \
+PERF_SAMPLES=20 PERF_ENFORCE_BUDGETS=true npm run monitor:navigation
+```
 
-The navigation monitor runs one journey at a time and covers:
+Use a checkout of the exact public release. The [workflow](../.github/workflows/navigation-performance.yml) runs from the default branch and expects its SHA unless overridden. Local browser results and one-off diagnostics cannot establish production percentiles. The thresholds in [the monitor](../src/lib/navigation-performance-monitor.ts) include a 2,000 ms route p95, 150 ms acknowledgement p95, no runtime or unexpected network errors, and complete evidence.
 
-- desktop pointer transitions across Records, Rankings, canonical Standings,
-  Live, and back to Records;
-- desktop keyboard intent for the two analytics transitions;
-- mobile touch transitions;
-- idle RSC request and byte volume;
-- Save-Data and 2G prefetch policy;
-- browser/runtime errors, same-origin request failures, HTTP 5xx, health,
-  readiness, and release identity.
+## Database decision
 
-Initial budgets are:
+**Keep PostgreSQL for this release.** The account still needs other Supabase projects. A D1 copy beside the current project saves no compute cost. Retiring just this project's Micro instance could remove about **US$9.81 per average month** if the organisation's shared credit continues to be consumed by other projects. This calculation uses 730 hours at [US$0.01344 per hour](https://supabase.com/docs/guides/platform/manage-your-usage/compute). The [Pro plan](https://supabase.com/pricing) and its US$10 shared monthly compute credit remain. Actual invoices depend on project hours, credits, taxes and additional usage.
 
-- route-switch p95 at or below 2,000 ms;
-- acknowledgement p95 at or below 150 ms;
-- zero unexpected browser, request, or HTTP 5xx errors;
-- no post-click target RSC request after a completed desktop intent prefetch;
-- at most eight idle RSC requests and 20,000 completed idle RSC response-body
-  bytes from a clean Records load.
+The launch database measured about 53.2 MiB before the small web schema. That fits the current [D1 Free per-database size limit](https://developers.cloudflare.com/d1/platform/limits/). Size alone does not settle the decision. A complete replacement also needs the account and session boundary, publication rules, PostgreSQL functions, import receipts, analytics, existing saves, migration/restore procedures and an alternative for PostgreSQL-specific tooling.
 
-Budgets remain report-only for the first 7–14 stable days. Monitor execution,
-release mismatch, health/readiness failure, browser failure, or missing
-evidence still fails the workflow.
+`npm run profile:d1` runs a disposable local D1 experiment with the released season summaries. It inserts 3,004 public player and team performance rows, builds indexes and verifies the answer before comparing work. No remote D1 database or account records are involved.
 
-## Latest diagnostic rehearsal
+| Query | Table scan | With indexes | With season totals |
+| --- | ---: | ---: | ---: |
+| One player's season | 3,004 | 17 | — |
+| Match box score | 3,004 | 23 | — |
+| Top five scorers | 4,228 | 1,305 | 5 |
 
-A one-sample read-only rehearsal against the exact production release completed
-without unexpected runtime, request, or server errors. It is a safety check,
-not a p95 result.
+The values are rows read. The small experiment occupied 364,544 bytes including its indexes and summary. It is a sample of the workload. It excludes the rest of the database, network overhead, authentication and index maintenance in a live system. At 10,000 leaderboard reads per day, the indexed version would read about 13.05 million rows. The summary would read 50,000. Refreshing summaries adds write costs.
 
-| Transition/profile | Diagnostic duration |
-| --- | ---: |
-| Desktop Records → Rankings | 216.5 ms |
-| Desktop Rankings → Standings | 1,020.7 ms |
-| Desktop Standings → Live | 1,921.8 ms |
-| Desktop Live → Records | 148.0 ms |
-| Mobile Records → Rankings | 2,415.3 ms |
-| Mobile Rankings → Standings | 978.0 ms |
-| Mobile Standings → Live | 1,956.3 ms |
-| Mobile Live → Records | 1,504.0 ms |
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) includes 5 million reads per day, 100,000 writes per day and 5 GB of account storage on Free. Paid includes 25 billion reads and 50 million writes a month and 5 GB of storage. Limits are shared.
+- [Workers](https://developers.cloudflare.com/workers/platform/pricing/) and [CPU limits](https://developers.cloudflare.com/workers/platform/limits/) are separate from the DNS zone's plan. Workers Paid starts at US$5 per account per month. If a new subscription were needed solely for a database migration, the illustrative saving falls to about US$4.81 before usage charges. A subscription already required for the website adds no new base cost for D1. The billing plan was not visible to the deployment integration.
+- [Hyperdrive](https://developers.cloudflare.com/hyperdrive/platform/pricing/) includes 100,000 database queries per day on Free. [KV](https://developers.cloudflare.com/kv/platform/pricing/) includes 100,000 reads and 1,000 writes per day on Free. Each query or key can count separately from a website request.
+- The [Workers AI allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/) includes 10,000 neurons per account per day. [Gemma 4](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/) lists US$0.10 per million input tokens and US$0.30 per million output tokens. The 200-attempt daily limit is a separate application cap. Other applications share the allowance. Usage beyond the available allocation depends on the account plan.
 
-The mobile Records → Rankings observation is the first investigation candidate
-only if the scheduled 20-sample distributions repeatedly miss the budget.
-
-The current Google Tag Manager CSP rejection is recorded separately as known
-diagnostic noise. Every other console or page error remains a regression.
-Correcting that CSP/analytics configuration should be handled as a separate
-security/observability change rather than hidden in a performance patch.
-
-## Next decision gates
-
-1. Merge and activate the daily monitor.
-2. Collect 7–14 days of comparable 20-sample reports.
-3. Confirm whether mobile Records → Rankings or Standings → Live repeatedly
-   misses the two-second p95 budget.
-4. Correlate any repeated client miss with server operation/phase timing, RSC
-   traffic, database statement counts, and Render/Supabase metrics.
-5. Fix the narrow measured bottleneck and rerun the same matrix.
-6. Enable budget enforcement only after the baseline is stable and the decision
-   is recorded.
-
-## Rust decision
-
-Rust is not part of the current loading-time plan. The measured costs have been
-database/network/RSC/render related rather than a dominant CPU-bound pure
-function.
-
-A Rust or WASM proof of concept is allowed only when a production profile names
-one stable CPU-bound function and a representative benchmark corpus exists. It
-must improve request-level performance by at least 20% without changing
-correctness, security, deployment safety, or operability. Otherwise,
-TypeScript, Next.js, Prisma, and PostgreSQL remain the simpler path.
-
-## Measurement runbooks
-
-- [Live server/data measurement](runbooks/live-performance-measurement.md)
-- [Navigation regression monitoring](runbooks/navigation-performance-monitoring.md)
-- [Production monitoring](runbooks/production-monitoring.md)
+Before considering a database cutover, compare representative usage over a full billing cycle and test a private restore, read parity, identity mapping, account access, correction handling and rollback. Do not stop the original database to realise a theoretical saving.

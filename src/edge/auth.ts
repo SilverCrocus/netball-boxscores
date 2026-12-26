@@ -39,7 +39,10 @@ export async function accountRoute(api: Sports): Promise<Response> {
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\p{Cc}/u.test(email)) {
       throw new HttpError(400, 'Enter a valid email address.');
     }
-    if ([...password].length < 8 || encoder.encode(password).length > 72 || password.includes('\0')) {
+    // Older accounts were created with bcryptjs and a 128-character form limit.
+    if (!password || password.length > 128 || password.includes('\0'))
+      throw new HttpError(400, 'Enter a valid password.');
+    if (path.endsWith('signup') && ([...password].length < 8 || encoder.encode(password).length > 72)) {
       throw new HttpError(400, 'Use at least eight characters and no more than 72 bytes for your password.');
     }
     if (path.endsWith('signup')) {

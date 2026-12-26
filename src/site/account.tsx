@@ -36,7 +36,7 @@ export function Auth() {
     const form = new FormData(ev.currentTarget);
     const email = String(form.get('email') ?? '').trim();
     const password = String(form.get('password') ?? '');
-    if (new TextEncoder().encode(password).length > 72)
+    if (signup && new TextEncoder().encode(password).length > 72)
       return setError('That password is too long. Use up to 72 bytes.');
     setBusy(true);
     setError('');
@@ -106,8 +106,8 @@ export function Auth() {
                 name="password"
                 type={reveal ? 'text' : 'password'}
                 required
-                minLength={8}
-                maxLength={72}
+                minLength={signup ? 8 : 1}
+                maxLength={signup ? 72 : 128}
                 className="field"
                 placeholder={signup ? 'At least 8 characters' : 'Your password'}
                 autoComplete={signup ? 'new-password' : 'current-password'}
@@ -170,6 +170,7 @@ export function Settings() {
     return (
       <div className="card account-empty">
         <Empty
+          as="h1"
           title="My CentrePass"
           action={
             <a className="solid" href="/auth/signin">

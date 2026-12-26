@@ -662,6 +662,7 @@
   flex-direction: row-reverse;
 }
 @media (max-width: 1010px) {
+  .game-page > .pair-grid,
   .match-summary {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1040,4 +1041,11 @@
   .plays .badge {
     display: none;
   }
+}
+.tournament-form > .more-link {
+  margin-top: 18px;
+}
+.tournament-form > .caption,
+.squad-info {
+  margin: 0 0 15px;
 }

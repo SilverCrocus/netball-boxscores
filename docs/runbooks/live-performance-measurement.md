@@ -1,5 +1,7 @@
 # Live server and data performance measurement
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 Use this runbook to measure the server-side `/live` path and decide whether a
 data-path change improved production performance. Browser route switching is a
 separate concern covered by

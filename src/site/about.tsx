@@ -50,7 +50,16 @@ export function About() {
         <p>
           Scores and player reports come from published competition data, including Champion Data for Super
           Netball and the international series. Glasgow has results, pools and squad lists. A squad place alone
-          doesn’t prove that a player took the court.
+          doesn’t prove that a player took the court. We leave a position blank when we can’t verify it. For the
+          late change to England’s squad, see{' '}
+          <a
+            href="https://teamengland.org/news/clark-ready-to-seize-her-commonwealth-chance"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Team England’s announcement
+          </a>
+          .
         </p>
         <p>
           We check final scores against team points, player points and the scoring sequence where those reports
@@ -66,6 +75,21 @@ export function About() {
             <dd>
               A successful shot counts as one goal. A Super Shot earns two points. The scoreboard and quarter
               totals use points.
+            </dd>
+          </div>
+          <div>
+            <dt>Match clock</dt>
+            <dd>
+              The Power Five covers the last five minutes of each regulation quarter. Ask for the last five
+              minutes of a match to see Q4. Timed shooting results use the published clock and count a player
+              only when they took an attempt in the selected interval.
+            </dd>
+          </div>
+          <div>
+            <dt>Streaks</dt>
+            <dd>
+              Streaks count consecutive qualifying matches in the selection. A player’s streak uses their
+              appearances. A new season starts a new streak.
             </dd>
           </div>
           <div>
@@ -134,7 +158,7 @@ export function About() {
           Ask CentrePass <ArrowUpRight size={18} />
         </a>
       </section>
-      <section className="card" id="privacy">
+      <section className="card" tabIndex={-1} id="privacy">
         <h2>Privacy and reminders</h2>
         <p>
           You can browse and ask questions without an account. If you sign up, CentrePass stores your email,

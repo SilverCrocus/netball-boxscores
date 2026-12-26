@@ -85,8 +85,19 @@ async function provision() {
         alter role centrepass_edge set statement_timeout='6s';
         alter role centrepass_edge set idle_in_transaction_session_timeout='8s';
         alter role centrepass_edge set search_path=pg_catalog;`);
-      if (!local) {
-        const password = process.env.CENTREPASS_EDGE_PASSWORD;
+      // A new local cluster can require SCRAM, too. Supply its own
+      // CP_LOCAL_DATABASE URL explicitly. Never reuse a production secret locally.
+      const localTarget =
+        local && process.env.CP_LOCAL_DATABASE ? new URL(process.env.CP_LOCAL_DATABASE) : undefined;
+      if (
+        localTarget &&
+        (localTarget.host !== url.host ||
+          localTarget.pathname !== url.pathname ||
+          localTarget.username !== role)
+      )
+        throw Error('Local role target mismatch.');
+      if (!local || localTarget) {
+        const password = local ? localTarget?.password : process.env.CENTREPASS_EDGE_PASSWORD;
         if (!password || !/^[a-zA-Z0-9_-]{40,100}$/.test(password))
           throw new Error('Missing new role password.');
         // Do not interpolate a password into a Node query string, file or argument.

@@ -130,11 +130,19 @@ export function route(d: Directory, url: URL): View {
 export function href(d: Directory, e: Edition, page: Page = '') {
   return landing(d).id === e.id || !editionPages.includes(page) ? '/' + page : editionPath(e, page);
 }
+export function profileInEdition(d: Directory, person: Player, editionId: string) {
+  return d.players.find(
+    (p) =>
+      p.edition === editionId &&
+      (p.id === person.id || (person.providerId && p.providerId === person.providerId)),
+  );
+}
+
 export function switchEdition(d: Directory, v: View, target: Edition) {
   if (v.team && d.entries.some((x) => x.edition === target.id && x.team === v.team?.id))
     return teamUrl(v.team, target);
   if (v.player) {
-    const next = d.players.find((p) => p.edition === target.id && p.id === v.player?.id);
+    const next = profileInEdition(d, v.player, target.id);
     if (next) return playerUrl(next);
   }
   const destination =
@@ -173,7 +181,9 @@ export function directorySearch(d: Directory, query: string, active: Edition) {
       id: p.id,
       kind: 'player',
       label: p.name,
-      meta: [p.position, team(p.team)?.name, editionTitle(edition(p.edition))].filter(Boolean).join(' · '),
+      meta: [p.withdrawn ? 'Withdrew' : p.position, team(p.team)?.name, editionTitle(edition(p.edition))]
+        .filter(Boolean)
+        .join(' · '),
       href: playerUrl(p),
       edition: p.edition,
     }));
@@ -201,4 +211,26 @@ export function directorySearch(d: Directory, query: string, active: Edition) {
       href: matchUrl(m),
     }));
   return { editions, players, teams, matches };
+}
+
+// The question is kept in the fragment so browsing a shared answer does not
+// add its text to access logs. Avoid silently switching back to the old season.
+export function changeCompetition(d: Directory, view: View, target: Edition, active: Edition, url: URL) {
+  const base = switchEdition(d, view, target);
+  if (view.page !== 'explore') return base;
+  const q = new URLSearchParams(url.hash.slice(1)).get('q') ?? url.searchParams.get('q');
+  if (!q) return base;
+  const years = q.match(/\b(?:20|19)\d{2}\b/g) ?? [];
+  const hasScope =
+    /\b(?:cwg|gold|bronze|glasgow|commonwealth|con cup|constellation|ssn|super netball|suncorp|jamaica series|south africa series)\b/i.test(
+      q,
+    );
+  if (
+    years.length > 1 ||
+    (target.series !== active.series && hasScope) ||
+    /\b(?:next|last|previous) (?:season|year)\b/i.test(q)
+  )
+    return base;
+  const updated = q.replace(/\b(?:20|19)\d{2}\b/, String(target.season));
+  return base + '#q=' + encodeURIComponent(updated);
 }
