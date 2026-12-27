@@ -450,7 +450,7 @@ export const metricNotes: Partial<Record<Metric, string>> = {
   points: 'The scoreboard value of the shots made. A Super Shot adds two points.',
   accuracy: 'Goals divided by attempts across the selected matches.',
   twoAccuracy: 'Super Shots made divided by Super Shots attempted.',
-  netPoints: 'Champion Data’s player impact rating. It can be negative.',
+  netPoints: 'Champion Data’s Net Points rating. Negative scores are possible.',
   courtTime:
     'Minutes and seconds reconstructed from each verified appearance. Official box scores round playing time.',
   plusMinus:

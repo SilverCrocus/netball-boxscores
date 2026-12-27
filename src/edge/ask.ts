@@ -2,7 +2,7 @@ import type { Directory, Edition } from '../lib/sport/data';
 import { landing } from '../lib/sport/routes';
 import { labels, type Metric } from '../lib/sport/metrics';
 import { matchPlayers, matchTeams, words } from '../lib/sport/language';
-import { ratingAnswer } from '../lib/sport/impact-questions';
+import { ratingAnswer } from '../lib/sport/rating-questions';
 import { answerQuestion, answerText, planQuestion, type Answer, type Hint } from '../lib/sport/questions';
 import { inputPolicyError } from '../lib/stat-query/policy';
 import { HttpError, json, requireMethod } from './runtime';

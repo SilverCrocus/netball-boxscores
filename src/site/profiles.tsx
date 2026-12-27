@@ -27,8 +27,8 @@ import {
   type Mode,
 } from '../lib/sport/metrics';
 import { teamRatings } from '../lib/sport/ratings';
-import { impactBoard } from '../lib/sport/impact';
-import { ImpactPanel } from './impact';
+import { performanceBoard } from '../lib/sport/performance';
+import { PerformancePanel } from './performance';
 import { elapsed } from '../lib/sport/game';
 import { sumTimes } from '../lib/sport/court';
 import {
@@ -686,9 +686,9 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
     team: x.team,
     values: { [measure]: total([x], measure) },
   }));
-  const impact = useMemo(
+  const playerRating = useMemo(
     () =>
-      impactBoard(
+      performanceBoard(
         d.players.filter((x) => x.edition === e.id),
         all,
       ).get(p.id),
@@ -697,7 +697,7 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
   const rank = rankRows(all, measure).find((x) => x.id === p.id);
   return (
     <>
-      <ImpactPanel result={impact} appearances={rows.length} />
+      <PerformancePanel result={playerRating} appearances={rows.length} />
       <div className="pair-grid">
         <section className="card form-chart">
           <div className="toolbar">
@@ -798,7 +798,7 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
         ))}
         <p className="caption">
           Best shows the highest single-match figure in each category.{' '}
-          <a href="/about#impact">How CentrePass Impact works</a>
+          <a href="/about#performance">How CentrePass Performance works</a>
         </p>
       </section>
       <PlayerLog p={p} rows={rows} />

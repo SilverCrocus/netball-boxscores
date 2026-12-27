@@ -65,15 +65,41 @@ beforeAll(() => {
 });
 afterAll(() => vi.useRealTimers());
 
-describe('Court time, impact and team scoring', () => {
+describe('Court time, performance and team scoring', () => {
   it.each([
-    'How does CentrePass Impact work?',
-    'How is Centre Pass Impact calculated?',
+    'How does CentrePass Performance work?',
+    'How is Centre Pass Performance calculated?',
+    'What is CentrePass Performance?',
     'What is adjusted plus minus?',
   ])('explains the method for %s', async (q) => {
     const r = await query(q);
     expect(r.answer.type).toBe('method');
     expect(r.text).toContain('240');
+  });
+  it.each([
+    'Who has the highest CentrePass Impact in 2026?',
+    'How does Impact work?',
+    'Latanya Wilson wins above replacement',
+    'How many games would the Thunderbirds win without Latanya Wilson?',
+    'What is Grace Nweke’s replacement value?',
+  ])('keeps unvalidated replacement estimates out of %s', async (question) => {
+    const { answer, source } = await query(question);
+    expect(source).toBe('rules');
+    expect(answer).toMatchObject({
+      type: 'help',
+      title: 'CentrePass Impact is in testing',
+      message: expect.stringContaining('CentrePass Performance'),
+    });
+  });
+  it('offers the same player and season when following a shared question with the old name', async () => {
+    const { answer } = await query('Alice Teague-Neeld CentrePass Impact in 2026');
+    if (answer.type !== 'help') throw Error(answer.type);
+    expect(answer.options[0]).toBe('Alice Teague-Neeld CentrePass Performance in 2026');
+    expect((await query(answer.options[0])).answer).toMatchObject({ type: 'ratings', metric: 'performance' });
+  });
+  it('keeps a single scoring performance separate from the season rating', async () => {
+    const answer = await stat('Highest scoring performance in 2026');
+    expect(answer.groups[0].score).toBe(67);
   });
   it('distinguishes verified clock time from official whole minutes', async () => {
     const exact = await stat('How long was Mia Lavis on court?');
@@ -122,11 +148,13 @@ describe('Court time, impact and team scoring', () => {
     },
   );
   it.each([
-    ['What is Alice Teague-Neeld’s CentrePass Impact?', 'impact', 58.4],
-    ['Alice Teague-Neeld attack rating in SSN 2026', 'attackImpact', 58.15],
-    ['Alice Teague-Neeld defence rating in 2026', 'defenceImpact', 51.36],
+    ['What is Alice Teague-Neeld’s CentrePass Performance?', 'performance', 58.4],
+    ['Alice Teague-Neeld attack rating in SSN 2026', 'attackRating', 58.15],
+    ['Alice Teague-Neeld defence rating in 2026', 'defenceRating', 51.36],
     ['Alice Teague-Neeld adjusted +/-', 'adjusted', -0.17],
-    ['Who has the highest CentrePass Impact in 2026?', 'impact', 69.21],
+    ['Who has the highest CentrePass Performance in 2026?', 'performance', 69.21],
+    ['Top CP performance in 2026', 'performance', 69.21],
+    ['Latanya Wilson performance rating in SSN 2026', 'performance', 69.21],
     ['best adjusted plus minus in ssn 2026', 'adjusted', 1.61],
   ])('uses the rankings for %s', async (question, metric, score) => {
     const { answer, source } = await query(question);
@@ -138,21 +166,21 @@ describe('Court time, impact and team scoring', () => {
       expect(answer.rows).toMatchObject([{ seconds: 34626, games: 12, appearances: 13 }]);
   });
   it('keeps player and position filters out of the benchmark cohort', async () => {
-    const { answer } = await query('Top 3 wing attacks by CentrePass Impact in SSN 2026');
+    const { answer } = await query('Top 3 wing attacks by CentrePass Performance in SSN 2026');
     if (answer.type !== 'ratings') throw new Error(JSON.stringify(answer).slice(0, 195));
     expect(answer.rows).toHaveLength(3);
     expect(answer.rows.every((r) => r.position === 'WA')).toBe(true);
     expect(answer.rows.find((r) => r.id === 'athlete-994215')?.score).toBe(58.4);
   });
   it('explains a short sample without giving the player a rating', async () => {
-    const { answer } = await query('Mia Lavis CentrePass Impact');
+    const { answer } = await query('Mia Lavis CentrePass Performance');
     expect(answer).toMatchObject({ type: 'help', message: expect.stringContaining('3:05') });
     expect((await stat('Mia Lavis plus minus')).groups[0].score).toBe(-3);
   });
   it.each([
     'Grace Nweke adjusted plus minus last 3 games',
     'Alice Teague-Neeld plus minus in Q1',
-    'CentrePass Impact in the grand final',
+    'CentrePass Performance in the grand final',
     'adjusted plus minus Constellation Cup 2026',
   ])('does not substitute another statistic for %s', async (q) => {
     expect((await query(q)).answer.type).toBe('help');

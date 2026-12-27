@@ -169,22 +169,29 @@ async function check(browser: Browser, mobile: boolean) {
     await main.locator('.result-context').getByText('Q1', { exact: true }).waitFor();
     await verify('quarter breakdown, season comparison and single-quarter record');
     await ask('Alice Teague-Neeld CentrePass Impact in 2026');
+    await main.getByRole('heading', { name: 'CentrePass Impact is in testing' }).waitFor();
+    await click(main.getByRole('link', { name: 'Alice Teague-Neeld CentrePass Performance in 2026' }));
     const result = main.locator('.rating-results li').first();
     await result.filter({ hasText: '58.40' }).waitFor();
     assert.match(await result.innerText(), /577:06 played · 12 of 13 matches/);
     await click(result.getByRole('link'));
-    const impact = main.getByRole('region', { name: 'CentrePass Impact' });
-    await impact.locator('.primary-score').getByText('58.40', { exact: true }).waitFor();
-    assert.match(await impact.innerText(), /-0\.17/);
-    await click(impact.locator('summary'));
-    await impact.locator('details').getByText('58.40', { exact: true }).waitFor();
-    await click(impact.getByRole('link', { name: 'Rankings' }));
+    const playerRating = main.getByRole('region', { name: 'CentrePass Performance' });
+    await playerRating.locator('.primary-score').getByText('58.40', { exact: true }).waitFor();
+    assert.match(await playerRating.innerText(), /-0\.17/);
+    await click(playerRating.locator('summary'));
+    await playerRating.locator('details').getByText('58.40', { exact: true }).waitFor();
+    await click(playerRating.getByRole('link', { name: 'Rankings' }));
+    await page.waitForURL((u) => u.searchParams.get('stat') === 'performance');
     await main
       .locator('.leaders-table tr')
       .filter({ hasText: 'Alice Teague-Neeld' })
       .filter({ hasText: '58.40' })
       .waitFor();
     await verify('same verified time and rating across search, profile and rankings');
+    await visit(ssn + '/rankings?metric=centrepass_impact');
+    await main.getByRole('heading', { name: 'CentrePass Performance', exact: true }).waitFor();
+    assert.match(await main.locator('.leaders-table tbody tr').first().innerText(), /69\.21/);
+    await verify('legacy rating links still show Performance');
     await visit('/match/cd-131790104/court');
     await main.getByRole('heading', { name: 'Lineup replay' }).waitFor();
     await visit('/match/cd-132430101');

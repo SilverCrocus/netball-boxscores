@@ -27,7 +27,7 @@ Active service as of 26 December 2026. The site is [www.centrepass.io](https://w
 npm ci
 npx prisma generate
 npm run check
-npm run impact:validate
+npm run performance:validate
 npm audit --audit-level=moderate
 npm run build:cloudflare
 npx cf deploy --prebuilt --dry-run
@@ -63,7 +63,7 @@ For a database contract change, use the existing production target guard in a tr
 
 ## Match publication
 
-The [ingestion script](../../scripts/edge/refresh-results.ts) lists approved feeds, source links and draw sizes. Run `npm run results:refresh` on a branch to refresh public records. An offline run can set `CP_FEED_ARCHIVE` to a trusted directory of numbered public feed JSON files. Review draw changes, identity links and any additions or removals in `data/results/` and `public/_reports/` together. Review [Impact coverage](../impact.md) and the list of omitted games from `npm run impact:validate`. The starting bibs in `data/results/starting-bibs.json` are offline inputs and stay outside `public/`. Run `npx vitest run src/edge` and the release checks before deploying.
+The [ingestion script](../../scripts/edge/refresh-results.ts) lists approved feeds, source links and draw sizes. Run `npm run results:refresh` on a branch to refresh public records. An offline run can set `CP_FEED_ARCHIVE` to a trusted directory of numbered public feed JSON files. Review draw changes, identity links and any additions or removals in `data/results/` and `public/_reports/` together. Review [Performance coverage](../player-performance.md) and the list of omitted games from `npm run performance:validate`. The starting bibs in `data/results/starting-bibs.json` are offline inputs and stay outside `public/`. Run `npx vitest run src/edge` and the release checks before deploying.
 
 The dynamic path updates only already published fixtures. A schedule addition, new finals draw, participant change or new competition needs a reviewed index update. During a reporting outage verified finals can survive in KV. A live score is provisional. Partial records and missing attempts must not become zeros. Glasgow publication and corrections still use the [governed procedures](../README.md). Never restart a second writer casually.
 

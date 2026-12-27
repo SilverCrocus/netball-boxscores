@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { editionTitle, isResult } from '../lib/sport/data';
-import { priorMinutes, ratingMinimum } from '../lib/sport/impact';
+import { priorMinutes, ratingMinimum } from '../lib/sport/performance';
 import { useSite } from './context';
 import { EditionMark } from './common';
 
@@ -139,7 +139,7 @@ export function About() {
           </div>
         </dl>
       </section>
-      <ImpactMethod />
+      <PerformanceMethod />
       <section className="card">
         <h2>How answers work</h2>
         <p>
@@ -183,13 +183,18 @@ export function About() {
   );
 }
 
-export function ImpactMethod({ question = false }: { question?: boolean }) {
+export function PerformanceMethod({ question = false }: { question?: boolean }) {
   return (
-    <section className="card impact-guide" id="impact" tabIndex={-1}>
-      {question ? <h1>How CentrePass Impact works</h1> : <h2>CentrePass Impact</h2>}
+    <section className="card performance-guide" id="performance" tabIndex={-1}>
+      {question ? <h1>How CentrePass Performance works</h1> : <h2>CentrePass Performance</h2>}
       <p>
         How did a player perform for the positions they played? The benchmark is 50. A higher score means
         stronger recorded contributions for that mix of positions in the same competition.
+      </p>
+      <p id="impact">
+        We renamed the individual rating from CentrePass Impact to CentrePass Performance. The scores are
+        unchanged. We’re testing a separate measure of team impact. How much would a club’s scoring margin
+        change if a teammate covered the player’s minutes?
       </p>
       <dl className="definitions">
         <div>

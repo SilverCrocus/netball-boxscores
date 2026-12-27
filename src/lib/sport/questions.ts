@@ -67,10 +67,10 @@ import {
   type Subject,
 } from './metrics';
 import type { WireLine } from './data';
-import { ratingNames, priorMinutes, teamMinimum, teamGames } from './impact';
+import { ratingNames, priorMinutes, teamMinimum, teamGames } from './performance';
 import { bibs } from './court';
 import { elapsed } from './game';
-import { ratingIntent, noRating, type RatingAnswer, type RatingPlan } from './impact-questions';
+import { impactQuestion, ratingIntent, noRating, type RatingAnswer, type RatingPlan } from './rating-questions';
 
 type HelpCode = 'sample' | 'input' | 'metric' | 'ambiguous' | 'coverage' | 'empty' | 'unknown';
 export type Help = { type: 'help'; code: HelpCode; title: string; message: string; options: string[] };
@@ -371,6 +371,8 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     ),
   );
   const q = withoutClock(original);
+  const impact = impactQuestion(q, question);
+  if (impact) return impact;
   if (
     /\b(?:in|over|across) (?:the )?(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:games|matches|tests)\b/.test(
       q,
@@ -420,12 +422,12 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       q,
     ) &&
       !/\b(?:mean|average) (?:raw )?plus ?minus\b/.test(q)) ||
-      /^(?:what is|what s|whats|how does) (?:the )?(?:(?:centre|center) ?pass )?(?:impact(?: rating)?|(?:adjusted |raw )?plus ?minus)$/.test(
+      /^(?:what is|what s|whats|how does) (?:the )?(?:(?:(?:centre|center) ?pass|cp) )?(?:performance(?: rating| score)?|(?:adjusted |raw )?plus ?minus)$/.test(
         q,
       ))
   ) {
     const message =
-      'CentrePass Impact compares actions per 60 with the positions played. A player needs ' +
+      'CentrePass Performance compares actions per 60 with the positions played. A player needs ' +
       courtRateMinimum +
       ' verified minutes. The rating starts at 50 and applies minutes ÷ (minutes + ' +
       priorMinutes +
@@ -436,7 +438,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       ' matches. Neither changes the individual rating.';
     return {
       type: 'method',
-      title: 'How CentrePass Impact works',
+      title: 'How CentrePass Performance works',
       message,
       scope: editionTitle(current),
       editionIds: [current.id],
@@ -1478,7 +1480,7 @@ async function answerSelection(
           ' of verified court time (min:sec). Plus-minus rates need ' +
           courtRateMinimum +
           ' minutes.',
-        [p.name + ' plus-minus', p.name + ' court time', 'How does CentrePass Impact work?'],
+        [p.name + ' plus-minus', p.name + ' court time', 'How does CentrePass Performance work?'],
       );
     }
   }

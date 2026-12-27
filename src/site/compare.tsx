@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronRight } from 'lucide-react';
-import { impactBoard, ratingNames, type ImpactResult, type RatingKey } from '../lib/sport/impact';
+import { performanceBoard, ratingNames, type PerformanceResult, type RatingKey } from '../lib/sport/performance';
 import { sumTimes } from '../lib/sport/court';
 import { elapsed } from '../lib/sport/game';
-import { signed } from './impact';
+import { signed } from './performance';
 import { type Player } from '../lib/sport/data';
 import { words } from '../lib/sport/language';
 import { playerUrl } from '../lib/sport/routes';
@@ -88,7 +88,7 @@ function CompareHead({
   p: Player;
   rows: StatRow[];
   edit: () => void;
-  rating?: ImpactResult | null;
+  rating?: PerformanceResult | null;
 }) {
   const { club } = useSite();
   return (
@@ -136,26 +136,26 @@ function percentiles(rows: StatRow[], k: Metric, mode: Mode, last: number) {
   }
   return scores;
 }
-function ImpactComparison({
+function PerformanceComparison({
   left,
   right,
   last,
   adjusted,
 }: {
-  left?: ImpactResult;
-  right?: ImpactResult;
+  left?: PerformanceResult;
+  right?: PerformanceResult;
   last: number;
   adjusted: boolean;
 }) {
-  const keys: RatingKey[] = ['impact', 'attackImpact', 'defenceImpact'];
+  const keys: RatingKey[] = ['performance', 'attackRating', 'defenceRating'];
   if (adjusted && !last) keys.push('adjusted');
-  const time = (r?: ImpactResult) => (r ? elapsed(sumTimes(r.seconds)) : '–');
-  const matches = (r?: ImpactResult) => (r ? r.games + ' / ' + r.appearances : '–');
-  const number = (r: ImpactResult | undefined, k: RatingKey) =>
+  const time = (r?: PerformanceResult) => (r ? elapsed(sumTimes(r.seconds)) : '–');
+  const matches = (r?: PerformanceResult) => (r ? r.games + ' / ' + r.appearances : '–');
+  const number = (r: PerformanceResult | undefined, k: RatingKey) =>
     k === 'adjusted' ? signed(r?.[k]) : (r?.[k]?.toFixed(2) ?? '–');
   return (
     <>
-      <table className="compare-scores impact-pair">
+      <table className="compare-scores performance-pair">
         <tbody>
           <tr>
             <td>{matches(left)}</td>
@@ -190,7 +190,7 @@ function ImpactComparison({
         Court time is in minutes and seconds. A rating needs 30 verified minutes. Each position has a
         benchmark of 50. Raw plus-minus can swing quickly in a short appearance.
         {adjusted && !last && ' Adjusted plus-minus needs 120 minutes and three matches.'}{' '}
-        <a className="text-link" href="/about#impact">
+        <a className="text-link" href="/about#performance">
           How it works
         </a>
       </p>
@@ -213,10 +213,10 @@ function CompareValues({
   const { v, d, e, person, link } = useSite();
   const [mode, setMode] = useState<Mode>(parseMode(v.params.get('mode'), 'average'));
   const [last, setLast] = useState(positive(v.params.get('lastN')));
-  const supportsImpact = candidates.some((g) => g.rows.some((r) => r.bibSeconds));
+  const supportsRatings = candidates.some((g) => g.rows.some((r) => r.bibSeconds));
   const [view, setView] = useState(
-    v.params.get('impact') === '1' && supportsImpact
-      ? 'impact'
+    (v.params.get('performance') ?? v.params.get('impact')) === '1' && supportsRatings
+      ? 'performance'
       : v.params.get('percentiles') === '1'
         ? 'pct'
         : 'stats',
@@ -247,17 +247,17 @@ function CompareValues({
       (total(left, k) !== null || total(right, k) !== null),
   );
   const all = useMemo(() => candidates.flatMap((g) => g.rows), [candidates]);
-  const useImpact = view === 'impact' && supportsImpact;
+  const showRatings = view === 'performance' && supportsRatings;
   const board = useMemo(
     () =>
-      useImpact
-        ? impactBoard(
+      showRatings
+        ? performanceBoard(
             d.players.filter((p) => p.edition === e.id),
             all,
             last,
           )
         : undefined,
-    [d, e.id, all, last, useImpact],
+    [d, e.id, all, last, showRatings],
   );
   const pct = view === 'pct';
   const params = new URLSearchParams({
@@ -266,7 +266,7 @@ function CompareValues({
     mode,
     lastN: String(last),
     percentiles: pct ? '1' : '0',
-    ...(useImpact ? { impact: '1' } : {}),
+    ...(showRatings ? { performance: '1' } : {}),
   });
   return (
     <div className="stack">
@@ -296,11 +296,11 @@ function CompareValues({
             items={[
               ['stats', 'Stats'],
               ['pct', 'Percentiles'],
-              ...(supportsImpact ? [['impact', 'Impact'] as const] : []),
+              ...(supportsRatings ? [['performance', 'Performance'] as const] : []),
             ]}
           />
           <div className="control-row">
-            {!useImpact && (
+            {!showRatings && (
               <>
                 <Pick
                   value={category}
@@ -329,7 +329,7 @@ function CompareValues({
           <span>{two.name}</span>
         </div>
         {board ? (
-          <ImpactComparison
+          <PerformanceComparison
             left={board.get(one.id)}
             right={board.get(two.id)}
             last={last}

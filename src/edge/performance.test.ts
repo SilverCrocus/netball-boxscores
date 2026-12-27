@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { exposureFactor, seasonEstimate, trainLineups } from '../../scripts/edge/lineup-model';
 import { bibs, blankTimes, replayCourt, sumTimes } from '../lib/sport/court';
-import { actions, actionValues, impactBoard, ratingWeight } from '../lib/sport/impact';
+import { actions, actionValues, performanceBoard, ratingWeight } from '../lib/sport/performance';
 import { sourceFields, type Fixture, type Player } from '../lib/sport/data';
 import { rankRows, value, type StatRow } from '../lib/sport/metrics';
 import type { ProviderLine, ProviderMatch, ProviderTimeline } from '../lib/sport/provider';
@@ -171,7 +171,7 @@ const sample = (id: string, time: number, assists = 0, pm = 0, match = '1'): Sta
     },
   };
 };
-describe('Minute-weighted individual impact', () => {
+describe('Minute-weighted individual performance', () => {
   it('separates score from shooting rate, assists from feeds and gains from intercepts', () => {
     const v = {
       ...sample('a', 3600, 3).values,
@@ -191,47 +191,47 @@ describe('Minute-weighted individual impact', () => {
   });
   it('keeps unranked minutes out of the benchmarks, even at 29:59', () => {
     const base = [sample('a', 1800, 4), sample('b', 1800, 0)];
-    const expected = impactBoard(roster, base);
-    const board = impactBoard(roster, [...base, sample('c', 1799, 1000), sample('d', 300, 0, -8)]);
+    const expected = performanceBoard(roster, base);
+    const board = performanceBoard(roster, [...base, sample('c', 1799, 1000), sample('d', 300, 0, -8)]);
     expect(board.get('c')?.rank).toBeNull();
     expect(board.get('a')).toEqual(expected.get('a'));
     expect(board.get('a')).toMatchObject({
       rank: 1,
       eligible: 2,
       position: 'WA',
-      impact: 51.11,
+      performance: 51.11,
       weight: 1 / 9,
     });
     expect(board.get('d')).toMatchObject({
       raw: -8,
       minutes: 5,
-      impact: null,
+      performance: null,
       adjusted: null,
-      attackImpact: null,
-      defenceImpact: null,
+      attackRating: null,
+      defenceRating: null,
     });
   });
   it('shrinks the gap toward 50, independently of the score run or model estimate', () => {
     expect([30, 60, 240, 960].map(ratingWeight)).toEqual([1 / 9, 0.2, 0.5, 0.8]);
     const rows = [sample('a', 3600, 9, -30), sample('b', 3600, 1, 30)];
-    const board = impactBoard(roster, rows);
+    const board = performanceBoard(roster, rows);
     rows[0].values.plusMinus = 30;
     rows[1].values.plusMinus = -30;
-    const updated = impactBoard(roster, rows);
-    expect(board.get('a')?.impact).toBeGreaterThan(50);
-    expect(updated.get('a')?.impact).toBe(board.get('a')?.impact);
-    expect(updated.get('a')?.attackImpact).toBe(board.get('a')?.attackImpact);
-    expect(updated.get('a')?.defenceImpact).toBe(50);
+    const updated = performanceBoard(roster, rows);
+    expect(board.get('a')?.performance).toBeGreaterThan(50);
+    expect(updated.get('a')?.performance).toBe(board.get('a')?.performance);
+    expect(updated.get('a')?.attackRating).toBe(board.get('a')?.attackRating);
+    expect(updated.get('a')?.defenceRating).toBe(50);
     expect(updated.get('a')?.raw).toBe(30);
   });
   it('requires accurate samples and suppresses the season estimate for a recent window', () => {
     const rows = [1, 2, 3].map((i) => sample('a', 2400, i, 0, String(i)));
-    expect(impactBoard(roster, rows).get('a')?.adjusted).toBe(1.25);
-    expect(impactBoard(roster, rows, 3).get('a')?.adjusted).toBeNull();
+    expect(performanceBoard(roster, rows).get('a')?.adjusted).toBe(1.25);
+    expect(performanceBoard(roster, rows, 3).get('a')?.adjusted).toBeNull();
     rows[0].values.gains = null;
     rows[1].match.verified = false;
     rows[2].match.caps = { ...fixture.caps, PLUS_MINUS: 'PARTIAL' };
-    expect(impactBoard(roster, rows).size).toBe(0);
+    expect(performanceBoard(roster, rows).size).toBe(0);
   });
   it('treats a real zero differently from unverified time and never substitutes an older game', () => {
     const missing = sample('a', 60);
@@ -249,6 +249,6 @@ describe('Minute-weighted individual impact', () => {
     expect(rankRows(rows, 'plusMinus', { last: 1, single: true })).toEqual([]);
     expect(rankRows(rows, 'plusMinus', { minimumMinutes: 14 })).toEqual([]);
     expect(rankRows(rows, 'plusMinus', { last: 2 })[0].rows).toEqual([rows[1]]);
-    expect(impactBoard(roster, rows, 1).size).toBe(0);
+    expect(performanceBoard(roster, rows, 1).size).toBe(0);
   });
 });

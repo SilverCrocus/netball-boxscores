@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compileImpact, type StartingBibs } from './impact-archive';
+import { compileCourt, type StartingBibs } from './court-archive';
 import { trainLineups, type Game } from './lineup-model';
-import { actions, actionWeights, impactBoard, priorMinutes, ratingMinimum } from '../../src/lib/sport/impact';
+import { actions, actionWeights, performanceBoard, priorMinutes, ratingMinimum } from '../../src/lib/sport/performance';
 import { dot, solve, square } from '../../src/lib/sport/fit';
 import { blankTimes, sumTimes } from '../../src/lib/sport/court';
 import { sourceFields, type Directory } from '../../src/lib/sport/data';
@@ -25,22 +25,22 @@ for (const pack of publications) {
       reports[game.id] = JSON.parse(readFileSync('public/_reports/m-' + game.id + '.json', 'utf8'));
       if (pack.linked) assert(!reports[game.id].starters);
     }
-  const { court, adjusted, games, excluded } = compileImpact(pack, reports, starts);
+  const { court, adjusted, games, excluded } = compileCourt(pack, reports, starts);
   assert.deepEqual(court, pack.court);
   assert.deepEqual(adjusted, pack.adjusted);
   seasons.set(pack.feeds[0], games);
   const e = release.editions.find((e) => e.provider?.[0] === pack.feeds[0])!;
   const box = Object.fromEntries(games.map(({ game: g }) => [g.id, reports[g.id].lines]));
   const rows = buildRows(release, [e.id], reportLines(release, e, box), 'player');
-  const board = impactBoard(
+  const board = performanceBoard(
     release.players.filter((p) => p.edition === e.id),
     rows,
   );
-  const qualified = [...board.values()].filter((r) => r.impact != null);
+  const qualified = [...board.values()].filter((r) => r.performance != null);
   for (const r of board.values()) {
-    assert.equal(r.impact == null, r.minutes < ratingMinimum);
-    if (r.impact != null)
-      assert(Number.isFinite(r.impact) && Math.abs(r.impact - 50) <= 30 * r.weight + 0.00501);
+    assert.equal(r.performance == null, r.minutes < ratingMinimum);
+    if (r.performance != null)
+      assert(Number.isFinite(r.performance) && Math.abs(r.performance - 50) <= 30 * r.weight + 0.00501);
   }
   console.log(
     pack.year,
@@ -176,11 +176,11 @@ function reliability(feed: number) {
   const rows = buildRows(release, [edition.id], lines, 'player').filter((r) => !r.match.final);
   const checks: { id: string; minutes: number; later: number; earlyGap: number; lateGap: number }[] = [];
   for (const round of [2, 4, 6, 8, 10]) {
-    const past = impactBoard(
+    const past = performanceBoard(
       roster,
       rows.filter((r) => r.match.round! <= round),
     );
-    const future = impactBoard(
+    const future = performanceBoard(
       roster,
       rows.filter((r) => r.match.round! > round),
     );
@@ -247,8 +247,8 @@ function backtest(pack: ReportIndex) {
     const games: Record<number, ProviderLine[]> = {};
     for (const { game: g } of earlier) games[g.id] = reports[g.id].lines;
     const rows = buildRows(release, [edition.id], reportLines(release, edition, games), 'player');
-    const ratings = impactBoard(roster, rows);
-    const past = new Map(roster.map((p) => [p.providerId, (ratings.get(p.id)?.impact ?? 50) - 50]));
+    const ratings = performanceBoard(roster, rows);
+    const past = new Map(roster.map((p) => [p.providerId, (ratings.get(p.id)?.performance ?? 50) - 50]));
     for (const g of pack.games.filter((g) => !g.final && g.round === round)) {
       assert(earlier.every((x) => Date.parse(x.game.start) < Date.parse(g.start)));
       const r = reports[g.id];

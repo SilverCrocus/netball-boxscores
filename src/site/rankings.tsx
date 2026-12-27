@@ -3,16 +3,16 @@ import { ArrowUpDown, ArrowUpRight, ChevronRight, Info, SlidersHorizontal } from
 import { TEAM_POWER_METHODOLOGY } from '../lib/rankings/team-power';
 import { teamRatings } from '../lib/sport/ratings';
 import {
-  impactBoard,
-  impactScores,
+  performanceBoard,
+  performanceScores,
   isRating,
   ratingNames,
   ratingMinimum,
   teamMinimum,
-  type ImpactResult,
+  type PerformanceResult,
   type RatingKey,
-} from '../lib/sport/impact';
-import { signed } from './impact';
+} from '../lib/sport/performance';
+import { signed } from './performance';
 import { elapsed } from '../lib/sport/game';
 import { editionTitle, isResult, shortTeam } from '../lib/sport/data';
 import { matchUrl } from '../lib/sport/routes';
@@ -41,7 +41,12 @@ import { Athlete, Badge, ClubLink, dateOf, Empty, Loading, Pick, Retry, Share, T
 import { useLines, useSite } from './context';
 import { modes, positions, StatsUnavailable, useRoster } from './profiles';
 
-const oldMetrics: Record<string, Metric> = {
+const oldMetrics: Record<string, Metric | RatingKey> = {
+  impact: 'performance',
+  centrepass_impact: 'performance',
+  centrepass_performance: 'performance',
+  attackImpact: 'attackRating',
+  defenceImpact: 'defenceRating',
   goal_attempts: 'attempts',
   goal_accuracy: 'accuracy',
   goal_assists: 'assists',
@@ -137,7 +142,7 @@ function Power() {
   );
 }
 
-type Ranked = Group & { rating?: ImpactResult };
+type Ranked = Group & { rating?: PerformanceResult };
 function RankResults({
   groups,
   heading,
@@ -333,7 +338,7 @@ export function Rankings() {
   const { loading, error, retry, stats, lines } = useLines(view !== 'teams', history);
   const raw = query.get('stat') ?? query.get('metric') ?? '';
   const [selection, choose] = useState<string>(
-    Object.hasOwn(oldMetrics, raw) ? oldMetrics[raw] : raw === 'centrepass_impact' ? 'impact' : raw,
+    Object.hasOwn(oldMetrics, raw) ? oldMetrics[raw] : raw,
   );
   const [mode, setMode] = useState<Mode>(
     parseMode(query.get('mode') ?? query.get('aggregation'), raw === 'shooting_volume' ? 'per60' : 'total'),
@@ -352,21 +357,21 @@ export function Rankings() {
   );
   const metric = metrics.find((k) => k === selection) ?? 'goals';
   const rating = isRating(selection) && player && !records && stats ? selection : null;
-  const impact = rating !== null;
+  const hasRating = rating !== null;
   const adjusted = rating === 'adjusted';
   const hasAdjusted = players.some((p) => p.adjusted != null);
-  const ascending = order === 'asc' || (!order && !impact && !records && lowerBetter.includes(metric));
-  const accuracy = !impact && ['accuracy', 'twoAccuracy', 'oneAccuracy'].includes(metric);
+  const ascending = order === 'asc' || (!order && !hasRating && !records && lowerBetter.includes(metric));
+  const accuracy = !hasRating && ['accuracy', 'twoAccuracy', 'oneAccuracy'].includes(metric);
   const actualMode: Mode =
     single ||
     rates.includes(metric) ||
     ['gainRatio', 'games'].includes(metric) ||
-    impact ||
+    hasRating ||
     ((!player || metric === 'courtTime') && (mode === 'per60' || mode === 'perMinute'))
       ? 'total'
       : mode;
-  const rateMode = !single && !rates.includes(metric) && !['gainRatio', 'games'].includes(metric) && !impact;
-  const cutoff = adjusted ? teamMinimum : impact || actualMode === 'per60' ? ratingMinimum : 0;
+  const rateMode = !single && !rates.includes(metric) && !['gainRatio', 'games'].includes(metric) && !hasRating;
+  const cutoff = adjusted ? teamMinimum : hasRating || actualMode === 'per60' ? ratingMinimum : 0;
   const min = player ? Math.max(cutoff, minutes) : 0;
   const field = rating ?? metric;
   const heading = rating
@@ -383,12 +388,12 @@ export function Rankings() {
   );
   const base = useMemo(() => buildRows(d, editionIds, lines, subject), [d, editionIds, lines, subject]);
   const board = useMemo(
-    () => (impact ? impactBoard(players, base, adjusted ? 0 : last) : new Map<string, ImpactResult>()),
-    [players, base, impact, adjusted, last],
+    () => (hasRating ? performanceBoard(players, base, adjusted ? 0 : last) : new Map<string, PerformanceResult>()),
+    [players, base, hasRating, adjusted, last],
   );
   function computeGroups(): Ranked[] {
     if (loading || view === 'teams') return [];
-    if (rating) return impactScores(board, rating, team, role, min, ascending);
+    if (rating) return performanceScores(board, rating, team, role, min, ascending);
     const bibs = new Map(d.players.map((p) => [p.id + '|' + p.edition, p.position]));
     const rows = base.filter(
       (r) =>
@@ -499,9 +504,9 @@ export function Rankings() {
                 label="Statistic"
                 items={[
                   ...(!records && player && stats
-                    ? Object.entries(ratingNames).filter(
-                        ([id]) => id !== 'adjusted' || hasAdjusted || adjusted,
-                      )
+                    ? Object.entries(ratingNames)
+                        .filter(([id]) => id !== 'adjusted' || hasAdjusted || adjusted)
+                        .map(([id, name]) => [id, id === 'performance' ? 'Performance' : name] as const)
                     : []),
                   ...metrics.map((k) => [k, labels[k]] as const),
                 ]}
@@ -570,12 +575,12 @@ export function Rankings() {
               </h2>
               <Share path={link(v.page, e) + '?' + share.toString()} />
             </div>
-            {impact && (
+            {hasRating && (
               <p className="rating-context">
                 {adjusted
                   ? 'Experimental · Estimated points per 60 after accounting for clubs, teammates and opponents. Minimum 120 minutes in three matches.'
                   : '50 is the benchmark for time in each position. Short appearances carry less weight. Minimum 30 verified minutes.'}{' '}
-                <a className="text-link" href="/about#impact">
+                <a className="text-link" href="/about#performance">
                   How it works
                 </a>
               </p>
@@ -616,14 +621,14 @@ export function Rankings() {
                 <div className="method-note">
                   <Info size={18} />
                   <p>
-                    {impact
+                    {hasRating
                       ? 'Court time is shown in minutes and seconds. Only appearances with verified court intervals count.'
                       : metricNotes[metric]}{' '}
                     {records && groups.length > 50 ? 'Showing the first 50 results. ' : ''}
                     {cross
                       ? 'Only covered matches with this statistic are included. A player’s team is from their most recent included match.'
                       : 'Completed matches in ' + editionTitle(e) + ' only.'}{' '}
-                    <a className="text-link" href={impact || needsCourt(metric) ? '/about#impact' : '/about'}>
+                    <a className="text-link" href={hasRating || needsCourt(metric) ? '/about#performance' : '/about'}>
                       How stats work
                     </a>
                   </p>

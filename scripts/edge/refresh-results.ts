@@ -1,4 +1,4 @@
-import { compileImpact, type StartingBibs } from './impact-archive';
+import { compileCourt, type StartingBibs } from './court-archive';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -155,7 +155,7 @@ async function refresh() {
       ],
     );
     const pack: ReportIndex = { ...config, games, athletes };
-    const { court, adjusted, excluded } = compileImpact(pack, timelines, starts);
+    const { court, adjusted, excluded } = compileCourt(pack, timelines, starts);
     if (Object.keys(excluded).length) console.warn('No court metrics for', excluded);
     indexes.push({ ...pack, court, adjusted });
     if (Object.keys(lines).length) {

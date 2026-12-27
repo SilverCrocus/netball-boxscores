@@ -3,7 +3,7 @@ import type { ProviderTimeline, ReportIndex } from '../../src/lib/sport/provider
 import { seasonEstimate, type Game } from './lineup-model';
 
 export type StartingBibs = Record<number, NonNullable<ProviderTimeline['starters']>>;
-export function compileImpact(
+export function compileCourt(
   pack: ReportIndex,
   reports: Record<number, ProviderTimeline>,
   starts: StartingBibs,

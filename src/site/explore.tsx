@@ -10,11 +10,11 @@ import type {
 } from '../lib/sport/questions';
 import { labels, description, metricNotes, show, type Metric } from '../lib/sport/metrics';
 import { editionTitle, shortTeam, type Edition } from '../lib/sport/data';
-import { ratingNames } from '../lib/sport/impact';
+import { ratingNames } from '../lib/sport/performance';
 import { bibs } from '../lib/sport/court';
 import { elapsed } from '../lib/sport/game';
-import { signed } from './impact';
-import { ImpactMethod } from './about';
+import { signed } from './performance';
+import { PerformanceMethod } from './about';
 import { href, matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { useSite } from './context';
 import { fetchJson } from './context';
@@ -45,7 +45,7 @@ export const ideas = (e: Edition) =>
       : [
           'Who scored the most goals this season?',
           'Grace Nweke stats',
-          'Who has the highest CentrePass Impact?',
+          'Who has the highest CentrePass Performance?',
           'How many times did Grace Nweke score over 50 goals?',
           'Who had the longest winning streak?',
           'Most points in the Power Five',
@@ -696,7 +696,7 @@ function RatingSummary({ answer }: { answer: Extract<Answer, { type: 'ratings' }
       </ol>
       <p className="caption">
         {answer.note} Court time is in minutes and seconds.{' '}
-        <a className="text-link" href="/about#impact">
+        <a className="text-link" href="/about#performance">
           How it works
         </a>
       </p>
@@ -762,7 +762,7 @@ export function Explore() {
             )}
             {result.type === 'method' ? (
               <div className="stack about">
-                <ImpactMethod question />
+                <PerformanceMethod question />
               </div>
             ) : result.type === 'ratings' ? (
               <RatingSummary answer={result} />

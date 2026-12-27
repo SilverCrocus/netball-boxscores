@@ -1,6 +1,6 @@
 import { solve, square } from '../../src/lib/sport/fit';
 import { sumTimes, type Replay } from '../../src/lib/sport/court';
-import { teamMinimum, teamGames } from '../../src/lib/sport/impact';
+import { teamMinimum, teamGames } from '../../src/lib/sport/performance';
 import type { ProviderMatch } from '../../src/lib/sport/provider';
 
 export type Game = { game: ProviderMatch; replay: Replay };

@@ -2,14 +2,14 @@ import { type Directory, type Edition, type WireLine } from './data';
 import { sumTimes } from './court';
 import { elapsed } from './game';
 import {
-  impactBoard,
-  impactScores,
+  performanceBoard,
+  performanceScores,
   ratingMinimum,
   ratingNames,
   teamMinimum,
   teamGames,
   type RatingKey,
-} from './impact';
+} from './performance';
 import { buildRows } from './metrics';
 import type { Help } from './questions';
 
@@ -19,9 +19,14 @@ export function ratingIntent(q: string): RatingKey | undefined {
     /\b(?:plus ?minus|rapm|apm|on court (?:margin|point differential))\b/.test(q)
   )
     return 'adjusted';
-  if (/\b(?:attack|attacking|offensive|offen[cs]e) (?:impact|ratings?)\b/.test(q)) return 'attackImpact';
-  if (/\b(?:defen[cs]e|defensive) (?:impact|ratings?)\b/.test(q)) return 'defenceImpact';
-  if (/\b(?:impact|centre ?pass rating|player ratings?)\b/.test(q)) return 'impact';
+  if (/\b(?:attack|attacking|offensive|offen[cs]e) (?:performance|ratings?)\b/.test(q)) return 'attackRating';
+  if (/\b(?:defen[cs]e|defensive) (?:performance|ratings?)\b/.test(q)) return 'defenceRating';
+  if (
+    /\b(?:(?:(?:centre|center) ?pass|cp) (?:performance|ratings?)|performance (?:ratings?|score)|player ratings?)\b/.test(
+      q,
+    )
+  )
+    return 'performance';
 }
 export type RatingPlan = {
   type: 'rating-plan';
@@ -59,12 +64,29 @@ export type RatingAnswer = {
 };
 
 const ideas = [
-  'Highest CentrePass Impact in SSN 2026',
+  'Highest CentrePass Performance in SSN 2026',
   'Best defence rating in SSN 2026',
   'Grace Nweke plus-minus',
 ];
 export function noRating(title: string, message: string, options = ideas): Help {
   return { type: 'help', code: 'coverage', title, message, options };
+}
+
+// Do not let a question about a replacement fall through to a player stat or AI hint.
+export function impactQuestion(q: string, original: string): Help | undefined {
+  if (
+    !/\b(?:impact|wins? (?:added|above replacement)|(?:value|points?|goals?) (?:over|above) replacement|replacement (?:value|rating)|(?:would|could|might) .+ without|(?:would|could) .+ (?:replaced|taken off|didn t play))\b/.test(
+      q,
+    )
+  )
+    return;
+  const renamed = original.replace(/\b(?:cent(?:re|er) ?pass|cp) impact\b/gi, 'CentrePass Performance');
+  const example = renamed !== original && !/impact/i.test(renamed) ? renamed : ideas[0];
+  return noRating(
+    'CentrePass Impact is in testing',
+    'We’re testing how much a club’s scoring margin would change if a teammate covered a player’s minutes. The individual rating previously called Impact is now CentrePass Performance. Its scores are unchanged.',
+    [example, 'How does CentrePass Performance work?', 'Best adjusted plus-minus in SSN 2026'],
+  );
 }
 export function ratingAnswer(d: Directory, plan: RatingPlan, lines: WireLine[]): RatingAnswer | Help {
   const { metric, edition, team, position, ascending, last, people, scope } = plan;
@@ -73,16 +95,16 @@ export function ratingAnswer(d: Directory, plan: RatingPlan, lines: WireLine[]):
   if (adjusted && !roster.some((p) => p.adjusted != null))
     return noRating(
       'No adjusted estimates for this competition',
-      'Adjusted plus-minus needs a completed league with enough verified lineups. Try raw plus-minus or CentrePass Impact instead.',
+      'Adjusted plus-minus needs a completed league with enough verified lineups. Try raw plus-minus or CentrePass Performance instead.',
     );
   if (!d.matches.some((m) => m.edition === edition.id && m.caps.PLUS_MINUS === 'AVAILABLE'))
     return noRating(
       'No verified court time',
       'This competition has no verified match intervals for a rating.',
     );
-  const board = impactBoard(roster, buildRows(d, [edition.id], lines, 'player'), last);
+  const board = performanceBoard(roster, buildRows(d, [edition.id], lines, 'player'), last);
   const minimum = adjusted ? teamMinimum : ratingMinimum;
-  const ranked = impactScores(board, metric, team ?? '', position ?? '', minimum, ascending);
+  const ranked = performanceScores(board, metric, team ?? '', position ?? '', minimum, ascending);
   const selected = people.length > 0;
   const missing = people.find((p) => !ranked.some((g) => g.id === p));
   const rule = adjusted

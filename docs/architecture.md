@@ -23,7 +23,7 @@ Browser
 - [Routes](../src/lib/sport/routes.ts) resolve the series and edition before a deep link. A match selects its own edition. Changing season retains a player or team when the target roster supports it. The default is the most recent Super Netball season that has started.
 - Scores, draws, medal rounds and pool tables, profiles, rankings, records, comparisons, match reports and replays share the components in [src/site](../src/site/). A calendar download includes a 30-minute reminder. Account reminders are saved selections. The service sends no reminder email.
 
-- [CentrePass Impact](impact.md) uses full-match, verified time by position for player ratings. The online app calculates the same benchmark for profiles, search, comparisons and rankings. The experimental adjusted plus-minus fit runs offline on the completed league archive.
+- [CentrePass Performance](player-performance.md) uses full-match, verified time by position for player ratings. The online app calculates the same benchmark for profiles, search, comparisons and rankings. The experimental adjusted plus-minus fit runs offline on the completed league archive.
 
 ## Publication and provenance
 

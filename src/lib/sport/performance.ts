@@ -3,7 +3,7 @@ import { isResult, type Player } from './data';
 import { dot, solve, square } from './fit';
 import { courtRateMinimum, rankRows, type StatRow } from './metrics';
 
-export const impactVersion = 'centrepass-impact.v2';
+export const performanceVersion = 'centrepass-performance.v2';
 export const ratingMinimum = courtRateMinimum;
 // In the 2025 split-season check, 240 minutes gave the smallest
 // future-minute-weighted RMSE among the tested whole-match priors.
@@ -11,11 +11,11 @@ export const priorMinutes = 240;
 export const teamMinimum = 120;
 export const teamGames = 3;
 export const ratingWeight = (minutes: number) => minutes / (minutes + priorMinutes);
-export type RatingKey = 'impact' | 'attackImpact' | 'defenceImpact' | 'adjusted';
+export type RatingKey = 'performance' | 'attackRating' | 'defenceRating' | 'adjusted';
 export const ratingNames: Record<RatingKey, string> = {
-  impact: 'CentrePass Impact',
-  attackImpact: 'Attack rating',
-  defenceImpact: 'Defence rating',
+  performance: 'CentrePass Performance',
+  attackRating: 'Attack rating',
+  defenceRating: 'Defence rating',
   adjusted: 'Adjusted plus-minus',
 };
 export const isRating = (k: string): k is RatingKey => Object.hasOwn(ratingNames, k);
@@ -66,7 +66,7 @@ export function actions(v: Partial<Record<ActionField, number | null>>) {
   ];
 }
 
-// Reproduce with npm run impact:validate. Fitted to on-court margins in
+// Reproduce with npm run performance:validate. Fitted to on-court margins in
 // regulation quarters in 2025 only. These coefficients are associations.
 export const actionWeights = [
   0.66839, 0.327317, 0.775194, 0.059439, 0.020848, 0.709026, 0.803938, 0.275229, 0.533749, 0.355342,
@@ -80,7 +80,7 @@ export function actionValues(x: number[], seconds: number[]) {
   const overall = dot(x, actionWeights);
   return [attack, overall - attack, overall];
 }
-export type ImpactResult = {
+export type PerformanceResult = {
   id: string;
   position: Bib;
   seconds: number[];
@@ -90,16 +90,16 @@ export type ImpactResult = {
   raw: number;
   weight: number;
   gap: number | null;
-  impact: number | null;
-  attackImpact: number | null;
-  defenceImpact: number | null;
+  performance: number | null;
+  attackRating: number | null;
+  defenceRating: number | null;
   adjusted: number | null;
   rank: number | null;
   eligible: number;
   rows: StatRow[];
 };
 type Sample = {
-  result: ImpactResult;
+  result: PerformanceResult;
   values: number[];
   shares: number[];
 };
@@ -151,9 +151,9 @@ function collect(player: Player, rows: StatRow[], last: number): Sample | undefi
       raw,
       weight: ratingWeight(minutes),
       gap: null,
-      impact: null,
-      attackImpact: null,
-      defenceImpact: null,
+      performance: null,
+      attackRating: null,
+      defenceRating: null,
       adjusted,
       rank: null,
       eligible: 0,
@@ -169,9 +169,9 @@ const clamp = (z: number) => Math.max(-3, Math.min(3, z));
 // Regress each player's per-60 rate on the fraction of time spent in
 // each bib. Minutes weight both the baseline and the spread. Players
 // below the publication floor do not set either benchmark.
-export function impactBoard(players: Player[], rows: StatRow[], last = 0) {
+export function performanceBoard(players: Player[], rows: StatRow[], last = 0) {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const board = new Map<string, ImpactResult>();
+  const board = new Map<string, PerformanceResult>();
   const samples: Sample[] = [];
   for (const group of rankRows(rows, 'games', { last })) {
     const player = byId.get(group.id);
@@ -193,7 +193,7 @@ export function impactBoard(players: Player[], rows: StatRow[], last = 0) {
   // One minute of the observed role mean keeps a singular fit finite
   // in short international series where two bibs may always rotate.
   for (let i = 0; i < bibs.length; i++) system[i][i] += 1;
-  const keys = ['attackImpact', 'defenceImpact', 'impact'] as const;
+  const keys = ['attackRating', 'defenceRating', 'performance'] as const;
   for (const [k, key] of keys.entries()) {
     const rhs = blankTimes();
     for (const { shares, result, values } of samples)
@@ -215,13 +215,13 @@ export function impactBoard(players: Player[], rows: StatRow[], last = 0) {
     const spread = variance.map((v, i) => Math.max(1, v / Math.max(1, exposure[i])));
     for (const [i, { shares, result }] of samples.entries()) {
       const z = clamp(deltas[i] / Math.sqrt(dot(shares, spread)));
-      if (key === 'impact') result.gap = 10 * z;
+      if (key === 'performance') result.gap = 10 * z;
       result[key] = round(50 + 10 * result.weight * z);
     }
   }
-  const order = samples.map((s) => s.result).sort((a, b) => b.impact! - a.impact!);
+  const order = samples.map((s) => s.result).sort((a, b) => b.performance! - a.performance!);
   for (const [i, result] of order.entries()) {
-    result.rank = i && result.impact === order[i - 1].impact ? order[i - 1].rank : i + 1;
+    result.rank = i && result.performance === order[i - 1].performance ? order[i - 1].rank : i + 1;
     result.eligible = order.length;
   }
   return board;
@@ -229,15 +229,16 @@ export function impactBoard(players: Player[], rows: StatRow[], last = 0) {
 
 // Filters narrow the display after calculating the same edition-wide
 // benchmarks used on player pages. Each competition has its own cohort.
-export function impactScores(
-  board: Map<string, ImpactResult>,
+export function performanceScores(
+  board: Map<string, PerformanceResult>,
   key: RatingKey,
   team: string,
   role: string,
   min: number,
   ascending: boolean,
 ) {
-  const result: { id: string; rows: StatRow[]; result: number; rank: number; rating: ImpactResult }[] = [];
+  const result: { id: string; rows: StatRow[]; result: number; rank: number; rating: PerformanceResult }[] =
+    [];
   for (const rating of board.values()) {
     const score = rating[key];
     if (
