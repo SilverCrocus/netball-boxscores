@@ -139,74 +139,7 @@ export function About() {
           </div>
         </dl>
       </section>
-      <section className="card" id="impact">
-        <h2>CentrePass Impact</h2>
-        <p>
-          How did a player perform for the positions they played? The benchmark is 50. A higher score means
-          stronger recorded contributions for that mix of positions in the same competition.
-        </p>
-        <dl className="definitions">
-          <div>
-            <dt>Time on court</dt>
-            <dd>
-              We follow starting bibs, substitutions and position switches to the second, including extra
-              time. If lineups, times or scoring disagree, the whole match drops out of these calculations.
-              Official box scores still show rounded minutes.
-            </dd>
-          </div>
-          <div>
-            <dt>Short appearances</dt>
-            <dd>
-              Players need {ratingMinimum} verified minutes to enter the rankings or set the benchmark. We
-              multiply each player’s difference from 50 by minutes ÷ (minutes + {priorMinutes}). At 30
-              minutes, about 11% of the difference counts. At 60 minutes, 20% counts. At {priorMinutes}{' '}
-              minutes, half counts.
-            </dd>
-          </div>
-          <div>
-            <dt>Attack and defence</dt>
-            <dd>
-              Attack credits points, assists, other feeds and centre pass receives. Misses and turnovers
-              reduce it. Defence credits gains and pickups and deducts penalties. Rebounds are split by
-              shooting and non-shooting time. We count an intercept within gains and a Super Shot as two
-              points. Zero attempts carry no shooting accuracy penalty.
-            </dd>
-          </div>
-          <div>
-            <dt>Overall rating</dt>
-            <dd>
-              We combine the weighted actions before comparing a player’s per-60 rate with the rates expected
-              for their time in all seven positions. The comparison is weighted by court time. Each rating is
-              capped at three standard deviations either side of the benchmark before the minutes adjustment.
-            </dd>
-          </div>
-          <div>
-            <dt>Raw plus-minus</dt>
-            <dd>
-              Team points scored minus points conceded while on court. A five-minute spell in which the
-              opponents score eight unanswered points gives −8. It stays −8 in the match log and never goes
-              into the individual rating.
-            </dd>
-          </div>
-          <div>
-            <dt>Adjusted plus-minus</dt>
-            <dd>
-              This experimental estimate measures the scoring margin associated with a player per 60 minutes,
-              accounting for clubs, teammates, opponents and home court. Short spells carry less weight.
-              Players need 120 verified minutes in at least three matches of a completed league with at least
-              20 verified games and four clubs. Lineups that rarely change make individual contributions hard
-              to separate.
-            </dd>
-          </div>
-        </dl>
-        <p>
-          Version 2 uses action weights fitted to 2025 Super Netball quarters and checked against 2026. We
-          chose {priorMinutes} minutes by comparing earlier ratings with later individual performances in
-          2025. The same weights apply to shorter series, where there is less evidence. Neither plus-minus
-          figure changes the individual rating. Off-ball work can go unrecorded. Ratings describe past
-          performances and cannot tell us what would have happened if someone else had played.
-        </p>
-      </section>
+      <ImpactMethod />
       <section className="card">
         <h2>How answers work</h2>
         <p>
@@ -247,5 +180,78 @@ export function About() {
         </p>
       </section>
     </div>
+  );
+}
+
+export function ImpactMethod({ question = false }: { question?: boolean }) {
+  return (
+    <section className="card impact-guide" id="impact" tabIndex={-1}>
+      {question ? <h1>How CentrePass Impact works</h1> : <h2>CentrePass Impact</h2>}
+      <p>
+        How did a player perform for the positions they played? The benchmark is 50. A higher score means
+        stronger recorded contributions for that mix of positions in the same competition.
+      </p>
+      <dl className="definitions">
+        <div>
+          <dt>Time on court</dt>
+          <dd>
+            We follow starting bibs, substitutions and position switches to the second, including extra time.
+            If lineups, times or scoring disagree, the whole match drops out of these calculations. Official
+            box scores still show rounded minutes.
+          </dd>
+        </div>
+        <div>
+          <dt>Short appearances</dt>
+          <dd>
+            Players need {ratingMinimum} verified minutes to enter the rankings or set the benchmark. We
+            multiply each player’s difference from 50 by minutes ÷ (minutes + {priorMinutes}). At 30 minutes,
+            about 11% of the difference counts. At 60 minutes, 20% counts. At {priorMinutes} minutes, half
+            counts.
+          </dd>
+        </div>
+        <div>
+          <dt>Attack and defence</dt>
+          <dd>
+            Attack credits points, assists, other feeds and centre pass receives. Misses and turnovers reduce
+            it. Defence credits gains and pickups and deducts penalties. Rebounds are split by shooting and
+            non-shooting time. We count an intercept within gains and a Super Shot as two points. Zero
+            attempts carry no shooting accuracy penalty.
+          </dd>
+        </div>
+        <div>
+          <dt>Overall rating</dt>
+          <dd>
+            We combine the weighted actions before comparing a player’s per-60 rate with the rates expected
+            for their time in all seven positions. The comparison is weighted by court time. Each rating is
+            capped at three standard deviations either side of the benchmark before the minutes adjustment.
+          </dd>
+        </div>
+        <div>
+          <dt>Raw plus-minus</dt>
+          <dd>
+            Team points scored minus points conceded while on court. A five-minute spell in which the
+            opponents score eight unanswered points gives −8. It stays −8 in the match log and never goes into
+            the individual rating.
+          </dd>
+        </div>
+        <div>
+          <dt>Adjusted plus-minus</dt>
+          <dd>
+            This experimental estimate measures the scoring margin associated with a player per 60 minutes,
+            accounting for clubs, teammates, opponents and home court. Short spells carry less weight. Players
+            need 120 verified minutes in at least three matches of a completed league with at least 20
+            verified games and four clubs. Lineups that rarely change make individual contributions hard to
+            separate.
+          </dd>
+        </div>
+      </dl>
+      <p>
+        Version 2 uses action weights fitted to 2025 Super Netball quarters and checked against 2026. We chose{' '}
+        {priorMinutes} minutes by comparing earlier ratings with later individual performances in 2025. The
+        same weights apply to shorter series, where there is less evidence. Neither plus-minus figure changes
+        the individual rating. Off-ball work can go unrecorded. Ratings describe past performances and cannot
+        tell us what would have happened if someone else had played.
+      </p>
+    </section>
   );
 }

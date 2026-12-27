@@ -29,6 +29,8 @@ import {
   show,
   total,
   verifiedSeconds,
+  atPosition,
+  needsCourt,
   type Group,
   type Metric,
   type Mode,
@@ -177,9 +179,11 @@ function RankResults({
     percent && field !== 'possession' && field !== 'winRate' && field !== 'shootingGap'
       ? 'Made / attempts'
       : player
-        ? isRating(field) || field === 'plusMinus'
-          ? 'Court time'
-          : 'Minutes'
+        ? field === 'courtTime'
+          ? 'Official min'
+          : isRating(field) || field === 'plusMinus'
+            ? 'Court time'
+            : 'Minutes'
         : 'Wins';
   return (
     <>
@@ -358,14 +362,18 @@ export function Rankings() {
     rates.includes(metric) ||
     ['gainRatio', 'games'].includes(metric) ||
     impact ||
-    (!player && mode === 'per60')
+    ((!player || metric === 'courtTime') && (mode === 'per60' || mode === 'perMinute'))
       ? 'total'
       : mode;
   const rateMode = !single && !rates.includes(metric) && !['gainRatio', 'games'].includes(metric) && !impact;
   const cutoff = adjusted ? teamMinimum : impact || actualMode === 'per60' ? ratingMinimum : 0;
   const min = player ? Math.max(cutoff, minutes) : 0;
   const field = rating ?? metric;
-  const heading = rating ? ratingNames[rating] : description(metric, actualMode);
+  const heading = rating
+    ? ratingNames[rating]
+    : metric === 'courtTime' && role
+      ? 'Time at ' + role + (actualMode === 'average' ? ' per match' : '')
+      : description(metric, actualMode);
   const editionIds = useMemo(
     () =>
       d.editions
@@ -387,7 +395,7 @@ export function Rankings() {
         (scope !== 'FINALS' ||
           r.match.final ||
           ['SEMI_FINALS', 'MEDAL_MATCHES'].includes(r.match.phase ?? '')) &&
-        (!role || !player || bibs.get(r.id + '|' + r.match.edition) === role) &&
+        (!role || !player || metric === 'courtTime' || bibs.get(r.id + '|' + r.match.edition) === role) &&
         (!team || !player || r.team === team) &&
         (r.values[metric] != null || !resultMetrics.includes(metric) || !cross || metric === 'winRate'),
     );
@@ -399,12 +407,12 @@ export function Rankings() {
               row.values.attempts != null),
         )
       : rows;
-    return rankRows(sampled, metric, {
+    return rankRows(metric === 'courtTime' && role ? atPosition(sampled, role) : sampled, metric, {
       mode: actualMode,
       ascending,
       last: records ? 0 : last,
       single,
-      minimumMinutes: min,
+      minimumMinutes: metric === 'courtTime' && role ? Math.max(min, 1 / 60) : min,
       minimumAttempts: accuracy ? attempts : 0,
     });
   }
@@ -452,7 +460,8 @@ export function Rankings() {
           onChange={(option) => {
             setView(option);
             setOrder('');
-            if (isRating(selection) || selection === 'plusMinus') choose('goals');
+            if (isRating(selection) || selection === 'plusMinus' || selection === 'courtTime')
+              choose('goals');
           }}
         />
       </div>
@@ -504,7 +513,7 @@ export function Rankings() {
               {rateMode && (
                 <Pick
                   label="Calculation"
-                  items={player ? modes : modes.slice(0, 2)}
+                  items={player && metric !== 'courtTime' ? modes : modes.slice(0, 2)}
                   value={actualMode}
                   select={setMode}
                 />
@@ -614,10 +623,7 @@ export function Rankings() {
                     {cross
                       ? 'Only covered matches with this statistic are included. A player’s team is from their most recent included match.'
                       : 'Completed matches in ' + editionTitle(e) + ' only.'}{' '}
-                    <a
-                      className="text-link"
-                      href={impact || metric === 'plusMinus' ? '/about#impact' : '/about'}
-                    >
+                    <a className="text-link" href={impact || needsCourt(metric) ? '/about#impact' : '/about'}>
                       How stats work
                     </a>
                   </p>

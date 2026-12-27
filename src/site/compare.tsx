@@ -241,7 +241,10 @@ function CompareValues({
           ]),
         ]);
   const columns = metrics.filter(
-    (k) => available.includes(k) && (total(left, k) !== null || total(right, k) !== null),
+    (k) =>
+      (k !== 'courtTime' || (mode !== 'per60' && mode !== 'perMinute')) &&
+      available.includes(k) &&
+      (total(left, k) !== null || total(right, k) !== null),
   );
   const all = useMemo(() => candidates.flatMap((g) => g.rows), [candidates]);
   const useImpact = view === 'impact' && supportsImpact;

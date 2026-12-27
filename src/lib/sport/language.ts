@@ -51,7 +51,9 @@ const vocabulary: Partial<Record<Metric, string>> = {
   secondPhase: 'second phase receives|second phase receptions',
   interceptsThrown: 'intercepts thrown|interceptions thrown|intercept passes|intercept pass thrown',
   misses: 'miss|missed|misses|missed goals|goal misses|shots missed|shots did they miss|missed attempts',
-  minutes: 'minutes played|minute|mins|time on court|court time',
+  minutes: 'minutes played|minute|mins|official minutes',
+  courtTime:
+    'time on court|court time|actual playing time|actual minutes|verified minutes|minutes on court|time played on court|minutes and seconds|time in each position|time by position',
   quarters: 'quarters played',
   feedAttempts: 'feeds with attempts|feed with attempt|feeds with attempt|feeds to attempts',
   defence: 'defensive actions|defensive activity|defence rating',

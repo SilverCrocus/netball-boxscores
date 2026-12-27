@@ -1,10 +1,10 @@
 import { bibs, blankTimes, primaryBib, sumTimes, type Bib } from './court';
 import { isResult, type Player } from './data';
 import { dot, solve, square } from './fit';
-import { rankRows, type StatRow } from './metrics';
+import { courtRateMinimum, rankRows, type StatRow } from './metrics';
 
 export const impactVersion = 'centrepass-impact.v2';
-export const ratingMinimum = 30;
+export const ratingMinimum = courtRateMinimum;
 // In the 2025 split-season check, 240 minutes gave the smallest
 // future-minute-weighted RMSE among the tested whole-match priors.
 export const priorMinutes = 240;

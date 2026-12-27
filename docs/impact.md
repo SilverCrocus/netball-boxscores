@@ -9,7 +9,9 @@ The [live method](https://www.centrepass.io/about#impact) describes the player r
 | Raw plus-minus | Team points scored minus points conceded during the player’s time on court | Any verified appearance |
 | Adjusted plus-minus | Experimental association with team margin, in points per 60 | 120 verified minutes in at least three matches of a completed league with 20 verified matches and four clubs |
 
-A five-minute spell at −8 contributes exactly −8 to raw plus-minus. Both plus-minus figures stay outside the individual rating. Short appearances still supply the actions and court time that were recorded. The player gets no rating from that appearance alone.
+A five-minute spell at −8 contributes exactly −8 to raw plus-minus. Both plus-minus figures stay outside the individual rating. Short appearances still supply the actions and court time that were recorded. The player gets no rating from that appearance alone. Raw per-minute and per-60 plus-minus rates are withheld until the selected window contains at least 30 verified minutes.
+
+Ask for “Alice Teague-Neeld time by position” or “How many minutes did Alice Teague-Neeld play at GA?” to query elapsed time. “Official minutes” requests the rounded box-score measure. The internal `courtTime` measure counts seconds. The interface displays minutes and seconds. A zero in one position is a verified absence from that position. A missing interval has no value.
 
 ## Which minutes count
 

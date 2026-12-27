@@ -174,8 +174,10 @@ async function check(browser: Browser, mobile: boolean) {
     assert.match(await result.innerText(), /577:06 played · 12 of 13 matches/);
     await click(result.getByRole('link'));
     const impact = main.getByRole('region', { name: 'CentrePass Impact' });
-    await impact.getByText('58.40', { exact: true }).waitFor();
+    await impact.locator('.primary-score').getByText('58.40', { exact: true }).waitFor();
     assert.match(await impact.innerText(), /-0\.17/);
+    await click(impact.locator('summary'));
+    await impact.locator('details').getByText('58.40', { exact: true }).waitFor();
     await click(impact.getByRole('link', { name: 'Rankings' }));
     await main
       .locator('.leaders-table tr')

@@ -241,7 +241,10 @@ describe('Minute-weighted individual impact', () => {
     expect(value([missing], 'plusMinus')).toBeNull();
     expect(value([rows[2]], 'plusMinus')).toBe(0);
     expect(value(rows, 'plusMinus', 'average')).toBe(-1.5);
-    expect(value(rows, 'plusMinus', 'per60')).toBeCloseTo((-3 * 3600) / 785);
+    expect(value(rows, 'plusMinus', 'per60')).toBeNull();
+    expect(value(rows, 'plusMinus', 'perMinute')).toBeNull();
+    const longer = [...rows, sample('a', 1015, 0, 2, '4')];
+    expect(value(longer, 'plusMinus', 'per60')).toBeCloseTo(-2);
     expect(rankRows(rows, 'plusMinus', { last: 1 })).toEqual([]);
     expect(rankRows(rows, 'plusMinus', { last: 1, single: true })).toEqual([]);
     expect(rankRows(rows, 'plusMinus', { minimumMinutes: 14 })).toEqual([]);

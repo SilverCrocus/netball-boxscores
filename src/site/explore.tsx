@@ -11,8 +11,10 @@ import type {
 import { labels, description, metricNotes, show, type Metric } from '../lib/sport/metrics';
 import { editionTitle, shortTeam, type Edition } from '../lib/sport/data';
 import { ratingNames } from '../lib/sport/impact';
+import { bibs } from '../lib/sport/court';
 import { elapsed } from '../lib/sport/game';
 import { signed } from './impact';
+import { ImpactMethod } from './about';
 import { href, matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { useSite } from './context';
 import { fetchJson } from './context';
@@ -75,6 +77,7 @@ export function Ideas({ options }: { options: string[] }) {
   );
 }
 function figureLabel(k: Metric, answer: StatAnswer) {
+  if (k === 'courtTime' && answer.position) return answer.heading;
   if (k === 'margin' && answer.single) return 'point margin';
   return description(k, answer.mode).replace(/^./, (letter) => letter.toLowerCase());
 }
@@ -103,7 +106,7 @@ export function StatBars({ series, metric }: { series: StatSample[]; metric: Met
             key={i}
             style={{ top: (100 * i) / (ticks.length - 1) + '%' }}
           >
-            <span>{show(n, undefined, 2)}</span>
+            <span>{show(n, metric === 'courtTime' ? 'courtTime' : undefined, 2)}</span>
           </div>
         ))}
         {matches.map((item, i) => {
@@ -389,7 +392,7 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                       <th>#</th>
                       <th>{answer.subject === 'player' ? 'Player' : 'Team'}</th>
                       {!answer.run && k !== 'games' && <th title="Matches">{hasMatch ? 'Date' : 'M'}</th>}
-                      {k === 'plusMinus' && <th>Time</th>}
+                      {k === 'plusMinus' && !answer.metrics.includes('courtTime') && <th>Time</th>}
                       <th>{answer.run ? 'Matches' : labels[k]}</th>
                       {!answer.run &&
                         answer.metrics.slice(1).map((field) => <th key={field}>{labels[field]}</th>)}
@@ -421,7 +424,7 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
                               )}
                             </td>
                           )}
-                          {k === 'plusMinus' && (
+                          {k === 'plusMinus' && !answer.metrics.includes('courtTime') && (
                             <td>{g.courtSeconds == null ? '–' : elapsed(g.courtSeconds)}</td>
                           )}
                           <td className="strong">{show(g.score, answer.run ? undefined : k, 2)}</td>
@@ -437,7 +440,16 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
               </div>
             ) : (
               <dl className="stat-list">
-                {group.courtSeconds != null && (
+                {group.bibSeconds?.map(
+                  (s, i) =>
+                    s > 0 && (
+                      <div key={bibs[i]}>
+                        <dt>Time at {bibs[i]}</dt>
+                        <dd>{elapsed(s)}</dd>
+                      </div>
+                    ),
+                )}
+                {group.courtSeconds != null && !answer.metrics.includes('courtTime') && (
                   <div>
                     <dt>Verified court time</dt>
                     <dd>{elapsed(group.courtSeconds)}</dd>
@@ -748,7 +760,11 @@ export function Explore() {
                 Interpreted as <b>{result.interpretation}</b>. All numbers come from match reports.
               </p>
             )}
-            {result.type === 'ratings' ? (
+            {result.type === 'method' ? (
+              <div className="stack about">
+                <ImpactMethod question />
+              </div>
+            ) : result.type === 'ratings' ? (
               <RatingSummary answer={result} />
             ) : result.type === 'quarters' ? (
               <QuarterSummary answer={result} />

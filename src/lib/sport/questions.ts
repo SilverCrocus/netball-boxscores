@@ -53,6 +53,10 @@ import {
   rates,
   resultMetrics,
   verifiedSeconds,
+  courtRateMinimum,
+  needsCourt,
+  atPosition,
+  byPosition,
   teamOnly,
   value,
   show,
@@ -63,10 +67,12 @@ import {
   type Subject,
 } from './metrics';
 import type { WireLine } from './data';
-import { ratingNames } from './impact';
+import { ratingNames, priorMinutes, teamMinimum, teamGames } from './impact';
+import { bibs } from './court';
+import { elapsed } from './game';
 import { ratingIntent, noRating, type RatingAnswer, type RatingPlan } from './impact-questions';
 
-type HelpCode = 'input' | 'metric' | 'ambiguous' | 'coverage' | 'empty' | 'unknown';
+type HelpCode = 'sample' | 'input' | 'metric' | 'ambiguous' | 'coverage' | 'empty' | 'unknown';
 export type Help = { type: 'help'; code: HelpCode; title: string; message: string; options: string[] };
 type Summary = { editionIds: string[]; scope: string; note?: string };
 export type GameAnswer = Summary & {
@@ -95,6 +101,7 @@ export type StatGroup = {
   games: number;
   courtSeconds?: number;
   sampledGames?: number;
+  bibSeconds?: number[];
   values: StatValue;
   series: StatSample[];
 };
@@ -120,7 +127,8 @@ export type QuarterAnswer = Summary & {
   title: string;
   parts: (StatAnswer | Help)[];
 };
-export type Answer = (Help | GameAnswer | StatAnswer | QuarterAnswer | RatingAnswer) & {
+type Guide = Summary & { type: 'method'; title: string; message: string };
+export type Answer = (Help | GameAnswer | StatAnswer | QuarterAnswer | RatingAnswer | Guide) & {
   interpretation?: string;
 };
 export type Hint = { metric: Metric; mode: Mode; subject: Subject };
@@ -147,7 +155,7 @@ type QuestionPlan = Summary & {
   lookup?: 'appearance' | 'opponent' | 'fixture';
   bySeason?: boolean;
 };
-export type Analysis = RatingPlan | QuestionPlan | GameAnswer | Help;
+export type Analysis = RatingPlan | QuestionPlan | GameAnswer | Help | Guide;
 export const suggestions = ['Most goals in SSN 2026', 'Grace Nweke stats', 'Who won Glasgow 2026?'];
 const help = (code: HelpCode, title: string, message: string, options = suggestions): Help => ({
   type: 'help',
@@ -404,6 +412,36 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     );
   }
   const rating = ratingIntent(q);
+  const directMetrics = parseMetrics(q);
+  const asksAboutRating = rating || directMetrics.includes('plusMinus');
+  if (
+    asksAboutRating &&
+    ((/\b(?:explain|formula|methodology|definition|calculated|calculation|computed|measured|mean|work|works|why does|why is|how do you|how is .* calculated|does .+ count|take into account|count towards)\b/.test(
+      q,
+    ) &&
+      !/\b(?:mean|average) (?:raw )?plus ?minus\b/.test(q)) ||
+      /^(?:what is|what s|whats|how does) (?:the )?(?:(?:centre|center) ?pass )?(?:impact(?: rating)?|(?:adjusted |raw )?plus ?minus)$/.test(
+        q,
+      ))
+  ) {
+    const message =
+      'CentrePass Impact compares actions per 60 with the positions played. A player needs ' +
+      courtRateMinimum +
+      ' verified minutes. The rating starts at 50 and applies minutes ÷ (minutes + ' +
+      priorMinutes +
+      ') to the gap. Raw plus-minus measures team scoring while on court. Adjusted plus-minus needs ' +
+      teamMinimum +
+      ' minutes in ' +
+      teamGames +
+      ' matches. Neither changes the individual rating.';
+    return {
+      type: 'method',
+      title: 'How CentrePass Impact works',
+      message,
+      scope: editionTitle(current),
+      editionIds: [current.id],
+    };
+  }
   const sides = matchTeams(d, q);
   const {
     options: editions,
@@ -467,7 +505,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     const squad = squadFact(d, e, scopeTitle(editions), teams[0], q);
     if (squad) return squad;
   }
-  if (!rating && players.length === 1 && editions.length === 1) {
+  if (!rating && players.length === 1 && editions.length === 1 && !directMetrics.includes('courtTime')) {
     const roster = rosterFact(d, e, scopeTitle(editions), players[0].item, q);
     if (roster) return roster;
   }
@@ -667,6 +705,46 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     )
     .replace(/\bper (?:minute|min)\b/g, '');
   let metrics = parseMetrics(metricQuestion);
+  const timedPosition =
+    position && /\b(?:minutes?|time|mins|how long)\b/.test(q) && /\b(?:playing|played|at|as|in)\b/.test(q);
+  if (
+    !segment &&
+    !/\bofficial (?:minutes|time)\b/.test(q) &&
+    (timedPosition ||
+      /\b(?:on court|minutes and seconds|time by position|time in each position|actual court time)\b/.test(
+        q,
+      )) &&
+    /\b(?:minutes?|time|mins|how long)\b/.test(q) &&
+    !/\b(?:at least|minimum|min|last|over|under|per) \d+ (?:minutes?|mins)\b/.test(q) &&
+    metrics.every((k) => ['minutes', 'courtTime', 'games', 'plusMinus'].includes(k))
+  ) {
+    metrics = metrics.includes('plusMinus') ? ['plusMinus', 'courtTime'] : ['courtTime'];
+  }
+  if (segment && metrics.includes('courtTime'))
+    return noRating(
+      'No verified time split',
+      'Ask for verified court time over a full match, or official minutes for this quarter.',
+    );
+  if (
+    metrics.includes('plusMinus') &&
+    metrics.includes('minutes') &&
+    metrics.length === 2 &&
+    mode === 'total'
+  )
+    metrics = ['plusMinus', 'minutes'];
+  if (metrics.includes('courtTime') && (mode === 'per60' || mode === 'perMinute'))
+    return noRating(
+      'Choose a time total or an average',
+      'Ask for total court time or average court time per match.',
+    );
+  if (position && metrics.includes('courtTime') && metrics.length > 1)
+    return noRating(
+      'Choose court time for a single position',
+      'Individual actions and plus-minus are available for the full match only. Ask for time at ' +
+        position +
+        ' separately.',
+    );
+
   if (
     /\b(?:goals?|points?)\b/.test(q) &&
     /\b(?:concede|conceded|allow|allowed|give up|given up)\b/.test(q) &&
@@ -804,6 +882,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   if (
     !players.length &&
     !participants &&
+    !metrics.some((k) => needsCourt(k) || k === 'minutes') &&
     (upcoming ||
       Boolean(finishPlace(q)) ||
       (teams.length === 1 &&
@@ -936,7 +1015,9 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     ) &&
     /\b(?:how many|in total|in all|altogether|league wide|combined|total across)\b/.test(q);
   const explicitPlayer =
-    !!position || /\b(?:players?|shooters?|defenders?|scorers?|goalers?|midcourters?)\b/.test(q);
+    !!position ||
+    (metrics.some(needsCourt) && !/\b(?:which|what) (?:teams?|clubs?)\b/.test(q)) ||
+    /\b(?:players?|shooters?|defenders?|scorers?|goalers?|midcourters?)\b/.test(q);
   const subject: Subject =
     players.length || explicitPlayer
       ? 'player'
@@ -950,6 +1031,12 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
           (!askingPlayers && hint?.subject === 'team')
         ? 'team'
         : 'player';
+  if (subject === 'team' && metrics.some(needsCourt))
+    return help(
+      'input',
+      'Choose a player for court time or plus-minus',
+      'For a team scoring difference, ask for the point margin instead.',
+    );
   if (subject === 'team' && (mode === 'per60' || mode === 'perMinute'))
     return help(
       'input',
@@ -1033,8 +1120,18 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   if (subject === 'player' && selectedTeams.length && !playerIds.length)
     tag.push(selectedTeams.map((id) => name(id).name).join(' & '));
   if (against) tag.push('vs ' + name(against).name);
-  if (position) tag.push(positionWords[position]);
+  if (position)
+    tag.push(
+      metrics[0] === 'courtTime'
+        ? 'Time at ' + positionWords[position].toLowerCase()
+        : positionWords[position],
+    );
   const threshold = thresholdFor(q, metrics);
+  if (threshold?.metric === 'courtTime')
+    return noRating(
+      'Use a threshold in official minutes',
+      'For time thresholds, ask for official minutes. Verified court time is available as a total or average.',
+    );
   const run =
     runFor(q, threshold) ??
     (threshold &&
@@ -1172,7 +1269,10 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       last,
       first,
       minimumAttempts,
-      minimumMinutes,
+      minimumMinutes:
+        metrics[0] === 'courtTime' && position && !players.length
+          ? Math.max(1 / 60, minimumMinutes ?? 0)
+          : minimumMinutes,
       minimumGames,
       single,
     },
@@ -1249,18 +1349,17 @@ async function answerSelection(
 ): Promise<StatAnswer | GameAnswer | Help> {
   const metric = plan.metrics[0],
     mode = plan.options.mode ?? 'total';
-  const extra: Metric[] =
-    metric === 'plusMinus'
-      ? []
-      : metric === 'accuracy' || metric === 'goals'
-        ? ['goals', 'attempts', 'accuracy', 'points']
-        : metric === 'twos' || metric === 'twoAccuracy'
-          ? ['twos', 'twoAttempts', 'twoAccuracy']
-          : (plan.subject === 'team' && ['wins', 'losses', 'games', 'draws', 'winRate'].includes(metric)) ||
-              metric === 'wins' ||
-              metric === 'losses'
-            ? ['wins', 'losses', 'draws', 'margin']
-            : ['minutes', 'netPoints'];
+  const extra: Metric[] = needsCourt(metric)
+    ? []
+    : metric === 'accuracy' || metric === 'goals'
+      ? ['goals', 'attempts', 'accuracy', 'points']
+      : metric === 'twos' || metric === 'twoAccuracy'
+        ? ['twos', 'twoAttempts', 'twoAccuracy']
+        : (plan.subject === 'team' && ['wins', 'losses', 'games', 'draws', 'winRate'].includes(metric)) ||
+            metric === 'wins' ||
+            metric === 'losses'
+          ? ['wins', 'losses', 'draws', 'margin']
+          : ['minutes', 'netPoints'];
   const keys = [...new Set([...plan.metrics, ...extra, ...(plan.run ? ['games' as const] : [])])];
   const included = new Set(plan.matches.map((m) => m.id));
   const order = new Map([...plan.matches].sort(byDate).map((m, i) => [m.id, i]));
@@ -1293,15 +1392,18 @@ async function answerSelection(
     batches.length === 1
       ? batches[0]
       : batches.flat().sort((a, b) => order.get(a.match.id)! - order.get(b.match.id)!);
-  const rows = joined.filter(
+  const selectionRows = joined.filter(
     (r) =>
       (!plan.teams.length || plan.teams.includes(r.team)) &&
       (!plan.against || r.opponent === plan.against) &&
       (!plan.position ||
+        metric === 'courtTime' ||
         (r.player && roster.get(r.player + '|' + r.match.edition)?.position === plan.position)) &&
       (!plan.outcome || r.outcome === plan.outcome) &&
       (!plan.venueSide || r.match[plan.venueSide as 'home' | 'away'] === r.team),
   );
+  const rows =
+    metric === 'courtTime' && plan.position ? atPosition(selectionRows, plan.position) : selectionRows;
   if (plan.lookup === 'fixture')
     return matchLeaders(d, plan.editionIds, plan.scope, plan.matches, rows, metric, !!plan.options.ascending);
   if (plan.lookup) {
@@ -1360,6 +1462,31 @@ async function answerSelection(
       return true;
     });
   }
+  if (!groups.length && metric === 'plusMinus' && (mode === 'per60' || mode === 'perMinute') && !plan.run) {
+    const full = rankSelection(rows, metric, { ...plan.options, mode: 'total', minimumMinutes: 0 });
+    const only = plan.people.length === 1 && full.length === 1 ? full[0] : undefined;
+    if (only && verifiedSeconds(only.rows) < courtRateMinimum * 60) {
+      const p = roster.get(only.id + '|' + only.rows[0].match.edition)!;
+      return help(
+        'sample',
+        'Too little court time for a rate',
+        p.name +
+          ' recorded ' +
+          show(only.result, 'plusMinus') +
+          ' in ' +
+          elapsed(verifiedSeconds(only.rows)) +
+          ' of verified court time (min:sec). Plus-minus rates need ' +
+          courtRateMinimum +
+          ' minutes.',
+        [p.name + ' plus-minus', p.name + ' court time', 'How does CentrePass Impact work?'],
+      );
+    }
+  }
+  if (!groups.length && needsCourt(metric) && rows.length && rows.every((r) => r.values[metric] == null))
+    return noRating(
+      'Court time unavailable',
+      'The reports in this selection have no verified court intervals. Try official minutes or a different match.',
+    );
   if (!groups.length) {
     if (
       (plan.run || plan.aggregate === 'participants') &&
@@ -1395,7 +1522,7 @@ async function answerSelection(
     Object.fromEntries(keys.map((k) => [k, value(samples, k, rate)]));
   const appearances = new Map<string, number>();
   const appearanceKey = (r: StatRow) => r.id + (plan.bySeason ? '|' + r.match.edition : '');
-  if (metric === 'plusMinus' && !plan.options.single && !plan.run) {
+  if (needsCourt(metric) && !plan.options.single && !plan.run) {
     for (const row of rows) {
       const key = appearanceKey(row);
       appearances.set(key, Math.min(plan.options.last ?? Infinity, (appearances.get(key) ?? 0) + 1));
@@ -1411,6 +1538,10 @@ async function answerSelection(
     games: g.rows.length,
     courtSeconds: metric === 'plusMinus' ? verifiedSeconds(g.rows) : undefined,
     sampledGames: appearances.get(appearanceKey(g.rows[0])),
+    bibSeconds:
+      metric === 'courtTime' && !plan.position && mode === 'total' && !plan.run
+        ? byPosition(g.rows)
+        : undefined,
     values: measures(g.rows, mode),
     series:
       i === 0 || plan.compare || plan.options.single
@@ -1418,11 +1549,14 @@ async function answerSelection(
         : [],
   }));
   const single = Boolean(plan.options.single);
-  const heading = plan.run
-    ? runHeading(metric, plan.run, plan.threshold, plan.unbeaten)
-    : plan.segment?.rankPeriods
-      ? 'Single-quarter ' + labels[metric].toLowerCase()
-      : description(metric, single ? 'best' : mode);
+  const heading =
+    metric === 'courtTime' && plan.position
+      ? 'Time at ' + plan.position + (mode === 'average' ? ' per match' : '')
+      : plan.run
+        ? runHeading(metric, plan.run, plan.threshold, plan.unbeaten)
+        : plan.segment?.rankPeriods
+          ? 'Single-quarter ' + labels[metric].toLowerCase()
+          : description(metric, single ? 'best' : mode);
   const counted = groups.flatMap((g) => g.rows);
   const matches = new Set(counted.map((r) => r.match.id)).size;
   const participantLabel = plan.subject === 'team' ? 'teams' : 'players';
@@ -1523,6 +1657,10 @@ async function answerSelection(
     quarter: plan.quarter,
     note:
       [
+        metric === 'courtTime'
+          ? 'Times show minutes and seconds from verified match intervals.' +
+            (plan.position ? ' Only time at ' + plan.position + ' counts.' : '')
+          : '',
         plan.metrics.includes('plusMinus')
           ? 'Only verified court time counts, shown in minutes and seconds. A short scoring run can change plus-minus quickly.'
           : '',
@@ -1555,6 +1693,7 @@ async function answerSelection(
 }
 
 export function answerText(d: Directory, result: Answer): string {
+  if (result.type === 'method') return result.message;
   if (result.type === 'ratings')
     return result.rows
       .slice(0, result.selected ? 2 : 1)
@@ -1570,7 +1709,7 @@ export function answerText(d: Directory, result: Answer): string {
       .join(' vs ');
   if (result.type === 'quarters')
     return result.parts.map((part, i) => 'Q' + (i + 1) + ' · ' + answerText(d, part)).join(' / ');
-  if (result.type === 'help') return result.title;
+  if (result.type === 'help') return result.code === 'sample' ? result.message : result.title;
   if (result.type === 'games') {
     const names = result.roster
       ?.map((id) => d.players.find((p) => p.id === id && p.edition === result.editionIds[0])?.name)
@@ -1605,6 +1744,12 @@ export function answerText(d: Directory, result: Answer): string {
         ? (name ?? '') + ' (' + d.editions.find((e) => e.id === g.edition)?.season + ')'
         : (name ?? ''),
       show(g.score, result.run ? undefined : result.metrics[0], 2) + ' ' + label,
+      g.bibSeconds
+        ? g.bibSeconds
+            .map((seconds, i) => (seconds ? bibs[i] + ' ' + elapsed(seconds) : ''))
+            .filter(Boolean)
+            .join(' · ')
+        : '',
       g.quarter ? 'Q' + g.quarter : result.run || result.metrics[0] === 'games' ? '' : count,
     ]
       .filter(Boolean)

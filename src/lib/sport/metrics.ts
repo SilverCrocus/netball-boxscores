@@ -8,7 +8,11 @@ import {
   type Field,
   type WireLine,
 } from './data';
-import { sumTimes } from './court';
+import { bibIndex, bibs, sumTimes } from './court';
+import { elapsed } from './game';
+
+export const courtRateMinimum = 30;
+export const needsCourt = (key: Metric) => key === 'plusMinus' || key === 'courtTime';
 
 export const labels = {
   goals: 'Goals',
@@ -34,6 +38,7 @@ export const labels = {
   turnovers: 'Turnovers',
   penalties: 'Penalties',
   minutes: 'Minutes',
+  courtTime: 'Verified court time',
   games: 'Matches',
   wins: 'Wins',
   losses: 'Losses',
@@ -101,7 +106,7 @@ export const teamOnly: Metric[] = [
   'turnoverGap',
   'shootingGap',
 ];
-export const playerOnly: Metric[] = ['minutes', 'quarters', 'plusMinus'];
+export const playerOnly: Metric[] = ['minutes', 'quarters', 'plusMinus', 'courtTime'];
 export const doubles: Metric[] = ['twos', 'twoAttempts', 'twoAccuracy', 'oneAccuracy', 'singles'];
 export const resultMetrics: Metric[] = [
   'goals',
@@ -157,6 +162,7 @@ export function description(k: Metric, mode: Mode = 'total') {
 }
 export function show(n: number | null | undefined, k?: Metric, precision = 1) {
   if (n == null || !Number.isFinite(n)) return '–';
+  if (k === 'courtTime') return elapsed(Math.round(n));
   return (
     (k === 'plusMinus' && n > 0 ? '+' : '') +
     (Math.round(n * 10 ** precision) / 10 ** precision).toLocaleString('en-AU', {
@@ -173,6 +179,7 @@ const sum = (a: (number | null)[]) =>
 const wireColumns = fields.map((key, index) => ({ key, offset: index + 3 }));
 const minuteColumn = 3 + fields.indexOf('minutes');
 const dependencies: Partial<Record<Metric, Field[]>> = {
+  courtTime: ['plusMinus'],
   singles: ['goals', 'twos'],
   accuracy: ['goals', 'attempts'],
   twoAccuracy: ['twos', 'twoAttempts'],
@@ -255,6 +262,8 @@ export function buildRows(
           values.pickups ?? null,
         ]);
     }
+    const bibSeconds = !period && line && values.plusMinus != null ? courtTimes(line) : undefined;
+    if (bibSeconds && (!wanted || wanted.has('courtTime'))) values.courtTime = sumTimes(bibSeconds);
     rows.push({
       match: m,
       team,
@@ -262,7 +271,7 @@ export function buildRows(
       id: player ?? team,
       opponent: home ? m.away : m.home,
       values,
-      bibSeconds: !period && line && values.plusMinus != null ? courtTimes(line) : undefined,
+      bibSeconds,
       outcome: f > a ? 'W' : f === a ? 'D' : 'L',
     });
   }
@@ -300,9 +309,10 @@ export function buildRows(
 export function total(rows: StatRow[], key: Metric): number | null {
   if (!rows.length) return null;
   switch (key) {
+    case 'courtTime':
     case 'plusMinus': {
-      const covered = rows.filter((r) => r.values.plusMinus != null);
-      return covered.length ? covered.reduce((n, r) => n + r.values.plusMinus!, 0) : null;
+      const covered = rows.filter((r) => r.values[key] != null);
+      return covered.length ? covered.reduce((n, r) => n + r.values[key]!, 0) : null;
     }
     case 'accuracy':
       return ratio(total(rows, 'goals'), total(rows, 'attempts'));
@@ -334,14 +344,28 @@ export function total(rows: StatRow[], key: Metric): number | null {
     }
   }
 }
+// Keep genuine zeroes in the appearance window, even when a player
+// spent a full match at another position. Missing intervals stay null.
+export function atPosition(rows: StatRow[], role: string) {
+  const i = bibIndex(role);
+  return rows.map((row) => ({ ...row, values: { ...row.values, courtTime: row.bibSeconds?.[i] ?? null } }));
+}
+export function byPosition(rows: StatRow[]) {
+  return bibs.map((_, i) => rows.reduce((n, r) => n + (r.bibSeconds?.[i] ?? 0), 0));
+}
 export function verifiedSeconds(rows: StatRow[]) {
   return rows.reduce((n, r) => n + (r.bibSeconds ? sumTimes(r.bibSeconds) : 0), 0);
 }
 function exposure(rows: StatRow[], key: Metric) {
+  if (key === 'courtTime') return (total(rows, 'courtTime') ?? 0) / 60;
   return key === 'plusMinus' ? verifiedSeconds(rows) / 60 : total(rows, 'minutes');
 }
 export function value(rows: StatRow[], key: Metric, mode: Mode = 'total'): number | null {
-  if (key === 'plusMinus') rows = rows.filter((r) => r.values.plusMinus != null);
+  if (needsCourt(key)) rows = rows.filter((r) => r.values[key] != null);
+  if (mode === 'per60' || mode === 'perMinute') {
+    if (key === 'courtTime' || (key === 'plusMinus' && verifiedSeconds(rows) < courtRateMinimum * 60))
+      return null;
+  }
   if (mode === 'best') {
     const vals = rows.map((r) => total([r], key)).filter((v) => v !== null);
     return vals.length ? Math.max(...vals) : null;
@@ -393,7 +417,7 @@ export function rankRows(rows: StatRow[], key: Metric, options: ScoreOptions = {
         ? all.slice(-options.last)
         : all.slice(0, options.last)
       : all;
-    const slice = key === 'plusMinus' ? window.filter((r) => r.values.plusMinus != null) : window;
+    const slice = needsCourt(key) ? window.filter((r) => r.values[key] != null) : window;
     if (slice.length < (options.minimumGames ?? 1)) continue;
     if (options.minimumMinutes && (exposure(slice, key) ?? 0) < options.minimumMinutes) continue;
     if (options.minimumAttempts) {
@@ -427,8 +451,10 @@ export const metricNotes: Partial<Record<Metric, string>> = {
   accuracy: 'Goals divided by attempts across the selected matches.',
   twoAccuracy: 'Super Shots made divided by Super Shots attempted.',
   netPoints: 'Champion Data’s player impact rating. It can be negative.',
+  courtTime:
+    'Minutes and seconds reconstructed from each verified appearance. Official box scores round playing time.',
   plusMinus:
-    'Team points scored minus points conceded while on court. Only verified match intervals count. Short runs can swing this number.',
+    'Team points scored minus points conceded while on court. Only verified match intervals count. Per-minute and per-60 rates need 30 verified minutes.',
   attack: 'Goal assists, feeds and centre pass receives added together.',
   defence: 'Gains, intercepts, deflections, rebounds and pickups added together.',
   margin: 'Points scored minus points conceded.',

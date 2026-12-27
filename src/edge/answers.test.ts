@@ -66,6 +66,52 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers());
 
 describe('Court time, impact and team scoring', () => {
+  it.each([
+    'How does CentrePass Impact work?',
+    'How is Centre Pass Impact calculated?',
+    'What is adjusted plus minus?',
+  ])('explains the method for %s', async (q) => {
+    const r = await query(q);
+    expect(r.answer.type).toBe('method');
+    expect(r.text).toContain('240');
+  });
+  it('distinguishes verified clock time from official whole minutes', async () => {
+    const exact = await stat('How long was Mia Lavis on court?');
+    expect(exact.metrics).toEqual(['courtTime']);
+    expect(exact.groups[0].score).toBe(185);
+    expect((await stat('Mia Lavis official minutes')).groups[0].score).toBe(4);
+    const together = await stat('Mia Lavis time on court and plus-minus');
+    expect(together.groups[0].values).toMatchObject({ courtTime: 185, plusMinus: -3 });
+  });
+  it('splits player time by actual position and honours zeroes, totals and windows', async () => {
+    const history = await stat('Alice Teague-Neeld time by position');
+    expect(history.groups[0]).toMatchObject({
+      games: 12,
+      sampledGames: 13,
+      score: 34626,
+      bibSeconds: [0, 308, 34318, 0, 0, 0, 0],
+    });
+    expect((await query('Alice Teague-Neeld time at WA')).text).toContain('571:58');
+    expect((await query('How many minutes did Alice Teague-Neeld play at GA?')).text).toContain('5:08');
+    expect((await stat('Grace Nweke time at GK')).groups[0].score).toBe(0);
+    expect((await stat('Alice Teague-Neeld court time in the last 2 games')).groups[0].score).toBe(7200);
+    const leader = await query('Who played the most minutes at WA in SSN 2026?');
+    expect(leader.text).toContain('Maddie Hay · 752:31');
+    expect((await query('Mia Lavis court time in Q4')).answer.type).toBe('help');
+  });
+  it('protects short plus-minus rates in search while still publishing raw margins', async () => {
+    for (const mode of ['per 60', 'per minute']) {
+      const r = await query('Mia Lavis plus minus ' + mode);
+      expect(r.answer.type).toBe('help');
+      expect(r.text).toContain('-3 in 3:05');
+      expect(r.text).toContain('30 minutes');
+    }
+    expect((await stat('Mia Lavis plus minus')).groups[0].score).toBe(-3);
+    expect((await stat('Alice Teague-Neeld plus minus per 60')).groups[0].score).toBeCloseTo(
+      (-2 * 3600) / 34626,
+      6,
+    );
+  });
   it.each(['plus-minus', '+/-', '±', 'plus minus'])(
     'returns raw %s for the verified appearances only',
     async (term) => {
