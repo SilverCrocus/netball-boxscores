@@ -42,6 +42,8 @@
     "edge:provision": "tsx scripts/edge/provision.ts",
     "performance:validate": "tsx scripts/edge/validate-performance.ts",
     "impact:validate": "npm run performance:validate",
+    "impact:history": "tsx scripts/research/fetch-history.ts",
+    "impact:backtest": "tsx scripts/research/backtest.ts",
     "results:refresh": "tsx scripts/edge/refresh-results.ts",
     "profile:d1": "tsx scripts/edge/d1-profile.ts",
     "test:site": "tsx scripts/edge/check-site.ts"

@@ -61,7 +61,7 @@ export function trainLineups(games: Game[], clubPenalty: number, playerPenalty: 
   }
   return {
     adjusted,
-    forecast: (game: ProviderMatch, home: number[], away: number[]) => {
+    forecast: (game: Pick<ProviderMatch, 'home' | 'away'>, home: number[], away: number[]) => {
       const team = (n: number) => fit[clubs.get(n)!] ?? 0;
       const lineup = (ids: number[]) => ids.reduce((s, p) => s + (fit[players.get(p)!] ?? 0), 0);
       return fit[0] + team(game.home) - team(game.away) + lineup(home) - lineup(away);

@@ -2,6 +2,8 @@
 
 The [live method](https://www.centrepass.io/about#performance) describes the player ratings in the Cloudflare app. Version 2 compares recorded contributions with the mix of positions a player actually covered. It cannot measure the score a team would have achieved with a different player.
 
+The former individual Impact rating is now CentrePass Performance. See [Impact research](impact.md) for the separate model of team changes under replacement. Previous ranking URLs, including `?stat=impact` and `?metric=centrepass_impact`, continue to show Performance.
+
 | Figure | What it reports | Eligibility |
 | --- | --- | --- |
 | CentrePass Performance | Combined individual actions relative to position, on a scale centred at 50 | 30 verified minutes |
