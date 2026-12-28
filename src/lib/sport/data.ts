@@ -264,6 +264,16 @@ export function venueZone(m: Fixture, e: Edition) {
   }
   return e.zone || 'UTC';
 }
+export function venueZoneLabel(m: Fixture, e: Edition) {
+  const timeZone = venueZone(m, e);
+  // Short names vary between the Worker and browsers (GMT+0 vs GMT).
+  // Use the offset at the match, including any daylight-saving change.
+  const offset = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'shortOffset' })
+    .formatToParts(new Date(m.start))
+    .find((part) => part.type === 'timeZoneName')?.value;
+  if (timeZone === 'Europe/London' && offset === 'GMT+1') return 'BST';
+  return offset === 'GMT+0' ? 'GMT' : offset;
+}
 export function byDate(a: Fixture, b: Fixture) {
   if (a === b) return 0;
   return Date.parse(b.start) - Date.parse(a.start) || a.id.localeCompare(b.id);

@@ -16,7 +16,7 @@ import {
   stageName,
   sourceLink,
   unpack,
-  venueZone,
+  venueZoneLabel,
   type Fixture,
   type Line,
   type Shot,
@@ -93,9 +93,7 @@ function Scoreboard({ m }: { m: Fixture }) {
                 ? dateOf(m, e, 'time')
                 : m.status[0] + m.status.slice(1).toLowerCase();
   const where = m.venue === 'To Be Confirmed' ? 'Venue TBC' : m.venue;
-  const zone = new Intl.DateTimeFormat('en-GB', { timeZone: venueZone(m, e), timeZoneName: 'short' })
-    .formatToParts(new Date(m.start))
-    .find((x) => x.type === 'timeZoneName')?.value;
+  const zone = hasScore ? undefined : venueZoneLabel(m, e);
   const date = dateOf(m, e, 'long');
   return (
     <section className="scoreboard">
@@ -129,7 +127,7 @@ function Scoreboard({ m }: { m: Fixture }) {
         <MapPin size={16} />
         <span>
           {where || 'Venue TBC'}
-          {!hasScore && zone ? ' · ' + zone : ''}
+          {zone ? ' · ' + zone : ''}
         </span>
       </div>
     </section>

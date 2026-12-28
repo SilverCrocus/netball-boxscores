@@ -8,7 +8,15 @@ import ukDraw from '../../data/results/nsl-2027.json';
 import { buildRows } from '../lib/sport/metrics';
 import { planQuestion } from '../lib/sport/questions';
 import { champion, calculateStandings } from '../lib/sport/standings';
-import { canSchedule, isResult, memberOf, unpack, type Directory, type Fixture } from '../lib/sport/data';
+import {
+  canSchedule,
+  isResult,
+  memberOf,
+  unpack,
+  venueZoneLabel,
+  type Directory,
+  type Fixture,
+} from '../lib/sport/data';
 import { featuredLeagues, winnerOf, shootoutLabel } from '../lib/sport/leagues';
 import { eventCalendar } from '../lib/sport/game';
 import { directorySearch, route } from '../lib/sport/routes';
@@ -152,6 +160,14 @@ describe('Netball Super League fixtures', () => {
     expect(attachSuperLeague(structuredClone(data), ukDraw as UKGame[]).matches).toHaveLength(
       data.matches.length,
     );
+  });
+  it('renders the same venue labels through the UK clock change and preserves half-hour offsets', () => {
+    const opener = games.find((g) => g.id === 'nsl-2027-aot-lbl')!;
+    expect(venueZoneLabel(opener, uk)).toBe('GMT');
+    expect(venueZoneLabel({ ...opener, start: '2027-03-28T00:59:00Z' }, uk)).toBe('GMT');
+    expect(venueZoneLabel({ ...opener, start: '2027-03-28T01:00:00Z' }, uk)).toBe('BST');
+    const adelaide = data.matches.find((g) => g.edition === au.id && g.venue.includes('Adelaide'))!;
+    expect(venueZoneLabel(adelaide, au)).toBe('GMT+9:30');
   });
   it('uses GMT and BST and leaves all four disputed fixtures out of calendars', () => {
     expect(
