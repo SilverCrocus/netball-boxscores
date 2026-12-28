@@ -2111,3 +2111,8 @@ tbody th {
     scroll-behavior: auto !important;
   }
 }
+
+.archive-link {
+  display: block;
+  margin-top: 12px;
+}

@@ -1,4 +1,4 @@
-import { domesticLeague } from './leagues';
+import { domesticLeague, UK_SUPER_LEAGUE, uk2026 } from './leagues';
 import { normalizeStatQuestion } from '../stat-query/normalize';
 import { labels, type Metric } from './metrics';
 import type { Directory, Edition, Player, Team } from './data';
@@ -282,9 +282,25 @@ export function chooseEdition(d: Directory, active: Edition, q: string, teams: F
       upcoming &&
       !/this season|this year/.test(q) &&
       options.find((e) => d.matches.some((m) => m.edition === e.id && m.status === 'SCHEDULED'));
+    const current = options.find((e) => e.id === active.id);
+    // UK fixture and stats seasons can differ. Prefer the completed season
+    // for unqualified results questions without overriding an explicit year.
+    const played =
+      series === UK_SUPER_LEAGUE && !upcoming && !/\b(?:this season|this year)\b/.test(q)
+        ? options.find((e) => d.matches.some((m) => m.edition === e.id && m.status === 'COMPLETED'))
+        : undefined;
     const chosen =
-      next || options.find((e) => e.id === active.id) || options.find((e) => e.season <= now) || options[0];
+      next ||
+      (current && uk2026(current) ? current : played) ||
+      current ||
+      options.find((e) => e.season <= now) ||
+      options[0];
     options = chosen ? [chosen] : [];
   }
-  return { options, available, unavailable, upcoming, all, explicit };
+  const archivedDraw =
+    options.length === 1 &&
+    uk2026(options[0]) &&
+    /\b(?:fixtures?|schedule)\b/.test(q) &&
+    !/\b(?:upcoming|future|next)\b/.test(q);
+  return { options, available, unavailable, upcoming: upcoming && !archivedDraw, all, explicit };
 }

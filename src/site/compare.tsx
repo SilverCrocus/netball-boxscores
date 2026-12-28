@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronRight } from 'lucide-react';
-import { nz2026 } from '../lib/sport/leagues';
+import { leagueTotals, leagueValue, leagueRanking, nslMetrics } from '../lib/sport/nsl';
+import { nz2026, uk2026 } from '../lib/sport/leagues';
 import {
   performanceBoard,
   ratingNames,
@@ -101,6 +102,7 @@ function CompareHead({
   rating?: PerformanceResult | null;
 }) {
   const { club } = useSite();
+  const games = p.nsl ? total(leagueTotals(p), 'games') : rows.length;
   return (
     <div className="card compared-person" style={teamTint(club(p.team))}>
       <a href={playerUrl(p)} className="compare-profile" aria-label={'View ' + p.name + '’s profile'}>
@@ -117,12 +119,14 @@ function CompareHead({
         <small>
           {[
             rating?.position ?? p.position,
-            rating === undefined ? rows.length + (rows.length === 1 ? ' match' : ' matches') : undefined,
-            rating === undefined
-              ? show(total(rows, 'minutes')) + ' min'
-              : rating
-                ? elapsed(sumTimes(rating.seconds)) + ' verified'
-                : 'No verified time',
+            rating === undefined ? games + (games === 1 ? ' match' : ' matches') : undefined,
+            p.nsl
+              ? undefined
+              : rating === undefined
+                ? show(total(rows, 'minutes')) + ' min'
+                : rating
+                  ? elapsed(sumTimes(rating.seconds)) + ' verified'
+                  : 'No verified time',
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -140,7 +144,7 @@ function percentiles(rows: StatRow[], k: Metric, mode: Mode, last: number) {
     ascending: lowerBetter.includes(k),
   });
   const scores = new Map<string, number>();
-  for (let i = 0; i < groups.length; ) {
+  for (let i = 0; i < groups.length;) {
     let to = i + 1;
     while (to < groups.length && groups[to].rank === groups[i].rank) to++;
     const pct = 100 * (1 - (i + to) / (2 * groups.length));
@@ -223,13 +227,20 @@ function CompareValues({
   pick: (side: 'a' | 'b') => void;
 }) {
   const { v, d, e, person, link } = useSite();
-  const [mode, setMode] = useState<Mode>(parseMode(v.params.get('mode'), 'average'));
-  const [last, setLast] = useState(positive(v.params.get('lastN')));
+  const uk = uk2026(e);
+  const [mode, setMode] = useState<Mode>(
+    uk
+      ? v.params.get('mode') === 'average'
+        ? 'average'
+        : 'total'
+      : parseMode(v.params.get('mode'), 'average'),
+  );
+  const [last, setLast] = useState(uk ? 0 : positive(v.params.get('lastN')));
   const supportsRatings = !nz2026(e) && candidates.some((g) => g.rows.some((r) => r.bibSeconds));
   const [view, setView] = useState(
     (v.params.get('performance') ?? v.params.get('impact')) === '1' && supportsRatings
       ? 'performance'
-      : v.params.get('percentiles') === '1'
+      : !uk && v.params.get('percentiles') === '1'
         ? 'pct'
         : 'stats',
   );
@@ -252,12 +263,16 @@ function CompareValues({
             'minutes',
           ]),
         ]);
-  const columns = metrics.filter(
-    (k) =>
-      (k !== 'courtTime' || (mode !== 'per60' && mode !== 'perMinute')) &&
-      available.includes(k) &&
-      (total(left, k) !== null || total(right, k) !== null),
-  );
+  const leftSeason = leagueTotals(one);
+  const rightSeason = leagueTotals(two);
+  const columns = uk
+    ? nslMetrics
+    : metrics.filter(
+        (k) =>
+          (k !== 'courtTime' || (mode !== 'per60' && mode !== 'perMinute')) &&
+          available.includes(k) &&
+          (total(left, k) !== null || total(right, k) !== null),
+      );
   const all = useMemo(() => candidates.flatMap((g) => g.rows), [candidates]);
   const showRatings = view === 'performance' && supportsRatings;
   const board = useMemo(
@@ -301,38 +316,48 @@ function CompareValues({
       </div>
       <section className="card comparison">
         <div className="toolbar">
-          <Tabs
-            label="Compared values"
-            value={view}
-            onChange={setView}
-            items={[
-              ['stats', 'Stats'],
-              ['pct', 'Percentiles'],
-              ...(supportsRatings ? [['performance', 'Performance'] as const] : []),
-            ]}
-          />
+          {uk ? (
+            <h2>Regular season</h2>
+          ) : (
+            <Tabs
+              label="Compared values"
+              value={view}
+              onChange={setView}
+              items={[
+                ['stats', 'Stats'],
+                ['pct', 'Percentiles'],
+                ...(supportsRatings ? [['performance', 'Performance'] as const] : []),
+              ]}
+            />
+          )}
           <div className="control-row">
-            {!showRatings && (
+            {uk ? (
+              <Pick value={mode} select={setMode} items={modes.slice(0, 2)} label="Calculation" />
+            ) : (
               <>
+                {!showRatings && (
+                  <>
+                    <Pick
+                      value={category}
+                      select={setCategory}
+                      items={[
+                        ['', 'Key stats'],
+                        ...segments.map(([key]) => [key, key] as const),
+                        ['all', 'All stats'],
+                      ]}
+                      label="Category"
+                    />
+                    <Pick value={mode} select={setMode} items={modes} label="Calculation" />
+                  </>
+                )}
                 <Pick
-                  value={category}
-                  select={setCategory}
-                  items={[
-                    ['', 'Key stats'],
-                    ...segments.map(([key]) => [key, key] as const),
-                    ['all', 'All stats'],
-                  ]}
-                  label="Category"
+                  value={String(last)}
+                  select={(s) => setLast(+s)}
+                  items={windowItems(last)}
+                  label="Match window"
                 />
-                <Pick value={mode} select={setMode} items={modes} label="Calculation" />
               </>
             )}
-            <Pick
-              value={String(last)}
-              select={(s) => setLast(+s)}
-              items={windowItems(last)}
-              label="Match window"
-            />
           </div>
           <Share path={link('compare/players') + '?' + params.toString()} />
         </div>
@@ -353,8 +378,16 @@ function CompareValues({
               <tbody>
                 {columns.map((k) => {
                   const scores = pct ? percentiles(all, k, mode, last) : undefined;
-                  const x = pct ? scores?.get(one.id) : value(left, k, mode),
-                    y = pct ? scores?.get(two.id) : value(right, k, mode);
+                  const x = uk
+                      ? leagueValue(leftSeason, k, mode === 'average')
+                      : pct
+                        ? scores?.get(one.id)
+                        : value(left, k, mode),
+                    y = uk
+                      ? leagueValue(rightSeason, k, mode === 'average')
+                      : pct
+                        ? scores?.get(two.id)
+                        : value(right, k, mode);
                   const direction = !pct && lowerBetter.includes(k) ? -1 : 1;
                   const different =
                     x != null && y != null && (Math.round(x * 10) - Math.round(y * 10)) * direction;
@@ -386,7 +419,8 @@ function CompareValues({
 
 export function Compare() {
   const { v, d, e, person, link } = useSite();
-  const { stats, loading, lines, error, retry } = useLines();
+  const uk = uk2026(e);
+  const { stats, loading, lines, error, retry } = useLines(!uk);
   const roster = useRoster().players;
   const initial = (side: string) => {
     const id = v.params.get(side) ?? '';
@@ -395,12 +429,19 @@ export function Compare() {
   const [left, setLeft] = useState(() => initial('left'));
   const [right, setRight] = useState(() => initial('right'));
   const [side, setSide] = useState<'a' | 'b'>();
-  const candidates = useMemo(
+  const candidates = useMemo<Group[]>(
     () =>
-      rankRows(buildRows(d, [e.id], lines, 'player'), 'minutes').filter((g) =>
-        d.players.some((p) => p.id === g.id && p.edition === e.id),
-      ),
-    [d, e, lines],
+      uk
+        ? leagueRanking(roster, 'goals').map(({ player, rank, result }) => ({
+            id: player.id,
+            rank,
+            result,
+            rows: [],
+          }))
+        : rankRows(buildRows(d, [e.id], lines, 'player'), 'minutes').filter((g) =>
+            d.players.some((p) => p.id === g.id && p.edition === e.id),
+          ),
+    [d, e, lines, uk, roster],
   );
   const a = candidates.find((g) => g.id === left) ?? candidates.find((g) => g.id !== right);
   const position = a ? person(a.id)?.position : undefined;
@@ -446,7 +487,7 @@ export function Compare() {
         <>
           {((left && left !== a.id) || (right && right !== b.id)) && (
             <p role="status" className="muted">
-              A selected player has no comparable minutes here. Showing two available players.
+              A selected player has no comparable stats here. Showing two available players.
             </p>
           )}
           <CompareValues a={a} b={b} swap={swap} candidates={candidates} pick={setSide} />

@@ -32,7 +32,7 @@ import {
 } from './common';
 import { RosterGrid } from './profiles';
 import { StandingsTable } from './home';
-import { nz2026, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
+import { nz2026, uk2026, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { AskBar, CompetitionBar } from './navigation';
 
 export const ideas = (e: Edition) =>
@@ -45,52 +45,61 @@ export const ideas = (e: Edition) =>
         'Top 5 players for assists',
         'Who scored the most two-point shots?',
       ]
-    : e.series === UK_SUPER_LEAGUE
+    : uk2026(e)
       ? [
-          'When is round 1?',
-          'London Pulse fixtures',
-          'AO Thunder fixtures',
-          'London Mavericks fixtures',
-          'When is round 14?',
+          'Who won the Netball Super League in 2026?',
+          'Who scored the most Super Shots?',
+          'London Pulse results',
+          'Most intercepts',
+          'Liv Tchine stats',
+          'Most team goals in the Grand Final',
         ]
-      : e.kind === 'TOURNAMENT'
+      : e.series === UK_SUPER_LEAGUE
         ? [
-            'Who won gold at Glasgow?',
-            'Biggest win in Glasgow',
-            'Australia results in Glasgow',
-            'Who won the bronze medal?',
-            'Pool A standings',
-            'Who was in Uganda’s Glasgow squad?',
+            'When is round 1?',
+            'London Pulse fixtures',
+            'AO Thunder fixtures',
+            'London Mavericks fixtures',
+            'When is round 14?',
           ]
-        : e.kind === 'SERIES'
+        : e.kind === 'TOURNAMENT'
           ? [
-              'Who won the series?',
-              'Which player scored the most goals?',
-              'Who had the most gains?',
-              'Most assists in Test 1',
-              'Most intercepts in Q4',
-              'Australia results',
+              'Who won gold at Glasgow?',
+              'Biggest win in Glasgow',
+              'Australia results in Glasgow',
+              'Who won the bronze medal?',
+              'Pool A standings',
+              'Who was in Uganda’s Glasgow squad?',
             ]
-          : [
-              'Who scored the most goals this season?',
-              'Grace Nweke stats',
-              'Who has the highest CentrePass Performance?',
-              'How many times did Grace Nweke score over 50 goals?',
-              'Who had the longest winning streak?',
-              'Most points in the Power Five',
-              'Top 5 players for intercepts',
-              'Who scored the most Super Shots in 2025?',
-              'Compare Grace Nweke and Donnell Wallam',
-              'Who had the most assists in the grand final?',
-              'Most gains by a goal keeper',
-              'Vixens results against Fever',
-              'Most goals in the fourth quarter',
-              'Grace Nweke goals by quarter',
-              'Which match had the most goals?',
-              'Who won the Constellation Cup?',
-              'Who won gold in Glasgow?',
-              'When is the first Vixens game in 2027?',
-            ];
+          : e.kind === 'SERIES'
+            ? [
+                'Who won the series?',
+                'Which player scored the most goals?',
+                'Who had the most gains?',
+                'Most assists in Test 1',
+                'Most intercepts in Q4',
+                'Australia results',
+              ]
+            : [
+                'Who scored the most goals this season?',
+                'Grace Nweke stats',
+                'Who has the highest CentrePass Performance?',
+                'How many times did Grace Nweke score over 50 goals?',
+                'Who had the longest winning streak?',
+                'Most points in the Power Five',
+                'Top 5 players for intercepts',
+                'Who scored the most Super Shots in 2025?',
+                'Compare Grace Nweke and Donnell Wallam',
+                'Who had the most assists in the grand final?',
+                'Most gains by a goal keeper',
+                'Vixens results against Fever',
+                'Most goals in the fourth quarter',
+                'Grace Nweke goals by quarter',
+                'Which match had the most goals?',
+                'Who won the Constellation Cup?',
+                'Who won gold in Glasgow?',
+                'When is the first Vixens game in 2027?',
+              ];
 
 export function Ideas({ options }: { options: string[] }) {
   const { link } = useSite();
@@ -247,7 +256,8 @@ function BigStat({ answer, group }: { answer: StatAnswer; group: StatGroup }) {
         <span>{unit}</span>
       </div>
       <div className="result-context">
-        {answer.subject === 'player' && <ClubLink team={team} size={29} edition={e} />}
+        {answer.subject === 'player' &&
+          (group.clubs ?? [team.id]).map((id) => <ClubLink key={id} team={club(id)} size={29} edition={e} />)}
         {!answer.run && k !== 'games' && (
           <span>
             {group.quarter
@@ -518,11 +528,16 @@ function AnswerSummary({ answer }: { answer: StatAnswer }) {
         </div>
       )}
       {answer.note && <p className="caption">{answer.note}</p>}
-      {rows.slice(0, answer.compare ? 2 : 1).map((g, i) => (
-        <AnswerBreakdown answer={answer} group={g} key={i} />
-      ))}
+      {rows
+        .slice(0, answer.compare ? 2 : 1)
+        .filter((g) => g.series.length)
+        .map((g, i) => (
+          <AnswerBreakdown answer={answer} group={g} key={i} />
+        ))}
       <p className="caption">
-        Calculated from published match reports. Open a match to check the source.{' '}
+        {answer.regularTotals
+          ? 'Calculated from NSL regular-season player totals. Open a player profile for the full breakdown.'
+          : 'Calculated from published match reports. Open a match to check the source.'}{' '}
         <a href="/about">How we count stats</a>
       </p>
     </div>

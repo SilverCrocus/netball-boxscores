@@ -68,8 +68,10 @@ import {
   type Subject,
 } from './metrics';
 import type { WireLine } from './data';
+import { nslAnswer, matchMetrics } from './nsl-answers';
 import {
   nz2026,
+  uk2026,
   NZ_PREMIERSHIP,
   nzNext,
   requestedLeagues,
@@ -124,6 +126,7 @@ export type StatGroup = {
   score: number;
   games: number;
   courtSeconds?: number;
+  clubs?: string[];
   sampledGames?: number;
   bibSeconds?: number[];
   values: StatValue;
@@ -136,6 +139,7 @@ export type StatAnswer = Summary & {
   mode: Mode;
   heading: string;
   groups: StatGroup[];
+  regularTotals?: boolean;
   ties: number;
   count: number;
   single: boolean;
@@ -650,6 +654,19 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       q,
     ).filter((p) => p.word.includes(' '));
     if (elsewhere.length) {
+      // A full name unique to the UK archive can be looked up from the
+      // landing page. Don't redirect a question explicitly scoped elsewhere.
+      if (
+        !explicit &&
+        !teams.length &&
+        !all &&
+        !/\b(?:last|previous|next|this) (?:year|season)\b/.test(q) &&
+        elsewhere.every(({ item }) => item.nsl) &&
+        !uk2026(e)
+      ) {
+        const uk = d.editions.find(uk2026);
+        if (uk) return planQuestion(question, d, uk, hint);
+      }
       const p = elsewhere[0].item,
         which = d.editions.find((a) => a.id === p.edition)!;
       return help(
@@ -1025,10 +1042,10 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     metrics = ['wins'];
   const drawOnly = Boolean(
     (round || /\b(?:finals?|playoffs)\b/.test(q)) &&
-      !metrics.length &&
-      !players.length &&
-      !wantWinner &&
-      !/\bresults?\b/.test(q),
+    !metrics.length &&
+    !players.length &&
+    !wantWinner &&
+    !/\bresults?\b/.test(q),
   );
   if (
     !players.length &&
@@ -1036,6 +1053,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     !metrics.some((k) => needsCourt(k) || k === 'minutes') &&
     (upcoming ||
       drawOnly ||
+      (uk2026(e) && /\b(?:league )?table\b/.test(q) && !metrics.length) ||
       /\bhow many (?:matches|games|fixtures|rounds) (?:are|were|in|does|do|this)\b/.test(q) ||
       Boolean(finishPlace(q)) ||
       (teams.length === 1 &&
@@ -1089,6 +1107,17 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     );
   if (!metrics.length && hint) metrics = [hint.metric];
   if (
+    uk2026(e) &&
+    !metrics.length &&
+    !players.length &&
+    !teams.length &&
+    /\bplayers? (?:stats|statistics|rankings)\b/.test(q) &&
+    !round &&
+    !rounds &&
+    !/\bfinals?\b/.test(q)
+  )
+    metrics = ['goals', 'points', 'twos', 'feeds', 'gains'];
+  if (
     !metrics.length &&
     (players.length || teams.length) &&
     (explicitStats ||
@@ -1105,6 +1134,22 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
           ? ['assists', 'feeds', 'receives', 'gains', 'netPoints']
           : ['goals', 'attempts', 'accuracy', 'assists', 'netPoints']
       : ['wins', 'losses', 'points', 'against', 'margin'];
+    if (players.length && uk2026(e)) {
+      const reported =
+        players.length === 1 && (matches.length === 1 || round)
+          ? matchMetrics(
+              players[0].item,
+              matches.map((m) => m.id),
+            )
+          : [];
+      metrics = reported.length
+        ? reported
+        : defensive
+          ? ['intercepts', 'gains', 'deflections', 'rebounds', 'pickups']
+          : mid
+            ? ['feeds', 'receives', 'gains', 'intercepts', 'deflections']
+            : ['goals', 'attempts', 'accuracy', 'twos', 'points'];
+    }
   }
   if (!metrics.length)
     return help(
@@ -1465,6 +1510,8 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
 type ReadLines = (edition: Edition, segment?: Segment) => Promise<WireLine[]>;
 
 export async function answerQuestion(d: Directory, plan: QuestionPlan, read: ReadLines): Promise<Answer> {
+  if (plan.editionIds.length === 1 && plan.editionIds[0] === 'nsl-2026' && plan.subject === 'player')
+    return nslAnswer(d, plan);
   if (!plan.segment?.byQuarter) return answerSelection(d, plan, read);
   if (
     plan.run ||

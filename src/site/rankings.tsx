@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpDown, ArrowUpRight, ChevronRight, Info, SlidersHorizontal } from 'lucide-react';
 import { TEAM_POWER_METHODOLOGY } from '../lib/rankings/team-power';
-import { nz2026 } from '../lib/sport/leagues';
+import { leagueRanking, nslMetrics, nslStatistics } from '../lib/sport/nsl';
+import { nz2026, uk2026 } from '../lib/sport/leagues';
 import { teamRatings } from '../lib/sport/ratings';
 import {
   performanceBoard,
@@ -312,6 +313,7 @@ type RankView = 'players' | 'teamStats' | 'teams';
 export function Rankings() {
   const { d, e, v, link } = useSite();
   const records = v.page === 'records';
+  const uk = uk2026(e);
   const query = v.params;
   const { teams, players } = useRoster();
   const hasPlayerStats = d.matches.some((m) => m.edition === e.id && m.caps.PLAYER_BOX_SCORE);
@@ -330,13 +332,15 @@ export function Rankings() {
       : query.get('entity') === 'TEAM' ||
           requested === 'TEAM' ||
           query.get('view') === 'teamStats' ||
+          (uk && records) ||
           (!hasPlayerStats && !cross)
         ? 'teamStats'
         : 'players',
   );
   const subject: Subject = view === 'players' ? 'player' : 'team';
   const player = subject === 'player';
-  const { loading, error, retry, stats, lines } = useLines(view !== 'teams', history);
+  const aggregate = uk && player && !records;
+  const { loading, error, retry, stats, lines } = useLines(view !== 'teams' && !aggregate, history);
   const raw = query.get('stat') ?? query.get('metric') ?? '';
   const [selection, choose] = useState<string>(Object.hasOwn(oldMetrics, raw) ? oldMetrics[raw] : raw);
   const [mode, setMode] = useState<Mode>(
@@ -351,13 +355,20 @@ export function Rankings() {
   );
   const [filters, toggle] = useState(false);
   const [order, setOrder] = useState(query.get('sort') ?? '');
-  const metrics = selectableMetrics(subject, e.doubles || history === 'all', stats).filter(
-    (m) =>
-      (!single || !['games', 'wins', 'losses', 'draws', 'winRate'].includes(m)) &&
-      (m !== 'netPoints' || history === 'all' || !nz2026(e)),
-  );
+  const metrics = aggregate
+    ? nslMetrics
+    : selectableMetrics(subject, e.doubles || history === 'all', stats).filter(
+        (m) =>
+          (!single || !['games', 'wins', 'losses', 'draws', 'winRate'].includes(m)) &&
+          (m !== 'netPoints' || history === 'all' || !nz2026(e)) &&
+          (!uk ||
+            history === 'all' ||
+            nslMetrics.includes(m) ||
+            resultMetrics.includes(m) ||
+            m === 'shootingGap'),
+      );
   const metric = metrics.find((k) => k === selection) ?? 'goals';
-  const ratingsAvailable = player && !records && stats && !nz2026(e);
+  const ratingsAvailable = player && !records && stats && !nz2026(e) && !uk;
   const rating = isRating(selection) && ratingsAvailable ? selection : null;
   const hasRating = rating !== null;
   const adjusted = rating === 'adjusted';
@@ -369,7 +380,8 @@ export function Rankings() {
     rates.includes(metric) ||
     ['gainRatio', 'games'].includes(metric) ||
     hasRating ||
-    ((!player || metric === 'courtTime') && (mode === 'per60' || mode === 'perMinute'))
+    (aggregate && mode === 'best') ||
+    ((!player || aggregate || metric === 'courtTime') && (mode === 'per60' || mode === 'perMinute'))
       ? 'total'
       : mode;
   const rateMode =
@@ -396,7 +408,7 @@ export function Rankings() {
     [players, base, hasRating, adjusted, last],
   );
   function computeGroups(): Ranked[] {
-    if (loading || view === 'teams') return [];
+    if (loading || view === 'teams' || aggregate) return [];
     if (rating) return performanceScores(board, rating, team, role, min, ascending);
     const bibs = new Map(d.players.map((p) => [p.id + '|' + p.edition, p.position]));
     const rows = base.filter(
@@ -434,11 +446,11 @@ export function Rankings() {
     sort: ascending ? 'asc' : 'desc',
   });
   if (player) {
-    share.set('minimumMinutes', String(minutes));
+    if (!aggregate) share.set('minimumMinutes', String(minutes));
     if (team) share.set('team', team);
     if (role) share.set('position', role);
   }
-  if (!records && last && !adjusted) share.set('lastN', String(last));
+  if (!records && last && !adjusted && !aggregate) share.set('lastN', String(last));
   if (accuracy) share.set('attempts', String(attempts));
   const clear = () => {
     setRole('');
@@ -462,18 +474,30 @@ export function Rankings() {
         <h1 aria-label={records ? 'CentrePass Records' : 'CentrePass Rankings'}>
           {records ? 'Records' : 'Rankings'}
         </h1>
-        <Tabs
-          value={view}
-          items={views}
-          label="Rankings"
-          onChange={(option) => {
-            setView(option);
-            setOrder('');
-            if (isRating(selection) || selection === 'plusMinus' || selection === 'courtTime')
-              choose('goals');
-          }}
-        />
+        {uk && records ? (
+          <a className="more-link" href={link('rankings')}>
+            Player rankings <ChevronRight size={17} />
+          </a>
+        ) : (
+          <Tabs
+            value={view}
+            items={views}
+            label="Rankings"
+            onChange={(option) => {
+              setView(option);
+              setOrder('');
+              if (isRating(selection) || selection === 'plusMinus' || selection === 'courtTime')
+                choose('goals');
+            }}
+          />
+        )}
       </div>
+      {uk && records && (
+        <p className="muted">
+          Team records cover all 60 matches. The league publishes individual totals for the regular season and
+          selected match leaders.
+        </p>
+      )}
       {view === 'teams' ? (
         <section className="card">
           <Power />
@@ -522,12 +546,12 @@ export function Rankings() {
               {rateMode && (
                 <Pick
                   label="Calculation"
-                  items={player && metric !== 'courtTime' ? modes : modes.slice(0, 2)}
+                  items={player && !aggregate && metric !== 'courtTime' ? modes : modes.slice(0, 2)}
                   value={actualMode}
                   select={setMode}
                 />
               )}
-              {!records && !adjusted && (
+              {!records && !adjusted && !aggregate && (
                 <Pick
                   label="Match window"
                   items={windowItems(last)}
@@ -544,7 +568,7 @@ export function Rankings() {
                   select={setTeam}
                 />
               )}
-              {player && (
+              {player && !aggregate && (
                 <Pick
                   label="Minimum minutes"
                   value={String(min)}
@@ -589,7 +613,24 @@ export function Rankings() {
                 </a>
               </p>
             )}
-            {loading ? (
+            {aggregate ? (
+              <LeagueRanks
+                key={share.toString()}
+                groups={leagueRanking(
+                  players.filter((p) => !role || p.position === role),
+                  metric,
+                  {
+                    team,
+                    ascending,
+                    average: actualMode === 'average',
+                    minimum: attempts,
+                  },
+                )}
+                heading={heading}
+                metric={metric}
+                clear={clear}
+              />
+            ) : loading ? (
               <Loading name="rankings" />
             ) : error ? (
               <Retry error={error} retry={retry} />
@@ -656,5 +697,101 @@ export function Rankings() {
         </a>
       </div>
     </div>
+  );
+}
+
+function LeagueRanks({
+  groups,
+  heading,
+  metric,
+  clear,
+}: {
+  groups: ReturnType<typeof leagueRanking>;
+  heading: string;
+  metric: Metric;
+  clear: () => void;
+}) {
+  const { link } = useSite();
+  const [expanded, setExpanded] = useState(false);
+  const maximum = Math.max(1, ...groups.map((g) => g.result));
+  const shown = expanded ? groups : groups.slice(0, 25);
+  const rate = rates.includes(metric);
+  return (
+    <>
+      <p className="caption">
+        <a href={nslStatistics} target="_blank" rel="noreferrer">
+          NSL regular season
+        </a>{' '}
+        · Rounds 1–14. {groups.length} players with published figures match this selection.
+        {metric === 'goals' && ' A Super Shot counts as one goal and two points.'}
+      </p>
+      {!groups.length ? (
+        <Empty
+          title="No matching players"
+          action={
+            <button className="outline" onClick={clear}>
+              Reset filters
+            </button>
+          }
+        />
+      ) : (
+        <div className="table-scroll">
+          <table className="ranking-table leaders-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Player</th>
+                <th className="stat-line-cell">{heading}</th>
+                <th>{metric === 'games' ? 'Points' : 'Matches'}</th>
+                <th>{rate ? 'Made / attempts' : 'Position'}</th>
+                <th aria-label="Compare" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(({ player: p, rank, result, games, rows }) => {
+                const makes = total(
+                  rows,
+                  metric === 'twoAccuracy' ? 'twos' : metric === 'oneAccuracy' ? 'singles' : 'goals',
+                );
+                const attempts =
+                  (total(rows, metric === 'twoAccuracy' ? 'twoAttempts' : 'attempts') ?? 0) -
+                  (metric === 'oneAccuracy' ? (total(rows, 'twoAttempts') ?? 0) : 0);
+                return (
+                  <tr className={rank === 1 ? 'rank-first' : ''} key={p.id}>
+                    <td>{rank}</td>
+                    <th scope="row">
+                      <Athlete p={p} size={46} />
+                    </th>
+                    <td className="stat-line-cell">
+                      <div className="stat-ruler">
+                        <span aria-hidden="true">
+                          <i style={{ width: (100 * result) / maximum + '%' }} />
+                        </span>
+                        <b>{show(result, metric)}</b>
+                      </div>
+                      <small className="rank-small">
+                        {games} {games === 1 ? 'match' : 'matches'}
+                      </small>
+                    </td>
+                    <td>{metric === 'games' ? total(rows, 'points') : games}</td>
+                    <td>{rate ? makes + ' / ' + attempts : p.position}</td>
+                    <td>
+                      <a href={link('compare/players') + '?left=' + p.id} className="more-link">
+                        Compare <ArrowUpRight size={16} />
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {groups.length > 25 && (
+        <button className="reveal" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+          {expanded ? 'Show fewer' : 'Show all ' + groups.length + ' players'}
+        </button>
+      )}
+    </>
   );
 }

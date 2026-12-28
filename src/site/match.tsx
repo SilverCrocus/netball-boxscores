@@ -23,10 +23,10 @@ import {
   type Team,
   type Timeline,
 } from '../lib/sport/data';
-import { hcf2027, leagueRules, shootoutLabel, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
+import { hcf2027, leagueRules, shootoutLabel, uk2026, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { sumTimes } from '../lib/sport/court';
 import { calendarLink, elapsed, periodName, runStats } from '../lib/sport/game';
-import { matchUrl, teamUrl } from '../lib/sport/routes';
+import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { labels, show, type Metric } from '../lib/sport/metrics';
 import {
   Athlete,
@@ -36,6 +36,7 @@ import {
   Empty,
   Loading,
   MatchRow,
+  reportedDetail,
   Retry,
   Save,
   SectionTitle,
@@ -88,7 +89,9 @@ function Scoreboard({ m }: { m: Fixture }) {
           : live
             ? 'Live' + (m.period ? ' · ' + periodName(m.period) : '')
             : m.status === 'COMPLETED'
-              ? 'Full time'
+              ? m.extraTime
+                ? 'After extra time'
+                : 'Full time'
               : m.status === 'SCHEDULED'
                 ? dateOf(m, e, 'time')
                 : m.status[0] + m.status.slice(1).toLowerCase();
@@ -135,14 +138,15 @@ function Scoreboard({ m }: { m: Fixture }) {
 }
 function QuarterTable({ m, report }: { m: Fixture; report: Timeline }) {
   const { club } = useSite();
-  if (!report.quarters?.length) return null;
+  const scores = report.quarters ?? report.intervals;
+  if (!scores?.length) return null;
   return (
     <div className="table-scroll">
       <table className="quarters">
         <thead>
           <tr>
             <th>Team</th>
-            {report.quarters.map(([n]) => (
+            {scores.map(([n]) => (
               <th key={n}>{periodName(n)}</th>
             ))}
             <th>{m.status === 'LIVE' ? 'Now' : 'FT'}</th>
@@ -154,7 +158,7 @@ function QuarterTable({ m, report }: { m: Fixture; report: Timeline }) {
               <th scope="row">
                 <ClubLink team={club(t)} short size={28} />
               </th>
-              {report.quarters!.map(([n, h, a]) => (
+              {scores.map(([n, h, a]) => (
                 <td className={(index ? a > h : h > a) ? 'q-winner' : ''} key={n}>
                   {index ? a : h}
                 </td>
@@ -333,7 +337,7 @@ function LeadChart({ m, report }: { m: Fixture; report: Timeline }) {
   );
 }
 
-type BoxStat = keyof Omit<Line, 'game' | 'team' | 'player'> | 'accuracy';
+type BoxStat = keyof Omit<Line, 'game' | 'team' | 'player'> | 'accuracy' | 'singles' | 'twoAccuracy';
 const boxGroups: [string, BoxStat[]][] = [
   [
     'Key stats',
@@ -411,6 +415,9 @@ const headers: Partial<Record<Metric, string>> = {
 function stat(line: Line, key: BoxStat) {
   if (key === 'accuracy')
     return line.attempts && line.goals !== null ? (100 * line.goals) / line.attempts : null;
+  if (key === 'singles') return line.goals !== null && line.twos !== null ? line.goals - line.twos : null;
+  if (key === 'twoAccuracy')
+    return line.twoAttempts && line.twos !== null ? (100 * line.twos) / line.twoAttempts : null;
   return line[key];
 }
 function BoxTable({
@@ -503,30 +510,51 @@ function BoxTable({
   );
 }
 function TeamStats({ m, lines }: { m: Fixture; lines: Line[] }) {
-  const { club } = useSite();
+  const { club, e } = useSite();
   const a = lines.find((l) => !l.player && l.team === m.home),
     b = lines.find((l) => !l.player && l.team === m.away);
   if (!a || !b) return null;
-  const keys: BoxStat[] = [
-    'points',
-    'goals',
-    'attempts',
-    'accuracy',
-    'twos',
-    'twoAttempts',
-    'possession',
-    'fromCentre',
-    'fromGains',
-    'assists',
-    'feeds',
-    'gains',
-    'intercepts',
-    'deflections',
-    'rebounds',
-    'turnovers',
-    'penalties',
-    'netPoints',
-  ];
+  const keys: BoxStat[] = uk2026(e)
+    ? [
+        'points',
+        'singles',
+        'twos',
+        'goals',
+        'attempts',
+        'accuracy',
+        'twoAttempts',
+        'twoAccuracy',
+        'misses',
+        'feeds',
+        'receives',
+        'gains',
+        'intercepts',
+        'deflections',
+        'pickups',
+        'rebounds',
+        'penalties',
+        'unforced',
+      ]
+    : [
+        'points',
+        'goals',
+        'attempts',
+        'accuracy',
+        'twos',
+        'twoAttempts',
+        'possession',
+        'fromCentre',
+        'fromGains',
+        'assists',
+        'feeds',
+        'gains',
+        'intercepts',
+        'deflections',
+        'rebounds',
+        'turnovers',
+        'penalties',
+        'netPoints',
+      ];
   return (
     <section className="card team-stats">
       <SectionTitle>Team stats</SectionTitle>
@@ -547,11 +575,13 @@ function TeamStats({ m, lines }: { m: Fixture; lines: Line[] }) {
               y = stat(b, k);
             if (x === null && y === null) return null;
             const diff =
-              x === null || y === null ? 0 : (x - y) * (k === 'turnovers' || k === 'penalties' ? -1 : 1);
+              x === null || y === null
+                ? 0
+                : (x - y) * (['turnovers', 'penalties', 'unforced', 'misses'].includes(k) ? -1 : 1);
             return (
               <tr key={k}>
                 <td className={diff > 0 ? 'better' : ''}>{show(x, k)}</td>
-                <th scope="row">{labels[k]}</th>
+                <th scope="row">{uk2026(e) && k === 'unforced' ? 'Unforced errors' : labels[k]}</th>
                 <td className={diff < 0 ? 'better' : ''}>{show(y, k)}</td>
               </tr>
             );
@@ -559,6 +589,192 @@ function TeamStats({ m, lines }: { m: Fixture; lines: Line[] }) {
         </tbody>
       </table>
     </section>
+  );
+}
+
+const publisher: Record<string, string> = {
+  'netball.sport': 'World Netball',
+  'londonmavericks.co.uk': 'London Mavericks',
+  'centrepassmedia.com': 'Centre Pass Media',
+  'www.netballjunkie.com': 'Netball Junkie',
+  'www.lboro.ac.uk': 'Loughborough Lightning',
+  'netball.therhinos.co.uk': 'Leeds Rhinos',
+};
+
+function TeamSheets({ m, report }: { m: Fixture; report: Timeline }) {
+  const { club, person } = useSite();
+  const side = (id: string | null) => report.nslPlayers!.filter((row) => row.team === id);
+  const home = side(m.home),
+    away = side(m.away);
+  const link = (id: string) => {
+    const p = person(id)!;
+    return <a href={playerUrl(p)}>{p.name}</a>;
+  };
+  return (
+    <>
+      <table className="league-log league-sheet">
+        <thead>
+          <tr>
+            <th scope="col">
+              <ClubLink team={club(m.home)} size={26} short />
+            </th>
+            <th scope="col">Bib</th>
+            <th scope="col">
+              <ClubLink team={club(m.away)} size={26} short />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {home.map((r, i) => (
+            <tr key={r.player}>
+              <td>{link(r.player)}</td>
+              <th scope="row">{r.details!.selection}</th>
+              <td>{link(away[i].player)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="caption">
+        The first seven players started in these positions. A place on the bench doesn’t confirm time on
+        court.
+      </p>
+    </>
+  );
+}
+
+function LeagueReport({ m, report }: { m: Fixture; report: Timeline }) {
+  const { club, person, link } = useSite();
+  const [mode, select] = useState('leaders');
+  const rows = report.nslPlayers ?? [];
+  const hasTwos = rows.some((r) => r.details?.twos !== undefined);
+  const teams = Boolean(report.starters?.length);
+  return (
+    <div className="match-summary league-report">
+      <div className="stack">
+        <section className="card">
+          <SectionTitle href={link('rankings')} action="Season stats">
+            {teams ? 'Player stats' : 'Match leaders'}
+          </SectionTitle>
+          {teams && (
+            <div className="toolbar">
+              <Tabs
+                label="Player reports"
+                value={mode}
+                onChange={select}
+                items={[
+                  ['leaders', 'Match leaders'],
+                  ['lineups', 'Team sheets'],
+                ]}
+              />
+            </div>
+          )}
+          {teams && mode === 'lineups' ? (
+            <TeamSheets m={m} report={report} />
+          ) : (
+            <>
+              {[m.home!, m.away!].map((team) => {
+                const leaders = rows
+                  .filter(
+                    (r) =>
+                      r.team === team &&
+                      (r.singles !== null ||
+                        r.rebounds !== null ||
+                        Object.keys(r.details ?? {}).some((k) => k !== 'selection')),
+                  )
+                  .sort(
+                    (a, b) =>
+                      (b.singles ?? -1) - (a.singles ?? -1) || (b.rebounds ?? -1) - (a.rebounds ?? -1),
+                  );
+                return (
+                  <table className="league-log" key={team} aria-label={club(team).name + ' match leaders'}>
+                    <thead>
+                      <tr>
+                        <th scope="col">
+                          <ClubLink team={club(team)} size={27} short />
+                        </th>
+                        <th scope="col" title="One-point goals">
+                          1pt
+                        </th>
+                        {hasTwos && (
+                          <th scope="col" title="Super Shots">
+                            2pt
+                          </th>
+                        )}
+                        <th scope="col" title="Rebounds">
+                          Reb
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaders.map((r) => (
+                        <tr key={r.player}>
+                          <th scope="row">
+                            <Athlete
+                              p={person(r.player)!}
+                              size={32}
+                              detail={reportedDetail(r.singles, r.details)}
+                            />
+                          </th>
+                          <td>{r.singles ?? '—'}</td>
+                          {hasTwos && <td>{r.details?.twos ?? '—'}</td>}
+                          <td>{r.rebounds ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })}
+              <p className="caption">
+                The NSL lists the leading one-point scorers and rebounders. Match reports add selected stats.
+                A dash means a figure is unavailable. Select a player for season stats.
+              </p>
+            </>
+          )}
+        </section>
+        <section className="card">
+          <h3>How the score adds up</h3>
+          <div className="league-points">
+            {report.lines?.map(unpack).map((r) => (
+              <div key={r.team}>
+                <ClubLink team={club(r.team)} size={25} short />
+                <span>
+                  {stat(r, 'singles')} + {r.twos} × 2 = <b>{r.points}</b>
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="caption">
+            Each Super Shot counts as one goal and two points. Shooting accuracy includes attempts from both
+            ranges.
+          </p>
+        </section>
+        {report.sources?.length && (
+          <section className="card">
+            <h3>Additional reports</h3>
+            <div className="league-sources">
+              {report.sources.map((url) => (
+                <a className="more-link" href={url} key={url} target="_blank" rel="noreferrer">
+                  {publisher[new URL(url).hostname] ?? new URL(url).hostname}
+                  <ArrowUpRight size={15} />
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+      <div className="stack">
+        {(report.quarters || report.intervals) && (
+          <section className="card quarter-card">
+            <SectionTitle>{report.quarters ? 'Quarter scores' : 'Scores at breaks'}</SectionTitle>
+            <QuarterTable m={m} report={report} />
+            {report.intervals && (
+              <p className="caption">Running totals at the reported breaks and full time.</p>
+            )}
+          </section>
+        )}
+        <TeamStats m={m} lines={(report.lines ?? []).map(unpack)} />
+      </div>
+    </div>
   );
 }
 
@@ -819,10 +1035,10 @@ export function MatchPage() {
   const live = m.status === 'LIVE',
     showStats = Boolean(
       m.caps.TEAM_BOX_SCORE ||
-        m.caps.SCORE_FLOW ||
-        m.caps.PLAYER_BOX_SCORE ||
-        m.caps.PERIOD_SCORES ||
-        m.caps.MATCH_EVENTS,
+      m.caps.SCORE_FLOW ||
+      m.caps.PLAYER_BOX_SCORE ||
+      m.caps.PERIOD_SCORES ||
+      m.caps.MATCH_EVENTS,
     );
   const enabled = showStats && (live || m.status === 'COMPLETED');
   const {
@@ -845,7 +1061,7 @@ export function MatchPage() {
               Play by play
             </a>
           )}
-          {enabled && Boolean(m.caps.SCORE_FLOW || m.caps.LINEUPS) && (
+          {enabled && !uk2026(e) && Boolean(m.caps.SCORE_FLOW || m.caps.LINEUPS) && (
             <a href={matchUrl(m) + '/court'} aria-current={subpage === 'court' ? 'page' : undefined}>
               Court
             </a>
@@ -901,7 +1117,9 @@ export function MatchPage() {
         </div>
       ) : (
         report &&
-        (subpage === 'court' ? (
+        (uk2026(e) ? (
+          <LeagueReport m={m} report={report} />
+        ) : subpage === 'court' ? (
           <Court m={m} report={report} />
         ) : subpage === 'live' ? (
           <PlayByPlay m={m} report={report} />
@@ -942,9 +1160,11 @@ export function MatchPage() {
               ? 'Match report'
               : m.timeUnderReview
                 ? 'Host listing'
-                : e.series === UK_SUPER_LEAGUE
-                  ? 'Sky Sports'
-                  : 'Competition source'}{' '}
+                : uk2026(e)
+                  ? 'NSL match report'
+                  : e.series === UK_SUPER_LEAGUE
+                    ? 'Sky Sports'
+                    : 'Competition source'}{' '}
           <ArrowUpRight size={16} />
         </a>
       </div>

@@ -13,6 +13,7 @@ import {
   type Player,
   type Team,
 } from '../lib/sport/data';
+import type { MatchDetails } from '../lib/sport/nsl';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { NZ_PREMIERSHIP, UK_SUPER_LEAGUE, winnerOf } from '../lib/sport/leagues';
 import { useSite, type Preference } from './context';
@@ -146,7 +147,37 @@ export function ClubLink({
     </a>
   );
 }
-export function Athlete({ p, size = 44, detail = true }: { p: Player; size?: number; detail?: boolean }) {
+export function reportedDetail(singles: number | null, stats?: MatchDetails) {
+  if (!stats) return '';
+  const pieces: string[] = [];
+  if (stats.selection) pieces.push(stats.selection);
+  if (stats.playerOfMatch) pieces.push('Player of the Match');
+  if (stats.twos !== undefined && singles !== null) pieces.push(singles + 2 * stats.twos + ' points');
+  if (stats.oneAttempts !== undefined) pieces.push(stats.oneAttempts + ' one-point attempts');
+  const details = [
+    ['feeds', 'feed'],
+    ['receives', 'centre pass receive'],
+    ['gains', 'gain'],
+    ['intercepts', 'intercept'],
+    ['deflections', 'deflection'],
+    ['pickups', 'pick-up'],
+  ] as const;
+  for (const [key, label] of details) {
+    const count = stats[key];
+    if (count !== undefined) pieces.push(count + ' ' + label + (count === 1 ? '' : 's'));
+  }
+  return pieces.join(' · ');
+}
+
+export function Athlete({
+  p,
+  size = 44,
+  detail = true,
+}: {
+  p: Player;
+  size?: number;
+  detail?: boolean | string;
+}) {
   const { club } = useSite();
   return (
     <a href={playerUrl(p)} className="identity">
@@ -155,7 +186,9 @@ export function Athlete({ p, size = 44, detail = true }: { p: Player; size?: num
         {p.name}
         {detail && (
           <small>
-            {[p.position, ...playerClubs(p).map((id) => shortTeam(club(id)))].filter(Boolean).join(' · ')}
+            {typeof detail === 'string'
+              ? detail
+              : [p.position, ...playerClubs(p).map((id) => shortTeam(club(id)))].filter(Boolean).join(' · ')}
           </small>
         )}
       </span>
@@ -291,7 +324,9 @@ export function MatchRow({
             : m.quality === 'UNOFFICIAL_FINAL'
               ? 'Reported'
               : final
-                ? 'FT'
+                ? m.extraTime
+                  ? 'AET'
+                  : 'FT'
                 : live
                   ? 'Live'
                   : m.status === 'SCHEDULED'

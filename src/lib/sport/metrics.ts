@@ -308,7 +308,7 @@ export function buildRows(
   }
   return rows.sort((a, b) => order.get(a.match)! - order.get(b.match)!);
 }
-export function total(rows: StatRow[], key: Metric): number | null {
+export function total(rows: Pick<StatRow, 'values'>[], key: Metric): number | null {
   if (!rows.length) return null;
   switch (key) {
     case 'courtTime':

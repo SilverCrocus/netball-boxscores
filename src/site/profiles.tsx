@@ -8,6 +8,7 @@ import {
   playerClubs,
   isResult,
   shortTeam,
+  stageName,
   type Team,
   type Player,
   type Fixture,
@@ -28,7 +29,8 @@ import {
   type Metric,
   type Mode,
 } from '../lib/sport/metrics';
-import { nz2026 } from '../lib/sport/leagues';
+import { leagueRanking, leagueTotals, leagueValue, nslMetrics, nslStatistics } from '../lib/sport/nsl';
+import { nz2026, uk2026 } from '../lib/sport/leagues';
 import { teamRatings } from '../lib/sport/ratings';
 import { performanceBoard } from '../lib/sport/performance';
 import { PerformancePanel } from './performance';
@@ -44,6 +46,7 @@ import {
   Loading,
   MatchRow,
   Pick,
+  reportedDetail,
   ResultDot,
   Retry,
   Save,
@@ -353,7 +356,9 @@ function ProfileHeading({ team, p }: { team: Team; p?: Player }) {
         {p ? <Avatar p={p} full size={136} /> : <Badge team={team} size={129} />}
       </div>
       <div className="profile-info">
-        {p?.otherTeams?.map((id) => <ClubLink key={id} team={club(id)} size={27} />)}
+        {p?.otherTeams?.map((id) => (
+          <ClubLink key={id} team={club(id)} size={27} />
+        ))}
         {p && <ClubLink team={team} size={27} />}
         <h1>{p ? p.name : team.name}</h1>
         <p>{p ? data.join(' · ') : team.abbreviation}</p>
@@ -385,7 +390,7 @@ function ProfileHeading({ team, p }: { team: Team; p?: Player }) {
         )}
       </div>
       <div className="row-actions">
-        {p ? (
+        {p && p.nsl?.totals.length === 0 ? null : p ? (
           <a href={link('compare/players') + '?left=' + p.id} className="outline">
             <ArrowLeftRight size={19} />
             Compare
@@ -489,7 +494,16 @@ export function TeamPage() {
             <>
               <dl className="stat-list">
                 {(stats
-                  ? ['points', 'against', 'goals', 'accuracy', 'gains', 'intercepts', 'feeds', 'assists']
+                  ? [
+                      'points',
+                      'against',
+                      'goals',
+                      'accuracy',
+                      'gains',
+                      'intercepts',
+                      'feeds',
+                      uk2026(e) ? 'twos' : 'assists',
+                    ]
                   : ['points', 'against', 'margin', 'winRate']
                 ).map((k) => (
                   <div key={k}>
@@ -507,15 +521,17 @@ export function TeamPage() {
           )}
         </section>
       </div>
-      {playerRows.length > 0 && (
+      {(playerRows.length > 0 || uk2026(e)) && (
         <section className="card">
           <SectionTitle href={link('rankings') + '?team=' + team.id} action="Rankings">
-            Team leaders
+            {uk2026(e) ? 'Regular-season leaders' : 'Team leaders'}
           </SectionTitle>
           <div className="club-leaders">
-            {(['goals', 'assists', 'gains', 'intercepts'] as Metric[]).map((k) => {
-              const top = rankRows(playerRows, k)[0];
-              const p = top && person(top.id);
+            {(['goals', uk2026(e) ? 'feeds' : 'assists', 'gains', 'intercepts'] as Metric[]).map((k) => {
+              const top = uk2026(e)
+                ? leagueRanking(roster, k, { team: team.id })[0]
+                : rankRows(playerRows, k)[0];
+              const p = top && ('player' in top ? top.player : person(top.id));
               return (
                 p && (
                   <div key={k}>
@@ -819,7 +835,7 @@ export function PlayerPage() {
   const { v, d, e, club, link } = useSite();
   const p = v.player!,
     team = club(p.team);
-  const { lines, loading, error, retry, stats } = useLines();
+  const { lines, loading, error, retry, stats } = useLines(!p.nsl);
   const all = useMemo(() => buildRows(d, [e.id], lines, 'player'), [d, e.id, lines]);
   const rows = all.filter((r) => r.id === p.id);
   const games = d.matches.filter((m) => m.edition === e.id && playerClubs(p).some((id) => involves(m, id)));
@@ -830,6 +846,14 @@ export function PlayerPage() {
     <div className="stack">
       <section className="card profile-card">
         <ProfileHeading team={team} p={p} />
+        {!!p.nsl?.totals.length && (
+          <SummaryStrip
+            stats={(['games', 'points', 'twos', 'feeds', 'gains', 'intercepts'] as Metric[]).map((k) => [
+              labels[k],
+              show(leagueValue(leagueTotals(p), k), k),
+            ])}
+          />
+        )}
         {!!rows.length && (
           <SummaryStrip
             stats={[
@@ -843,7 +867,9 @@ export function PlayerPage() {
           />
         )}
       </section>
-      {loading ? (
+      {p.nsl ? (
+        <LeaguePlayerReport p={p} />
+      ) : loading ? (
         <section className="card">
           <Loading name="player stats" />
         </section>
@@ -893,6 +919,131 @@ export function PlayerPage() {
         </>
       )}
       <OtherEditions person={p} />
+    </div>
+  );
+}
+
+function LeaguePlayerReport({ p }: { p: Player }) {
+  const { d, e, link, club } = useSite();
+  const [team, selectTeam] = useState('');
+  const [mode, selectMode] = useState<'total' | 'average'>('total');
+  const data = p.nsl!;
+  const rows = leagueTotals(p, team);
+  const lookup = new Map(
+    data.reports.map(([game, side, singles, rebounds, details]) => [
+      game,
+      { side, singles, rebounds, details },
+    ]),
+  );
+  const games = d.matches.filter(
+    (m) => m.edition === e.id && lookup.has(m.id) && (!team || lookup.get(m.id)?.side === team),
+  );
+  const hasTwos = games.some((m) => lookup.get(m.id)?.details?.twos !== undefined);
+  const source =
+    data.slug === 'bethan-dyke'
+      ? nslStatistics.replace('team=all', 'team=lexisnexis-dragons')
+      : 'https://www.netballsl.com/players/' + data.slug + '/';
+  return (
+    <div className="pair-grid league-profile">
+      {rows.length > 0 && (
+        <section className="card">
+          <SectionTitle href={link('rankings')} action="Rankings">
+            Regular season
+          </SectionTitle>
+          <div className="toolbar">
+            <Tabs
+              label="Calculation"
+              items={[
+                ['total', 'Totals'],
+                ['average', 'Per match'],
+              ]}
+              value={mode}
+              onChange={selectMode}
+            />
+            {data.totals.length > 1 && (
+              <Pick
+                label="Club"
+                value={team}
+                select={selectTeam}
+                items={[['', 'All clubs'], ...data.totals.map(([id]) => [id, club(id).name] as const)]}
+              />
+            )}
+          </div>
+          <dl className="stat-list">
+            {nslMetrics.map((key) => (
+              <div key={key}>
+                <dt>{key === 'unforced' ? 'Unforced errors' : labels[key]}</dt>
+                <dd>{show(leagueValue(rows, key, mode === 'average'), key)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="caption">
+            <a href={source} target="_blank" rel="noreferrer">
+              NSL player stats
+            </a>{' '}
+            cover rounds 1–14. Each Super Shot counts as one goal and two points. A dash indicates an
+            unavailable figure or rate.
+          </p>
+        </section>
+      )}
+      <section className="card">
+        <SectionTitle action="All matches" href={link('matches')}>
+          Match reports
+        </SectionTitle>
+        <p className="caption">
+          These are the published match figures we found for {p.name}. A dash means a figure is unavailable.
+          {games.some((m) => lookup.get(m.id)?.details?.selection === 'Bench') &&
+            ' A bench listing alone doesn’t confirm an appearance.'}
+          {!data.totals.length && ' The league did not list a regular-season total for this player.'}
+        </p>
+        {games.length ? (
+          <table className="league-log">
+            <thead>
+              <tr>
+                <th scope="col">Match</th>
+                <th scope="col" title="One-point goals">
+                  1pt
+                </th>
+                {hasTwos && (
+                  <th scope="col" title="Super Shots">
+                    2pt
+                  </th>
+                )}
+                <th scope="col" title="Rebounds">
+                  Reb
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {games.map((m) => {
+                const r = lookup.get(m.id)!;
+                const detail = reportedDetail(r.singles, r.details);
+                return (
+                  <tr key={m.id}>
+                    <th scope="row">
+                      <a className="identity" href={matchUrl(m)}>
+                        <span>
+                          {club(m.home).abbreviation} {m.hs}–{m.aws} {club(m.away).abbreviation}
+                          <small>
+                            {stageName(m)} · {dateOf(m, e, 'date')}
+                          </small>
+                          {detail && <small>{detail}</small>}
+                        </span>
+                        <ChevronRight size={16} />
+                      </a>
+                    </th>
+                    <td>{r.singles ?? '—'}</td>
+                    {hasTwos && <td>{r.details?.twos ?? '—'}</td>}
+                    <td>{r.rebounds ?? '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="caption">No individual match figures for this selection.</p>
+        )}
+      </section>
     </div>
   );
 }

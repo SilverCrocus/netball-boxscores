@@ -1381,3 +1381,22 @@
     max-width: 100%;
   }
 }
+
+.league-profile {
+  align-items: start;
+}
+.league-profile .toolbar {
+  margin-bottom: 20px;
+}
+.league-profile .league-log {
+  margin-top: 10px;
+}
+.league-profile .identity small {
+  display: block;
+  margin-top: 3px;
+}
+@media (max-width: 780px) {
+  .pair-grid.league-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

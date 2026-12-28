@@ -23,10 +23,14 @@ export function About() {
           {d.editions.map((e) => {
             const games = d.matches.filter((m) => m.edition === e.id);
             const finished = games.filter(isResult);
-            const boxes = finished.filter((m) => m.caps.PLAYER_BOX_SCORE);
+            const boxes = finished.filter((m) => m.caps.PLAYER_BOX_SCORE === 'AVAILABLE');
+            const leaders = finished.filter((m) => m.caps.PLAYER_BOX_SCORE === 'PARTIAL');
+            const totals = d.players.filter((p) => p.edition === e.id && p.nsl?.totals.length);
             const summary = [
               finished.length ? finished.length + ' results' : null,
               boxes.length ? boxes.length + ' player box scores' : null,
+              leaders.length ? leaders.length + ' team box scores with match leaders' : null,
+              totals.length ? totals.length + ' players with season stats' : null,
               boxes.length
                 ? boxes.filter((m) => m.caps.PLUS_MINUS === 'AVAILABLE').length + ' with verified court time'
                 : null,
@@ -55,10 +59,28 @@ export function About() {
         </div>
         <p>
           Scores and player reports come from published competition data, including Champion Data for Super
-          Netball, the ANZ Premiership and international series. Netball Super League fixtures come from Sky
-          Sports with additional checks against club and venue listings. Times marked TBC have conflicting
-          listings. They can’t be added to your calendar until confirmed. UK scores reported by Sky Sports are
-          provisional. They don’t count towards standings or records.
+          Netball, the ANZ Premiership and international series.
+        </p>
+        <p>
+          The UK{' '}
+          <a href="https://www.netballsl.com/fixtures-and-results/?round=2026-round-1&season=2026">
+            Netball Super League
+          </a>{' '}
+          publishes 2026 results, team box scores and match leaders for one-point goals and rebounds. Its{' '}
+          <a href="https://www.netballsl.com/statistics/?team=all&position=all&season=2026">player totals</a>{' '}
+          cover the regular season. Club reports, World Netball, Netball Junkie and Centre Pass Media add
+          selected player figures, scores at breaks and finals team sheets. Some replacements appear only in
+          match reports. A dash marks an unavailable figure. We keep season totals separate from partial match
+          figures and career stats. Start times come from{' '}
+          <a href="https://www.flashscore.co.uk/netball/united-kingdom/superleague-2026/results/">
+            Flashscore
+          </a>{' '}
+          and club listings.
+        </p>
+        <p>
+          The UK 2027 draw comes from Sky Sports with additional checks against club and venue listings. Times
+          marked TBC have conflicting listings and can’t be added to your calendar until confirmed. Scores
+          reported only by Sky Sports are provisional and don’t count towards standings or records.
         </p>
         <p>
           Glasgow has results, pools and squad lists. A squad place alone doesn’t prove that a player took the
