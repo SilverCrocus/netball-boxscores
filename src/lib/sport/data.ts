@@ -1,3 +1,5 @@
+import type { LineupReview } from './nz-lineups';
+import type { Shootout } from './leagues';
 import type { FixtureLifecycleStatus } from '../edition-capabilities';
 import { formatMatchStage } from '../match-label';
 
@@ -23,12 +25,16 @@ export type Team = {
   logoUrl?: string | null;
   color?: string | null;
   providerId?: number;
+  // Only clubs with Australian artwork can use the Netball Australia CDN.
+  initialsOnly?: boolean;
 };
 export type Entry = { team: string; edition: string; pool?: string | null; label?: string | null };
 export type Player = Entry & {
   id: string;
   name: string;
   position: string;
+  // A single player can have more than one team in the same season.
+  otherTeams?: string[];
   // Season estimate in scoreboard points per 60. Available only after a
   // complete, reconciled model fit for this specific edition.
   adjusted?: number;
@@ -50,6 +56,7 @@ export type Standing = Entry & {
   wins: number;
   losses: number;
   draws: number;
+  bonus?: number;
   gf: number;
   ga: number;
   pct: number;
@@ -62,7 +69,7 @@ export type Fixture = {
   away: string | null;
   start: string;
   zone?: string;
-  status: FixtureLifecycleStatus;
+  status: FixtureLifecycleStatus | 'AWAITING_RESULT';
   quality: 'OFFICIAL_FINAL' | 'CORRECTED' | 'UNOFFICIAL_FINAL' | 'PROVISIONAL' | 'UNKNOWN';
   period: number | null;
   clock: number | null;
@@ -82,6 +89,9 @@ export type Fixture = {
   editionPartial?: string[] | null;
   verified?: boolean;
   liveSource?: boolean;
+  shootout?: Shootout | 'pending';
+  timeUnderReview?: boolean;
+  source?: string;
 };
 export type Directory = {
   editions: Edition[];
@@ -188,6 +198,7 @@ export type MatchEvent = [
 ];
 export type Selection = [team: string, player: string, position: string];
 export type Timeline = {
+  lineupReview?: LineupReview;
   lines?: WireLine[];
   starters?: Selection[];
   lengths?: number[];
@@ -200,12 +211,22 @@ export type Timeline = {
 export function isResult(m: Fixture): m is Fixture & { hs: number; aws: number; home: string; away: string } {
   return (
     m.status === 'COMPLETED' &&
+    m.shootout !== 'pending' &&
     (m.quality === 'OFFICIAL_FINAL' || m.quality === 'CORRECTED') &&
     m.hs !== null &&
     m.aws !== null &&
     m.home !== null &&
     m.away !== null
   );
+}
+export function canSchedule(m: Fixture) {
+  return m.status === 'SCHEDULED' && !m.timeUnderReview;
+}
+export function playerClubs(p: Player) {
+  return [...(p.otherTeams ?? []), p.team];
+}
+export function memberOf(p: Player, team: string) {
+  return p.team === team || Boolean(p.otherTeams?.includes(team));
 }
 export function involves(m: Fixture, id: string) {
   return m.home === id || m.away === id;
@@ -225,7 +246,10 @@ export function stageName(m: Fixture) {
 export function shortTeam(team: Team) {
   return team.abbreviation === 'GIA'
     ? 'GIANTS'
-    : team.name.replace(/^(?:Adelaide|Melbourne|Queensland|NSW|Sunshine Coast|West Coast|Sydney) /, '');
+    : team.name.replace(
+        /^(?:Adelaide|Melbourne|Queensland|NSW|Sunshine Coast|West Coast|Sydney|Northern|Mainland|Central|Southern|WBOP|LexisNexis|NIC Leeds|Birmingham|Loughborough|London|Nottingham) /,
+        '',
+      );
 }
 export function editionTitle(e: Edition) {
   return e.series === 'commonwealth-games-netball' ? e.label : e.name + ' ' + e.season;
@@ -249,6 +273,7 @@ export function editionPath(e: Edition, page = '') {
   return '/competitions/' + e.series + '/' + e.slug + (page ? '/' + page : '');
 }
 export function sourceLink(m: Fixture, e: Edition) {
+  if (m.source) return m.source;
   if (e.series === 'commonwealth-games-netball' && e.slug === 'glasgow-2026')
     return 'https://www.glasgow2026.com/';
   if (m.game && m.feed && m.status !== 'SCHEDULED')

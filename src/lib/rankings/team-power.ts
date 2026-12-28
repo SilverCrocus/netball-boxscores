@@ -75,7 +75,10 @@ export function calculateTeamPowerSnapshot(
         ? TEAM_POWER_METHODOLOGY.leagueHomeAdvantage
         : TEAM_POWER_METHODOLOGY.tournamentHomeAdvantage;
     const expectedHome = expectedScore(home.rating + homeAdvantage, away.rating);
-    const actualHome = match.homeScore === match.awayScore ? 0.5 : match.homeScore > match.awayScore ? 1 : 0;
+    // A shootout determines the result without increasing scoring margin.
+    const actualHome = match.homeScore === match.awayScore
+      ? match.shootoutWinner ? Number(match.shootoutWinner === 'home') : 0.5
+      : Number(match.homeScore > match.awayScore);
     const margin = Math.abs(match.homeScore - match.awayScore);
     const marginMultiplier = Math.min(
       TEAM_POWER_METHODOLOGY.marginCap,

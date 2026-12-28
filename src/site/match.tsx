@@ -9,6 +9,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import {
+  canSchedule,
   courtTimes,
   involves,
   isResult,
@@ -22,6 +23,7 @@ import {
   type Team,
   type Timeline,
 } from '../lib/sport/data';
+import { hcf2027, leagueRules, shootoutLabel, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { sumTimes } from '../lib/sport/court';
 import { calendarLink, elapsed, periodName, runStats } from '../lib/sport/game';
 import { matchUrl, teamUrl } from '../lib/sport/routes';
@@ -41,9 +43,10 @@ import {
   Tabs,
 } from './common';
 import { useResource, useSite } from './context';
-import { Court, PlayByPlay } from './replay';
+import { Court, LineupNote, PlayByPlay } from './replay';
 
 export function Calendar({ m }: { m: Fixture }) {
+  if (!canSchedule(m)) return null;
   return (
     <a className="outline" href={calendarLink(m)} download>
       <CalendarPlus size={18} />
@@ -74,13 +77,21 @@ function Scoreboard({ m }: { m: Fixture }) {
   const { e, club } = useSite();
   const live = m.status === 'LIVE';
   const hasScore = m.hs !== null && m.aws !== null;
-  const status = live
-    ? 'Live' + (m.period ? ' · ' + periodName(m.period) : '')
-    : m.status === 'COMPLETED'
-      ? 'Full time'
-      : m.status === 'SCHEDULED'
-        ? dateOf(m, e, 'time')
-        : m.status[0] + m.status.slice(1).toLowerCase();
+  const status = m.shootout
+    ? shootoutLabel(m)
+    : m.status === 'AWAITING_RESULT'
+      ? 'Score pending'
+      : m.timeUnderReview
+        ? 'Time TBC'
+        : m.quality === 'UNOFFICIAL_FINAL'
+          ? 'Reported score'
+          : live
+            ? 'Live' + (m.period ? ' · ' + periodName(m.period) : '')
+            : m.status === 'COMPLETED'
+              ? 'Full time'
+              : m.status === 'SCHEDULED'
+                ? dateOf(m, e, 'time')
+                : m.status[0] + m.status.slice(1).toLowerCase();
   const where = m.venue === 'To Be Confirmed' ? 'Venue TBC' : m.venue;
   const zone = new Intl.DateTimeFormat('en-GB', { timeZone: venueZone(m, e), timeZoneName: 'short' })
     .formatToParts(new Date(m.start))
@@ -108,6 +119,9 @@ function Scoreboard({ m }: { m: Fixture }) {
             <div className="score-versus">v</div>
           )}
           <span className={live ? 'match-live' : ''}>{status}</span>
+          {m.shootout && m.shootout !== 'pending' && (
+            <span>{club(m.shootout.home > m.shootout.away ? m.home : m.away).name} won</span>
+          )}
         </div>
         <ScoreClub id={m.away} />
       </div>
@@ -655,17 +669,41 @@ function FixturePreview({ m }: { m: Fixture }) {
     <>
       <div className="card upcoming-info">
         <div>
-          <h2>Match day</h2>
-          <p className="caption">
-            Starts at {dateOf(m, e, 'time')} local time. The calendar file sets a 30-minute alert and reserves
-            two hours. Check for schedule changes before travelling.
-          </p>
+          <h2>{m.timeUnderReview ? 'Start time under review' : 'Match day'}</h2>
+          {m.timeUnderReview ? (
+            <p className="caption">
+              The host lists {dateOf(m, e, 'time')} UK time. Other listings differ, so calendar alerts are
+              paused.{' '}
+              <a href={sourceLink(m, e)} target="_blank" rel="noreferrer">
+                Check the host listing
+              </a>
+            </p>
+          ) : (
+            <p className="caption">
+              Starts at {dateOf(m, e, 'time')} local time. The calendar file sets a 30-minute alert and
+              reserves two hours. Check for schedule changes before travelling.
+            </p>
+          )}
+          {hcf2027(e) && !m.final && (
+            <p className="caption">
+              The clock stops after goals in the last two minutes of Q4. {leagueRules(e)}{' '}
+              <a
+                href="https://netball.com.au/news/super-netball-innovates-2027"
+                target="_blank"
+                rel="noreferrer"
+              >
+                2027 rules
+              </a>
+            </p>
+          )}
         </div>
-        <div className="row-actions">
-          <Calendar m={m} />
-          <Save type="reminders" id={m.id} />
-        </div>
-        {user?.reminders.includes(m.id) && (
+        {canSchedule(m) && (
+          <div className="row-actions">
+            <Calendar m={m} />
+            <Save type="reminders" id={m.id} />
+          </div>
+        )}
+        {canSchedule(m) && user?.reminders.includes(m.id) && (
           <p className="caption">
             Saved in <a href="/settings">My CentrePass</a>. Add it to your calendar for the timed alert.
           </p>
@@ -827,16 +865,32 @@ export function MatchPage() {
       ) : !enabled ? (
         <section className="card">
           <Empty
-            title={m.status === 'COMPLETED' ? 'Final score only' : 'Match updates are unavailable'}
+            title={
+              m.shootout === 'pending'
+                ? 'Waiting for the shootout result'
+                : m.status === 'AWAITING_RESULT'
+                  ? 'Waiting for a reported score'
+                  : m.quality === 'UNOFFICIAL_FINAL'
+                    ? 'Score reported by Sky Sports'
+                    : m.status === 'COMPLETED'
+                      ? 'Final score only'
+                      : 'Match updates are unavailable'
+            }
             action={
-              <a className="outline" href={link('standings')}>
-                Standings <ArrowUpRight size={17} />
+              <a className="outline" href={link(e.series === UK_SUPER_LEAGUE ? 'matches' : 'standings')}>
+                {e.series === UK_SUPER_LEAGUE ? 'Matches' : 'Standings'} <ArrowUpRight size={17} />
               </a>
             }
           >
-            {m.status === 'COMPLETED'
-              ? 'This report doesn’t include player stats, periods or play by play.'
-              : 'Check the draw for the latest schedule.'}
+            {m.shootout === 'pending'
+              ? 'This match will count towards standings once the decider is confirmed.'
+              : m.status === 'AWAITING_RESULT'
+                ? 'The scheduled start has passed. We’re checking for a result from Sky Sports. Live scoring is unavailable for this match.'
+                : m.quality === 'UNOFFICIAL_FINAL'
+                  ? 'We haven’t verified this score against the official result.'
+                  : m.status === 'COMPLETED'
+                    ? 'This report doesn’t include player stats, periods or play by play.'
+                    : 'Check the draw for the latest schedule.'}
           </Empty>
         </section>
       ) : loading ? (
@@ -878,6 +932,7 @@ export function MatchPage() {
           </>
         ))
       )}
+      {report?.lineupReview && subpage !== 'court' && <LineupNote review={report.lineupReview} />}
       <div className="match-source">
         <a className="more-link" href={link('matches')}>
           All matches <ArrowUpRight size={16} />
@@ -887,7 +942,11 @@ export function MatchPage() {
             ? 'Glasgow 2026'
             : m.feed && m.game && m.status !== 'SCHEDULED'
               ? 'Match report'
-              : 'Competition source'}{' '}
+              : m.timeUnderReview
+                ? 'Host listing'
+                : e.series === UK_SUPER_LEAGUE
+                  ? 'Sky Sports'
+                  : 'Competition source'}{' '}
           <ArrowUpRight size={16} />
         </a>
       </div>

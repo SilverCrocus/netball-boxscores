@@ -1,0 +1,398 @@
+[
+  {
+    "home": "AOT",
+    "away": "LBL",
+    "round": 1,
+    "start": "2027-03-05T19:00:00.000Z",
+    "venue": "Belle Vue Arena"
+  },
+  {
+    "home": "NFO",
+    "away": "BIR",
+    "round": 1,
+    "start": "2027-03-05T19:30:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "LPU",
+    "away": "CDR",
+    "round": 1,
+    "start": "2027-03-06T18:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "LMA",
+    "away": "LEE",
+    "round": 1,
+    "start": "2027-03-07T16:00:00.000Z",
+    "venue": "Brighton Centre"
+  },
+  {
+    "home": "LEE",
+    "away": "AOT",
+    "round": 2,
+    "start": "2027-03-12T19:00:00.000Z",
+    "venue": "Canon Medical Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "LMA",
+    "round": 2,
+    "start": "2027-03-14T14:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "CDR",
+    "away": "NFO",
+    "round": 2,
+    "start": "2027-03-14T16:00:00.000Z",
+    "venue": "House of Sport"
+  },
+  {
+    "home": "LBL",
+    "away": "LPU",
+    "round": 2,
+    "start": "2027-03-14T16:15:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "LEE",
+    "away": "CDR",
+    "round": 3,
+    "start": "2027-03-19T19:00:00.000Z",
+    "venue": "Canon Medical Arena"
+  },
+  {
+    "home": "AOT",
+    "away": "BIR",
+    "round": 3,
+    "start": "2027-03-19T20:00:00.000Z",
+    "venue": "Belle Vue Arena"
+  },
+  {
+    "home": "LMA",
+    "away": "LBL",
+    "round": 3,
+    "start": "2027-03-20T16:00:00.000Z",
+    "venue": "Essex Sports Arena"
+  },
+  {
+    "home": "NFO",
+    "away": "LPU",
+    "round": 3,
+    "start": "2027-03-20T18:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "LBL",
+    "away": "LEE",
+    "round": 4,
+    "start": "2027-04-02T18:00:00.000Z",
+    "venue": "Sir David Wallace Arena"
+  },
+  {
+    "home": "CDR",
+    "away": "BIR",
+    "round": 4,
+    "start": "2027-04-02T18:30:00.000Z",
+    "venue": "House of Sport"
+  },
+  {
+    "home": "LMA",
+    "away": "NFO",
+    "round": 4,
+    "start": "2027-04-03T16:00:00.000Z",
+    "venue": "Hertfordshire Sports Village"
+  },
+  {
+    "home": "LPU",
+    "away": "AOT",
+    "round": 4,
+    "start": "2027-04-03T17:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "LMA",
+    "away": "LPU",
+    "round": 5,
+    "start": "2027-04-10T14:00:00.000Z",
+    "venue": "Hertfordshire Sports Village"
+  },
+  {
+    "home": "AOT",
+    "away": "CDR",
+    "round": 5,
+    "start": "2027-04-10T16:00:00.000Z",
+    "venue": "Belle Vue Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "LEE",
+    "round": 5,
+    "start": "2027-04-10T17:00:00.000Z",
+    "venue": "Worcester Arena"
+  },
+  {
+    "home": "NFO",
+    "away": "LBL",
+    "round": 5,
+    "start": "2027-04-11T18:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "LBL",
+    "away": "BIR",
+    "round": 6,
+    "start": "2027-04-16T18:00:00.000Z",
+    "venue": "Sir David Wallace Arena"
+  },
+  {
+    "home": "CDR",
+    "away": "LMA",
+    "round": 6,
+    "start": "2027-04-17T14:30:00.000Z",
+    "venue": "M&S Bank Arena",
+    "checkTime": "https://www.mandsbankarena.com/whats-on/netball-super-league-2027/"
+  },
+  {
+    "home": "AOT",
+    "away": "NFO",
+    "round": 6,
+    "start": "2027-04-17T17:00:00.000Z",
+    "venue": "M&S Bank Arena",
+    "checkTime": "https://www.mandsbankarena.com/whats-on/netball-super-league-2027/"
+  },
+  {
+    "home": "LPU",
+    "away": "LEE",
+    "round": 6,
+    "start": "2027-04-18T17:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "LPU",
+    "round": 7,
+    "start": "2027-04-23T18:00:00.000Z",
+    "venue": "Utilita Arena Birmingham"
+  },
+  {
+    "home": "LEE",
+    "away": "NFO",
+    "round": 7,
+    "start": "2027-04-23T18:00:00.000Z",
+    "venue": "Canon Medical Arena"
+  },
+  {
+    "home": "LMA",
+    "away": "AOT",
+    "round": 7,
+    "start": "2027-04-24T15:00:00.000Z",
+    "venue": "Brighton Centre"
+  },
+  {
+    "home": "CDR",
+    "away": "LBL",
+    "round": 7,
+    "start": "2027-04-25T15:00:00.000Z",
+    "venue": "House of Sport",
+    "checkTime": "https://dragonsnetball.com/fixtures-results/"
+  },
+  {
+    "home": "LPU",
+    "away": "BIR",
+    "round": 8,
+    "start": "2027-04-30T18:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "LBL",
+    "away": "AOT",
+    "round": 8,
+    "start": "2027-05-01T16:00:00.000Z",
+    "venue": "Sir David Wallace Arena"
+  },
+  {
+    "home": "LEE",
+    "away": "LMA",
+    "round": 8,
+    "start": "2027-05-01T16:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "NFO",
+    "away": "CDR",
+    "round": 8,
+    "start": "2027-05-01T18:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "AOT",
+    "away": "LEE",
+    "round": 9,
+    "start": "2027-05-07T18:00:00.000Z",
+    "venue": "Belle Vue Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "CDR",
+    "round": 9,
+    "start": "2027-05-07T18:00:00.000Z",
+    "venue": "Worcester Arena"
+  },
+  {
+    "home": "LPU",
+    "away": "LBL",
+    "round": 9,
+    "start": "2027-05-07T18:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "NFO",
+    "away": "LMA",
+    "round": 9,
+    "start": "2027-05-08T16:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "NFO",
+    "round": 10,
+    "start": "2027-05-14T18:00:00.000Z",
+    "venue": "Skydome"
+  },
+  {
+    "home": "LBL",
+    "away": "LMA",
+    "round": 10,
+    "start": "2027-05-15T14:00:00.000Z",
+    "venue": "Sir David Wallace Arena"
+  },
+  {
+    "home": "AOT",
+    "away": "LPU",
+    "round": 10,
+    "start": "2027-05-15T16:00:00.000Z",
+    "venue": "National Cycling Centre"
+  },
+  {
+    "home": "CDR",
+    "away": "LEE",
+    "round": 10,
+    "start": "2027-05-16T15:00:00.000Z",
+    "venue": "House of Sport"
+  },
+  {
+    "home": "LEE",
+    "away": "LPU",
+    "round": 11,
+    "start": "2027-05-21T18:00:00.000Z",
+    "venue": "Canon Medical Arena"
+  },
+  {
+    "home": "LMA",
+    "away": "CDR",
+    "round": 11,
+    "start": "2027-05-22T15:00:00.000Z",
+    "venue": "Essex Sports Arena"
+  },
+  {
+    "home": "NFO",
+    "away": "AOT",
+    "round": 11,
+    "start": "2027-05-22T17:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "LBL",
+    "round": 11,
+    "start": "2027-05-23T17:00:00.000Z",
+    "venue": "Utilita Arena Birmingham"
+  },
+  {
+    "home": "LEE",
+    "away": "LBL",
+    "round": 12,
+    "start": "2027-05-28T18:00:00.000Z",
+    "venue": "Canon Medical Arena"
+  },
+  {
+    "home": "LPU",
+    "away": "NFO",
+    "round": 12,
+    "start": "2027-05-28T18:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "CDR",
+    "away": "AOT",
+    "round": 12,
+    "start": "2027-05-28T18:30:00.000Z",
+    "venue": "House of Sport"
+  },
+  {
+    "home": "LMA",
+    "away": "BIR",
+    "round": 12,
+    "start": "2027-05-29T16:00:00.000Z",
+    "venue": "Hertfordshire Sports Village"
+  },
+  {
+    "home": "LPU",
+    "away": "LMA",
+    "round": 13,
+    "start": "2027-06-04T18:00:00.000Z",
+    "venue": "Copper Box Arena"
+  },
+  {
+    "home": "LBL",
+    "away": "CDR",
+    "round": 13,
+    "start": "2027-06-05T15:00:00.000Z",
+    "venue": "Utilita Arena Birmingham"
+  },
+  {
+    "home": "NFO",
+    "away": "LEE",
+    "round": 13,
+    "start": "2027-06-05T17:00:00.000Z",
+    "venue": "Motorpoint Arena"
+  },
+  {
+    "home": "BIR",
+    "away": "AOT",
+    "round": 13,
+    "start": "2027-06-05T17:15:00.000Z",
+    "venue": "Utilita Arena Birmingham",
+    "checkTime": "https://www.birminghampanthersnetball.com/events/birmingham-panthers-vs-ao-manchester-thunder"
+  },
+  {
+    "home": "AOT",
+    "away": "LMA",
+    "round": 14,
+    "start": "2027-06-11T18:00:00.000Z",
+    "venue": "Belle Vue Arena"
+  },
+  {
+    "home": "LBL",
+    "away": "NFO",
+    "round": 14,
+    "start": "2027-06-11T18:00:00.000Z",
+    "venue": "Sir David Wallace Arena"
+  },
+  {
+    "home": "LEE",
+    "away": "BIR",
+    "round": 14,
+    "start": "2027-06-11T18:00:00.000Z",
+    "venue": "Canon Medical Arena"
+  },
+  {
+    "home": "CDR",
+    "away": "LPU",
+    "round": 14,
+    "start": "2027-06-12T15:00:00.000Z",
+    "venue": "Utilita Arena Cardiff"
+  }
+]

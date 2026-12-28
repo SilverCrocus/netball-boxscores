@@ -1,3 +1,4 @@
+import { domesticLeague } from './leagues';
 import { normalizeStatQuestion } from '../stat-query/normalize';
 import { labels, type Metric } from './metrics';
 import type { Directory, Edition, Player, Team } from './data';
@@ -149,8 +150,21 @@ function find<T extends { id: string }>(q: string, items: T[], names: (item: T) 
   }
   return chosen.sort((a, b) => a.start - b.start);
 }
-export function matchTeams(d: Directory, q: string) {
-  return find(q, d.teams, (t) => [t.name, ...t.aliases, t.abbreviation]);
+
+export function matchTeams(d: Directory, q: string, active?: Edition) {
+  const league = domesticLeague(q);
+  const matches = find(q, d.teams, (t) => [t.name, ...t.aliases, t.abbreviation]).filter(
+    (m) => !league || m.start < league.start || m.end > league.end,
+  );
+  // Use league context only to resolve overlapping aliases. An explicit
+  // "London Pulse" must still work from a Central Pulse page.
+  const editionIds = new Set(
+    d.editions.filter((e) => e.series === (league?.series ?? active?.series)).map((e) => e.id),
+  );
+  const local = new Set(d.entries.filter((x) => editionIds.has(x.edition)).map((x) => x.team));
+  return matches.filter(
+    (m) => local.has(m.item.id) || !matches.some((x) => x.word === m.word && local.has(x.item.id)),
+  );
 }
 export function matchPlayers(players: Player[], q: string) {
   return find(q, players, (p) => {
@@ -196,6 +210,8 @@ export function matchPosition(query: string) {
 export function chooseEdition(d: Directory, active: Edition, q: string, teams: Found<Team>[]) {
   const seasons = [...new Set(q.match(/\b(?:19|20)\d{2}\b/g)?.map(Number) ?? [])];
   const now = new Date().getUTCFullYear();
+  if (!seasons.length && /\bhcf\b/.test(q) && !/\b(last|next|previous) (season|year)\b/.test(q))
+    seasons.push(2027);
   if (!seasons.length && /\b(last (?:year|season)|previous (?:year|season))\b/.test(q))
     seasons.push(active.season - 1);
   if (!seasons.length && /\bnext (season|year)\b/.test(q)) seasons.push(active.season + 1);
@@ -205,13 +221,12 @@ export function chooseEdition(d: Directory, active: Edition, q: string, teams: F
       ? 'commonwealth-games-netball'
       : /constellation|con cup/.test(q)
         ? 'constellation-cup'
-        : /\bssn\b|super netball|suncorp/.test(q)
-          ? 'suncorp-super-netball'
-          : /jamaica series/.test(q)
+        : (domesticLeague(q)?.series ??
+          (/jamaica series/.test(q)
             ? 'australia-jamaica'
             : /south africa series/.test(q)
               ? 'australia-south-africa'
-              : undefined;
+              : undefined));
   const bilateral =
     flag('AUS') && flag('NZL')
       ? 'constellation-cup'

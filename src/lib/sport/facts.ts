@@ -1,4 +1,15 @@
-import { isResult, involves, venueZone, type Player, type Directory, type Edition, type Fixture } from './data';
+import { shootoutLabel, winnerOf } from './leagues';
+import {
+  isResult,
+  involves,
+  memberOf,
+  playerClubs,
+  venueZone,
+  type Player,
+  type Directory,
+  type Edition,
+  type Fixture,
+} from './data';
 import { labels, show, value, type Mode, type Metric, type StatRow } from './metrics';
 import type { GameAnswer, Help } from './questions';
 import { positionWords } from './language';
@@ -36,7 +47,7 @@ export function squadFact(
     return;
   const { summary, team } = context(d, e, scope);
   const roster = d.players
-    .filter((p) => p.team === club && p.edition === e.id && !p.withdrawn)
+    .filter((p) => memberOf(p, club) && p.edition === e.id && !p.withdrawn)
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
   if (!roster.length)
     return {
@@ -81,11 +92,12 @@ export function rosterFact(
       club: p.team,
       profile: { id: p.id, edition: e.id },
     };
+  const clubs = playerClubs(p).map(team).join(' · ');
   const bib = p.position ? (positionWords[p.position] ?? p.position) : '';
   return {
     ...summary,
-    title: positionQuery ? bib || 'Position unavailable' : team(p.team),
-    subtitle: p.name + (positionQuery ? ' · ' + team(p.team) : bib ? ' · ' + bib : '') + ' · Listed squad',
+    title: positionQuery ? bib || 'Position unavailable' : clubs,
+    subtitle: p.name + (positionQuery ? ' · ' + clubs : bib ? ' · ' + bib : '') + ' · Listed squad',
     profile: { id: p.id, edition: e.id },
     club: p.team,
   };
@@ -104,10 +116,20 @@ export function scoreFact(
   const games = matches.filter(isResult).filter((m) => teams.every((t) => involves(m, t)));
   if (!games.length) return;
   type Final = (typeof games)[number];
-  const win = (m: Final) => (m.hs === m.aws ? undefined : m.hs > m.aws ? m.home : m.away);
-  const score = (m: Final) => team(m.home) + ' ' + m.hs + '–' + m.aws + ' ' + team(m.away);
+  const win = winnerOf;
+  const score = (m: Final) =>
+    team(m.home) +
+    ' ' +
+    m.hs +
+    '–' +
+    m.aws +
+    ' ' +
+    team(m.away) +
+    (m.shootout ? ' · ' + shootoutLabel(m) : '');
   if (
-    /\b(?:made|reached|qualified for|making|through to|played in|in) (?:the )?finals\b|\bfinalists\b/.test(q) &&
+    /\b(?:made|reached|qualified for|making|through to|played in|in) (?:the )?finals\b|\bfinalists\b/.test(
+      q,
+    ) &&
     /\b(?:which (?:teams?|clubs?|sides?)|who|list|finalists)\b/.test(q) &&
     !/\b(?:won|scored?|lost|goals?|stats?|points?|intercepts?|assists?|gains?|grand|semi|preliminary|players?|most|highest)\b/.test(
       q,
@@ -186,7 +208,8 @@ export function scoreFact(
     const chosen = games
       .filter(
         (m) =>
-          !direction || (win(m) && (teams.length !== 1 || (win(m) === teams[0]) === (direction === 'winning'))),
+          !direction ||
+          (win(m) && (teams.length !== 1 || (win(m) === teams[0]) === (direction === 'winning'))),
       )
       .slice(0, last);
     if (!chosen.length)
@@ -311,7 +334,7 @@ export function appearanceFact(
   last?: number,
 ): GameAnswer | Help {
   const { team, summary } = context(d, e, scope);
-  const possible = games.filter((m) => involves(m, p.team));
+  const possible = games.filter((m) => playerClubs(p).some((id) => involves(m, id)));
   if (!possible.length)
     return {
       type: 'help',

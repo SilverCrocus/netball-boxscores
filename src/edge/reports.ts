@@ -1,4 +1,6 @@
 import { blankTimes, primaryBib, type CourtGame } from '../lib/sport/court';
+import { australianVenue, resolveShootout } from './australia';
+import { NZ_PREMIERSHIP, nz2026, SUPER_NETBALL } from '../lib/sport/leagues';
 import { glasgowSquads } from './glasgow';
 import { connectRosters } from './rosters';
 import reportIndex from '../../data/results/index.json';
@@ -34,6 +36,12 @@ type CourtFixture = Fixture & { [court]?: CourtGame };
 const archive: unknown = reportIndex;
 export const publications = archive as ReportIndex[];
 const participants: Record<number, [string, string, string, string, string[]]> = {
+  802: ['Mainland Tactix', 'mainland-tactix', 'TAC', '#bc2439', ['Tactix', 'Canterbury Tactix']],
+  803: ['Central Pulse', 'central-pulse', 'PUL', '#9a6408', ['Pulse', 'Te Wānanga o Raukawa Pulse']],
+  805: ['Northern Mystics', 'northern-mystics', 'MYS', '#1265ae', ['Mystics']],
+  808: ['Southern Steel', 'southern-steel', 'STE', '#0083a8', ['Steel']],
+  809: ['WBOP Magic', 'wbop-magic', 'MAG', '#ad222b', ['Magic', 'Waikato Bay of Plenty Magic']],
+  8120: ['Stars', 'stars', 'STA', '#6d4398', ['Northern Stars']],
   801: [
     'Adelaide Thunderbirds',
     'adelaide-thunderbirds',
@@ -78,6 +86,7 @@ function resolveTeam(d: Directory, id: number) {
   let team = d.teams.find((t) => t.slug === slug);
   if (!team) {
     team = { name, slug, abbreviation, color, aliases: [], id: 'squad-' + id };
+    if ([802, 803, 805, 808, 809, 8120].includes(id)) team.initialsOnly = true;
     d.teams.push(team);
   }
   team.providerId = id;
@@ -88,6 +97,8 @@ function resolveTeam(d: Directory, id: number) {
 function newMatch(m: ProviderMatch, e: Edition, home: Team, away: Team): Fixture {
   const result = m.status === 'COMPLETED';
   const test = e.kind === 'SERIES';
+  const shootout = resolveShootout(m);
+  const unknownFormat = shootout === 'pending' && (m.period ?? 0) > 4;
   return {
     id: 'cd-' + m.id,
     game: m.id,
@@ -96,21 +107,23 @@ function newMatch(m: ProviderMatch, e: Edition, home: Team, away: Team): Fixture
     home: home.id,
     away: away.id,
     start: m.start,
-    venue: m.venue,
+    venue: australianVenue(m),
+    ...(shootout ? { shootout } : {}),
     zone: home.abbreviation === 'NZL' ? 'Pacific/Auckland' : undefined,
     status: m.status,
-    quality: result ? 'OFFICIAL_FINAL' : m.status === 'LIVE' ? 'PROVISIONAL' : 'UNKNOWN',
-    hs: m.hs,
-    aws: m.aws,
-    period: m.period,
-    clock: m.clock,
+    quality:
+      shootout === 'pending' || m.status === 'LIVE' ? 'PROVISIONAL' : result ? 'OFFICIAL_FINAL' : 'UNKNOWN',
+    hs: unknownFormat ? null : m.hs,
+    aws: unknownFormat ? null : m.aws,
+    period: unknownFormat ? null : m.period,
+    clock: unknownFormat ? null : m.clock,
     round: m.round,
     final: m.final,
     label: test ? 'Test ' + m.round : null,
     pool: null,
     phase: m.final ? 'FINALS' : test ? 'SERIES' : 'REGULAR_SEASON',
     stage: m.final ? 'Finals' : test ? 'Series' : 'Regular Season',
-    caps: { FINAL_SCORE: 'AVAILABLE' },
+    caps: { FINAL_SCORE: shootout === 'pending' ? 'PROVISIONAL' : 'AVAILABLE' },
   };
 }
 const reportFields = [
@@ -161,7 +174,7 @@ export function attachReports(d: Directory, indexes = publications): Directory {
         name: pack.name,
         kind: pack.kind,
         doubles: pack.kind === 'LEAGUE',
-        zone: 'Australia/Sydney',
+        zone: pack.series === NZ_PREMIERSHIP ? 'Pacific/Auckland' : 'Australia/Sydney',
       };
       d.editions.push(e);
     }
@@ -208,9 +221,10 @@ export function attachReports(d: Directory, indexes = publications): Directory {
       for (const id of [game.home, game.away]) {
         if (!squads.has(id)) squads.set(id, resolveTeam(d, id));
       }
-      if (game.status === 'COMPLETED') {
+      if (game.status === 'COMPLETED' && m.shootout !== 'pending') {
         markVerified(m, e.doubles);
-        if (!linked) {
+        if (nz2026(e)) delete m.caps.NET_POINTS;
+        if (!linked && (!nz2026(e) || pack.court?.[game.id])) {
           m.caps.LINEUPS = 'AVAILABLE';
           m.caps.MATCH_EVENTS = 'AVAILABLE';
           m.caps.SUBSTITUTIONS = 'AVAILABLE';
@@ -237,7 +251,10 @@ export function attachReports(d: Directory, indexes = publications): Directory {
       }
     }
     const allowEstimate =
-      completeFit && usable.size === pack.games.length && !pack.games.some((g) => g.status !== 'COMPLETED');
+      e.series === SUPER_NETBALL &&
+      completeFit &&
+      usable.size === pack.games.length &&
+      !pack.games.some((g) => g.status !== 'COMPLETED');
     if (!linked) {
       for (const team of squads.values()) d.entries.push({ edition: e.id, team: team.id });
       d.standings.push(...calculateStandings(d, e));
@@ -252,6 +269,12 @@ export function attachReports(d: Directory, indexes = publications): Directory {
       const adjusted = allowEstimate ? pack.adjusted?.[id] : undefined;
       const existing = members.get(id);
       if (existing) {
+        if (!linked && existing.team !== team.id) {
+          existing.otherTeams = [...new Set([...(existing.otherTeams ?? []), existing.team])].filter(
+            (id) => id !== team.id,
+          );
+          existing.team = team.id;
+        }
         if (role) existing.position = role;
         if (adjusted != null) existing.adjusted = adjusted;
         else delete existing.adjusted;
@@ -362,6 +385,7 @@ export function timeline(d: Directory, e: Edition, m: Fixture, detail: ProviderT
   let home = 0,
     away = 0;
   return {
+    ...(m.caps.LINEUPS === 'AVAILABLE' && detail.lineupReview ? { lineupReview: detail.lineupReview } : {}),
     quarters: m.caps.PERIOD_SCORES ? detail.quarters : null,
     flow: m.caps.SCORE_FLOW
       ? detail.shots.map(([q, sec, side, id, pts, zone, dist, attempt]) => {

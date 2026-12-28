@@ -1,3 +1,4 @@
+import { reviewedVacancy } from './nz-lineups';
 import { fields } from './data';
 import type { ProviderMatch, ProviderTimeline } from './provider';
 
@@ -18,6 +19,7 @@ export const sumTimes = (seconds: readonly number[]) => seconds.reduce((sum, n) 
 export type CourtLine = [plusMinus: number, ...seconds: number[]];
 export type CourtGame = Record<number, CourtLine>;
 export type Stint = {
+  // A zero marks a reviewed vacancy. It is never a player ID.
   home: number[];
   away: number[];
   seconds: number;
@@ -36,7 +38,8 @@ const fail = (reason: Failure): ReplayResult => ({ ok: false, reason });
 // Build each stint from simultaneous bib changes, including breaks and extra
 // time. A bench appearance never earns the score of its entire quarter.
 export function replayCourt(
-  game: Pick<ProviderMatch, 'home' | 'away' | 'hs' | 'aws' | 'status'>,
+  game: Pick<ProviderMatch, 'home' | 'away' | 'hs' | 'aws' | 'status'> &
+    Partial<Pick<ProviderMatch, 'feed' | 'id'>>,
   report: ProviderTimeline,
 ): ReplayResult {
   const { home, away, hs, aws } = game;
@@ -70,7 +73,8 @@ export function replayCourt(
     if (teams.get(p) !== team || bibIndex(bib) < 0 || playing.get(p) !== 'S') return fail('lineup');
     playing.set(p, bib);
   }
-  function lineup() {
+  const vacancy = reviewedVacancy(game, changes);
+  function lineup(q = 0, start = 0, end = 0) {
     const sides: [number[], number[]] = [blankTimes(), blankTimes()];
     for (const [p, bib] of playing) {
       if (bib === 'S') continue;
@@ -79,7 +83,21 @@ export function replayCourt(
       if (index < 0 || side[index]) return null;
       side[index] = p;
     }
-    return sides.every((side) => side.every(Boolean)) ? sides : null;
+    for (const [i, side] of sides.entries()) {
+      for (const [slot, id] of side.entries()) {
+        if (id) continue;
+        if (
+          !vacancy ||
+          vacancy.side !== (i ? away : home) ||
+          vacancy.bib !== bibs[slot] ||
+          vacancy.q !== q ||
+          vacancy.start !== start ||
+          vacancy.end !== end
+        )
+          return null;
+      }
+    }
+    return sides;
   }
   if (!lineup()) return fail('lineup');
   const validTime = ([q, t]: [number, number, ...unknown[]]) =>
@@ -120,7 +138,7 @@ export function replayCourt(
         playing.set(p, to);
       }
       if (start === duration) break;
-      const current = lineup();
+      const current = lineup(q, start, times[j + 1]);
       if (!current) return fail('lineup');
       const span = times[j + 1] - start;
       const stint: Stint = {
@@ -135,6 +153,7 @@ export function replayCourt(
       quarter.push(stint);
       for (const side of current)
         for (const [bib, p] of side.entries()) {
+          if (!p) continue;
           players[p][bib + 1] += span;
           seconds.set(p, (seconds.get(p) ?? 0) + span);
         }
@@ -182,8 +201,8 @@ export function replayCourt(
     a += qa;
     for (const s of quarter) {
       const difference = s.homePoints - s.awayPoints;
-      for (const p of s.home) players[p][0] += difference;
-      for (const p of s.away) players[p][0] -= difference;
+      for (const p of s.home) if (p) players[p][0] += difference;
+      for (const p of s.away) if (p) players[p][0] -= difference;
       stints.push(s);
     }
   }

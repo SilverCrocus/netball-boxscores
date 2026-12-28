@@ -1,3 +1,4 @@
+import { nz2026, winnerOf, UK_SUPER_LEAGUE } from './leagues';
 import { pointsForResult } from '../edition-rules';
 import { isResult, type Directory, type Edition, type Standing } from './data';
 
@@ -5,25 +6,38 @@ export function calculateStandings(d: Directory, edition: Edition): Standing[] {
   const teams = d.entries.filter((x) => x.edition === edition.id);
   const games = d.matches.filter((m) => m.edition === edition.id && !m.final).filter(isResult);
   if (!games.length) return [];
+  // The UK fixture export has no verified standings/bonus rules.
+  if (edition.series === UK_SUPER_LEAGUE) return [];
+  const nz = nz2026(edition);
   const league = edition.kind === 'LEAGUE';
   const table = teams.map(({ team }) => {
     let wins = 0,
       losses = 0,
       draws = 0,
       gf = 0,
-      ga = 0;
+      ga = 0,
+      points = 0,
+      bonus = 0;
     for (const m of games) {
       if (m.home !== team && m.away !== team) continue;
       const [f, a] = m.home === team ? [m.hs, m.aws] : [m.aws, m.hs];
       gf += f;
       ga += a;
-      if (f > a) wins++;
-      else if (f === a) draws++;
+      const winner = winnerOf(m);
+      if (winner === team) wins++;
+      else if (!winner) draws++;
       else losses++;
+      if (nz) {
+        if (winner === team) points += 3;
+        else if (a > f && a - f <= 5) bonus++;
+      } else if (!league) {
+        if (winner === team) points++;
+      } else if (m.shootout && m.shootout !== 'pending') {
+        points += m.home === team ? m.shootout.homePoints : m.shootout.awayPoints;
+      } else {
+        points += pointsForResult('SSN_4_2_0', winner === team ? 'WIN' : winner ? 'LOSS' : 'DRAW');
+      }
     }
-    const points = league
-      ? wins * pointsForResult('SSN_4_2_0', 'WIN') + draws * pointsForResult('SSN_4_2_0', 'DRAW')
-      : wins;
     return {
       edition: edition.id,
       team,
@@ -34,7 +48,8 @@ export function calculateStandings(d: Directory, edition: Edition): Standing[] {
       gf,
       ga,
       pct: ga ? (100 * gf) / ga : 0,
-      points,
+      points: points + bonus,
+      ...(nz ? { bonus } : {}),
       rank: 0,
     };
   });
@@ -69,5 +84,6 @@ export function champion(d: Directory, e: Edition) {
   const final = d.matches.find(
     (m) => m.edition === e.id && (m.final === 'GRAND' || m.label?.toLowerCase().includes('gold medal')),
   );
-  if (final && isResult(final) && final.hs !== final.aws) return final.hs > final.aws ? final.home : final.away;
+  if (final && isResult(final) && final.hs !== final.aws)
+    return final.hs > final.aws ? final.home : final.away;
 }

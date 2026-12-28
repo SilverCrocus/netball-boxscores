@@ -17,6 +17,12 @@ export function teamRatings(d: Directory, e: Edition) {
       awayTeamId: m.away,
       homeScore: m.hs,
       awayScore: m.aws,
+      shootoutWinner:
+        m.shootout && m.shootout !== 'pending'
+          ? m.shootout.home > m.shootout.away
+            ? 'home'
+            : 'away'
+          : undefined,
     })),
     d.teams,
   ).entries;

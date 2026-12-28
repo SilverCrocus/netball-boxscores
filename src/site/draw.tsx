@@ -9,6 +9,14 @@ import {
   type Edition,
   type Fixture,
 } from '../lib/sport/data';
+import {
+  featuredLeagues,
+  leagueCountry,
+  nz2026,
+  nzNext,
+  UK_SUPER_LEAGUE,
+  winnerOf,
+} from '../lib/sport/leagues';
 import { matchUrl } from '../lib/sport/routes';
 import { Badge, dateOf, EditionMark, Empty, MatchRow, Pick, SectionTitle, Tabs } from './common';
 import { useSite } from './context';
@@ -33,7 +41,10 @@ export function Matches() {
     .map((x) => club(x.team))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const phases = [...new Set(games.slice().reverse().map(schedulePhase))];
-  const upcoming = games.filter((m) => m.status !== 'COMPLETED' && m.status !== 'LIVE');
+  const upcoming = games.filter(
+    (m) => m.status !== 'COMPLETED' && m.status !== 'LIVE' && m.status !== 'AWAITING_RESULT',
+  );
+  const awaiting = games.filter((m) => m.status === 'AWAITING_RESULT');
   const completed = games.filter((m) => m.status === 'COMPLETED');
   const live = games.filter((m) => m.status === 'LIVE');
   const tabs = [
@@ -51,6 +62,7 @@ export function Matches() {
   const include = (m: Fixture) => (!phase || phase === schedulePhase(m)) && (!team || involves(m, team));
   const visible = [
     ...(mode === 'all' ? live : []),
+    ...(mode !== 'upcoming' ? awaiting : []),
     ...(mode !== 'results' ? upcoming.reverse() : []),
     ...(mode !== 'upcoming' ? completed : []),
   ].filter(include);
@@ -60,16 +72,23 @@ export function Matches() {
     const key =
       game.status === 'LIVE'
         ? 'Live now'
-        : date +
-          (mode === 'all' && completed.length && upcoming.length
-            ? game.status === 'COMPLETED'
-              ? ' · Results'
-              : ' · Fixtures'
-            : '');
+        : game.status === 'AWAITING_RESULT'
+          ? 'Awaiting results'
+          : date +
+            (mode === 'all' && completed.length && upcoming.length
+              ? game.status === 'COMPLETED'
+                ? ' · Results'
+                : ' · Fixtures'
+              : '');
     if (!sections.has(key)) sections.set(key, []);
     sections.get(key)!.push(game);
   }
   const allFinals = games.some(isFinal);
+  const showNZUpdate =
+    nz2026(e) &&
+    mode === 'upcoming' &&
+    !upcoming.length &&
+    !d.editions.some((ed) => ed.series === e.series && ed.season > e.season);
   const reset = () => {
     setMode('all');
     setTeam('');
@@ -85,6 +104,11 @@ export function Matches() {
           </p>
         </div>
         <div className="row-actions">
+          {e.kind === 'LEAGUE' && (
+            <a className="outline" href="/calendar">
+              <CalendarDays size={18} /> All leagues
+            </a>
+          )}
           {live.length > 0 && (
             <a className="outline live-text" href={link('live')}>
               <Radio size={19} />
@@ -136,11 +160,13 @@ export function Matches() {
         <div className="card">
           <Empty
             title={
-              mode === 'upcoming' && !upcoming.length
-                ? 'No more fixtures this season'
-                : mode === 'results' && !completed.length
-                  ? 'Results will appear after the first match'
-                  : 'No matches for these filters'
+              showNZUpdate
+                ? nzNext.title
+                : mode === 'upcoming' && !upcoming.length
+                  ? 'No more fixtures this season'
+                  : mode === 'results' && !completed.length
+                    ? 'Results will appear after the first match'
+                    : 'No matches for these filters'
             }
             action={
               <button className="outline" onClick={reset}>
@@ -148,9 +174,16 @@ export function Matches() {
               </button>
             }
           >
-            {editionTitle(e)}
-            {team ? ' · ' + club(team).name : ''}
-            {phase ? ' · ' + phase : ''}
+            {showNZUpdate ? (
+              <>
+                {nzNext.detail}{' '}
+                <a href={nzNext.source} target="_blank" rel="noreferrer">
+                  Netball NZ announcement
+                </a>
+              </>
+            ) : (
+              [editionTitle(e), team ? club(team).name : '', phase].filter(Boolean).join(' · ')
+            )}
           </Empty>
         </div>
       )}
@@ -199,7 +232,9 @@ export function Live() {
             }
           >
             {next[0] && nearest
-              ? 'Next up · ' + dateOf(next[0], nearest, 'long') + ' at ' + dateOf(next[0], nearest, 'time')
+              ? 'Next up · ' +
+                dateOf(next[0], nearest, 'long') +
+                (next[0].timeUnderReview ? ' · Time TBC' : ' at ' + dateOf(next[0], nearest, 'time'))
               : 'Check back on match day.'}
           </Empty>
         </div>
@@ -226,7 +261,7 @@ function FinalGame({ m }: { m: Fixture }) {
       </div>
       {[m.home, m.away].map((id, i) => {
         const t = club(id);
-        const won = isResult(m) && (i === 0 ? m.hs > m.aws : m.aws > m.hs);
+        const won = isResult(m) && winnerOf(m) === (i === 0 ? m.home : m.away);
         return (
           <div key={i} className={'playoff-team' + (won ? ' won' : '')}>
             <Badge team={t} size={38} />
@@ -247,7 +282,12 @@ export function Finals() {
   const { d, e, link } = useSite();
   const games = d.matches.filter((m) => m.edition === e.id && isFinal(m)).reverse();
   const cup = e.kind === 'TOURNAMENT';
-  const rounds = cup ? ['SEMI_FINALS', 'MEDAL_MATCHES'] : ['SEMI', 'PRELIM', 'GRAND'];
+  const nz = nz2026(e);
+  const rounds = cup
+    ? ['SEMI_FINALS', 'MEDAL_MATCHES']
+    : nz
+      ? ['ELIM', 'GRAND']
+      : ['SEMI', 'PRELIM', 'GRAND'];
   return (
     <div className="stack">
       <div className="toolbar page-heading">
@@ -259,7 +299,7 @@ export function Finals() {
       </div>
       {games.length > 0 ? (
         <>
-          <div className={'finals-grid' + (cup ? ' medals' : '')}>
+          <div className={'finals-grid' + (cup || nz ? ' medals' : '')}>
             {rounds.map((id, i) => {
               const items = games.filter((m) => (cup ? m.phase === id : m.final === id));
               return (
@@ -268,7 +308,9 @@ export function Finals() {
                     {
                       (cup
                         ? ['Semi-finals', 'Medal matches']
-                        : ['Semi-finals', 'Preliminary final', 'Grand Final'])[i]
+                        : nz
+                          ? ['Elimination final', 'Grand Final']
+                          : ['Semi-finals', 'Preliminary final', 'Grand Final'])[i]
                     }
                   </h2>
                   <div className="stack">
@@ -287,7 +329,9 @@ export function Finals() {
           <p className="caption">
             {cup
               ? 'The two semi-final winners play for gold. The other two teams play for bronze.'
-              : 'First plays second for a direct place in the Grand Final. The losing side meets the winner of third versus fourth in the preliminary final.'}
+              : nz
+                ? 'First place goes straight to the Grand Final. Second and third play an elimination final for the other spot.'
+                : 'First plays second for a direct place in the Grand Final. The losing side meets the winner of third versus fourth in the preliminary final.'}
           </p>
         </>
       ) : (
@@ -313,11 +357,19 @@ export function Finals() {
 export function CompetitionsPage() {
   const { d } = useSite();
   const [kind, setKind] = useState('all');
-  const editions = d.editions.filter((e) => kind === 'all' || e.kind === kind);
+  const latest = featuredLeagues(d.editions);
+  const editions = [...latest, ...d.editions.filter((e) => !latest.includes(e))].filter(
+    (e) => kind === 'all' || e.kind === kind,
+  );
   return (
     <div className="stack competitions-page">
       <div className="page-heading toolbar">
-        <h1>Competitions</h1>
+        <div>
+          <h1>Competitions</h1>
+          <a className="more-link" href="/calendar">
+            <CalendarDays size={17} /> League calendar <ArrowUpRight size={16} />
+          </a>
+        </div>
         <Tabs
           label="Competition type"
           value={kind}
@@ -334,14 +386,14 @@ export function CompetitionsPage() {
         {editions.map((e) => {
           const games = d.matches.filter((m) => m.edition === e.id);
           const covered = games.some((m) => m.caps.PLAYER_BOX_SCORE);
-          const started = games.some((m) => m.status === 'COMPLETED');
+          const started = d.standings.some((s) => s.edition === e.id);
           const participants = d.entries.filter((x) => x.edition === e.id);
           return (
             <section className="card competition-entry" key={e.id}>
               <a href={editionPath(e)}>
                 <div className="toolbar">
                   <EditionMark e={e} />
-                  <span>{e.label}</span>
+                  <span>{[leagueCountry(e), e.label].filter(Boolean).join(' · ')}</span>
                   <ArrowUpRight size={21} />
                 </div>
                 <h2>{e.name}</h2>
@@ -353,7 +405,9 @@ export function CompetitionsPage() {
                     ? 'Scores, team and player stats'
                     : started
                       ? 'Scores, standings and squads'
-                      : 'Fixtures and venues'}
+                      : e.series === UK_SUPER_LEAGUE && games.some((m) => m.status === 'COMPLETED')
+                        ? 'Fixtures and reported scores'
+                        : 'Fixtures and venues'}
                 </p>
               </a>
               <div className="entry-links">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, ChevronRight, Search } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, ChevronRight, Search } from 'lucide-react';
 import type {
   Answer,
   GameAnswer,
@@ -9,7 +9,7 @@ import type {
   StatSample,
 } from '../lib/sport/questions';
 import { labels, description, metricNotes, show, type Metric } from '../lib/sport/metrics';
-import { editionTitle, shortTeam, type Edition } from '../lib/sport/data';
+import { editionPath, editionTitle, shortTeam, type Edition } from '../lib/sport/data';
 import { ratingNames } from '../lib/sport/performance';
 import { bibs } from '../lib/sport/court';
 import { elapsed } from '../lib/sport/game';
@@ -18,50 +18,79 @@ import { PerformanceMethod } from './about';
 import { href, matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { useSite } from './context';
 import { fetchJson } from './context';
-import { Athlete, Badge, ClubLink, Empty, Loading, MatchRow, Retry, SectionTitle, Share } from './common';
+import {
+  Athlete,
+  Badge,
+  ClubLink,
+  EditionMark,
+  Empty,
+  Loading,
+  MatchRow,
+  Retry,
+  SectionTitle,
+  Share,
+} from './common';
 import { RosterGrid } from './profiles';
 import { StandingsTable } from './home';
+import { nz2026, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { AskBar, CompetitionBar } from './navigation';
 
 export const ideas = (e: Edition) =>
-  e.kind === 'TOURNAMENT'
+  nz2026(e)
     ? [
-        'Who won gold at Glasgow?',
-        'Biggest win in Glasgow',
-        'Australia results in Glasgow',
-        'Who won the bronze medal?',
-        'Pool A standings',
-        'Who was in Uganda’s Glasgow squad?',
+        'Who won the ANZ Premiership in 2026?',
+        'Most goals in the Grand Final',
+        'Most intercepts',
+        'Mystics results',
+        'Top 5 players for assists',
+        'Who scored the most two-point shots?',
       ]
-    : e.kind === 'SERIES'
+    : e.series === UK_SUPER_LEAGUE
       ? [
-          'Who won the series?',
-          'Which player scored the most goals?',
-          'Who had the most gains?',
-          'Most assists in Test 1',
-          'Most intercepts in Q4',
-          'Australia results',
+          'When is round 1?',
+          'London Pulse fixtures',
+          'AO Thunder fixtures',
+          'London Mavericks fixtures',
+          'When is round 14?',
         ]
-      : [
-          'Who scored the most goals this season?',
-          'Grace Nweke stats',
-          'Who has the highest CentrePass Performance?',
-          'How many times did Grace Nweke score over 50 goals?',
-          'Who had the longest winning streak?',
-          'Most points in the Power Five',
-          'Top 5 players for intercepts',
-          'Who scored the most Super Shots in 2025?',
-          'Compare Grace Nweke and Donnell Wallam',
-          'Who had the most assists in the grand final?',
-          'Most gains by a goal keeper',
-          'Vixens results against Fever',
-          'Most goals in the fourth quarter',
-          'Grace Nweke goals by quarter',
-          'Which match had the most goals?',
-          'Who won the Constellation Cup?',
-          'Who won gold in Glasgow?',
-          'When is the first Vixens game in 2027?',
-        ];
+      : e.kind === 'TOURNAMENT'
+        ? [
+            'Who won gold at Glasgow?',
+            'Biggest win in Glasgow',
+            'Australia results in Glasgow',
+            'Who won the bronze medal?',
+            'Pool A standings',
+            'Who was in Uganda’s Glasgow squad?',
+          ]
+        : e.kind === 'SERIES'
+          ? [
+              'Who won the series?',
+              'Which player scored the most goals?',
+              'Who had the most gains?',
+              'Most assists in Test 1',
+              'Most intercepts in Q4',
+              'Australia results',
+            ]
+          : [
+              'Who scored the most goals this season?',
+              'Grace Nweke stats',
+              'Who has the highest CentrePass Performance?',
+              'How many times did Grace Nweke score over 50 goals?',
+              'Who had the longest winning streak?',
+              'Most points in the Power Five',
+              'Top 5 players for intercepts',
+              'Who scored the most Super Shots in 2025?',
+              'Compare Grace Nweke and Donnell Wallam',
+              'Who had the most assists in the grand final?',
+              'Most gains by a goal keeper',
+              'Vixens results against Fever',
+              'Most goals in the fourth quarter',
+              'Grace Nweke goals by quarter',
+              'Which match had the most goals?',
+              'Who won the Constellation Cup?',
+              'Who won gold in Glasgow?',
+              'When is the first Vixens game in 2027?',
+            ];
 
 export function Ideas({ options }: { options: string[] }) {
   const { link } = useSite();
@@ -512,7 +541,28 @@ function MatchesAnswer({ answer }: { answer: GameAnswer }) {
         {(answer.winner || answer.club) && <Badge team={club(answer.winner ?? answer.club!)} size={66} />}
         <h1>{answer.title}</h1>
       </div>
-      {answer.subtitle !== answer.scope && <p>{answer.subtitle}</p>}
+      {answer.subtitle !== answer.scope && (!answer.leagues || answer.editionIds.length === 1) && (
+        <p>{answer.subtitle}</p>
+      )}
+      {answer.leagues && (
+        <div className="choices answer-profile">
+          {answer.editionIds.map((id) => {
+            const league = d.editions.find((o) => o.id === id)!;
+            return (
+              <a key={id} className="choice" href={editionPath(league)}>
+                <EditionMark e={league} />
+                <span>{editionTitle(league)}</span>
+                <ChevronRight size={18} />
+              </a>
+            );
+          })}
+          <a className="choice" href="/calendar">
+            <CalendarDays size={24} />
+            <span>League calendar</span>
+            <ArrowUpRight size={18} />
+          </a>
+        </div>
+      )}
       {answer.roster && (
         <>
           <RosterGrid
@@ -586,12 +636,19 @@ function MatchesAnswer({ answer }: { answer: GameAnswer }) {
           See standings <ArrowUpRight size={18} />
         </a>
       )}
+      {answer.leagues && answer.matchIds.length > 0 && (
+        <SectionTitle>
+          {d.matches.some((m) => m.id === answer.matchIds[0] && m.status === 'SCHEDULED')
+            ? 'Next matches · Venue times'
+            : 'Latest matches'}
+        </SectionTitle>
+      )}
       {answer.matchIds
         .filter((id) => d.matches.some((m) => m.id === id))
         .map((id) => (
           <MatchRow key={id} m={d.matches.find((m) => m.id === id)!} venue />
         ))}
-      {e.source && (
+      {e.source && answer.editionIds.length === 1 && (
         <p className="caption">
           <a href={e.source}>Competition source</a>
         </p>
@@ -737,7 +794,16 @@ export function Explore() {
   return (
     <>
       <AskBar initial={q} hero={!q} active={active} />
-      <CompetitionBar active={active} />
+      {(result?.type === 'games' && result.leagues && result.editionIds.length > 1) ||
+      (result?.type === 'help' && result.source) ? (
+        <div className="toolbar league-index-link">
+          <a className="more-link" href="/competitions">
+            All competitions <ArrowUpRight size={17} />
+          </a>
+        </div>
+      ) : (
+        <CompetitionBar active={active} />
+      )}
       {q ? (
         error ? (
           <div className="card">
@@ -776,6 +842,14 @@ export function Explore() {
               <div className="card">
                 <Empty as="h1" title={result.title}>
                   {result.message}
+                  {result.source && (
+                    <>
+                      {' '}
+                      <a href={result.source.href} target="_blank" rel="noreferrer">
+                        {result.source.label}
+                      </a>
+                    </>
+                  )}
                 </Empty>
                 <Ideas options={result.options} />
               </div>

@@ -1,4 +1,5 @@
 import { normalizeEmail } from '../lib/email';
+import { canSchedule } from '../lib/sport/data';
 import type { Account } from '../lib/sport/data';
 import { HttpError, json, requireMethod } from './runtime';
 import type { Sports } from './store';
@@ -98,7 +99,7 @@ export async function accountRoute(api: Sports): Promise<Response> {
           : d.matches.some(
               (m) =>
                 m.id === id &&
-                (action !== 'reminders' || (m.status === 'SCHEDULED' && Date.parse(m.start) > Date.now())),
+                (action !== 'reminders' || (canSchedule(m) && Date.parse(m.start) > Date.now())),
             );
       if (!available) throw new HttpError(404, 'That selection is no longer available.');
     }

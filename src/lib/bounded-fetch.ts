@@ -2,13 +2,15 @@ type NextFetchInit = RequestInit & {
   next?: { revalidate?: number };
 };
 
-export async function fetchJsonWithinLimits<T>(input: {
+type FetchOptions = {
   url: string;
   label: string;
   timeoutMs: number;
   maxBytes: number;
   init?: NextFetchInit;
-}): Promise<T> {
+};
+
+export async function fetchTextWithinLimits(input: FetchOptions): Promise<string> {
   const response = await fetch(input.url, {
     ...input.init,
     signal: AbortSignal.timeout(input.timeoutMs),
@@ -17,17 +19,21 @@ export async function fetchJsonWithinLimits<T>(input: {
     throw new Error(`${input.label} error: ${response.status} ${response.statusText}`.trim());
   }
 
-  // Test doubles and non-standard fetch adapters may expose json() without a
-  // web stream. Native Node/Next responses always use the bounded path below.
-  if (!response.headers || !response.body) return response.json() as Promise<T>;
-
-  const declaredLength = Number(response.headers.get('content-length'));
+  const declaredLength = Number(response.headers?.get('content-length'));
   if (Number.isFinite(declaredLength) && declaredLength > input.maxBytes) {
     await response.body?.cancel().catch(() => undefined);
     throw new Error(`${input.label} response exceeded ${input.maxBytes} bytes`);
   }
-  if (!response.body) throw new Error(`${input.label} response did not contain a body`);
 
+  // Native responses stream through the byte counter. Some test and
+  // framework adapters only supply json() or text() without a web stream.
+  if (!response.body) {
+    const raw =
+      typeof response.text === 'function' ? await response.text() : JSON.stringify(await response.json());
+    if (new TextEncoder().encode(raw).length > input.maxBytes)
+      throw new Error(`${input.label} response exceeded ${input.maxBytes} bytes`);
+    return raw;
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let bytes = 0;
@@ -50,6 +56,11 @@ export async function fetchJsonWithinLimits<T>(input: {
     reader.releaseLock();
   }
 
+  return raw;
+}
+
+export async function fetchJsonWithinLimits<T>(input: FetchOptions): Promise<T> {
+  const raw = await fetchTextWithinLimits(input);
   try {
     return JSON.parse(raw) as T;
   } catch {

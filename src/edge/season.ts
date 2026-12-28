@@ -9,6 +9,7 @@ import {
   type ReportIndex,
   type ProviderTimeline,
 } from '../lib/sport/provider';
+import { resolveShootout } from './australia';
 import { HttpError, type Backend } from './runtime';
 
 const hour = 3_600_000;
@@ -119,6 +120,7 @@ export class SeasonReports {
       // A published correction supersedes a previously cached score. A
       // cancellation or postponement must not preserve an old box score.
       pack.games[pack.games.indexOf(original)] = game;
+      if (resolveShootout(game) === 'pending') continue;
       if (game.status === 'LIVE') {
         toLoad.unshift(game);
         continue;

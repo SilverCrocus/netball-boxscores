@@ -28,6 +28,7 @@ import {
   editionTitle,
   venueZone,
   isResult,
+  memberOf,
   involves,
   shortTeam,
   type Directory,
@@ -67,13 +68,35 @@ import {
   type Subject,
 } from './metrics';
 import type { WireLine } from './data';
+import {
+  nz2026,
+  NZ_PREMIERSHIP,
+  nzNext,
+  requestedLeagues,
+  shootoutLabel,
+  UK_SUPER_LEAGUE,
+  winnerOf,
+} from './leagues';
 import { ratingNames, priorMinutes, teamMinimum, teamGames } from './performance';
 import { bibs } from './court';
 import { elapsed } from './game';
-import { impactQuestion, ratingIntent, noRating, type RatingAnswer, type RatingPlan } from './rating-questions';
+import {
+  impactQuestion,
+  ratingIntent,
+  noRating,
+  type RatingAnswer,
+  type RatingPlan,
+} from './rating-questions';
 
 type HelpCode = 'sample' | 'input' | 'metric' | 'ambiguous' | 'coverage' | 'empty' | 'unknown';
-export type Help = { type: 'help'; code: HelpCode; title: string; message: string; options: string[] };
+export type Help = {
+  type: 'help';
+  code: HelpCode;
+  title: string;
+  message: string;
+  options: string[];
+  source?: { href: string; label: string };
+};
 type Summary = { editionIds: string[]; scope: string; note?: string };
 export type GameAnswer = Summary & {
   type: 'games';
@@ -82,6 +105,7 @@ export type GameAnswer = Summary & {
   matchIds: string[];
   winner?: string;
   standings?: boolean;
+  leagues?: boolean;
   standingIds?: string[];
   profile?: { id: string; edition: string };
   club?: string;
@@ -164,6 +188,14 @@ const help = (code: HelpCode, title: string, message: string, options = suggesti
   message,
   options,
 });
+const nzDrawUpdate = (): Help => ({
+  ...help('coverage', nzNext.title, nzNext.detail, [
+    '2026 ANZ Premiership finals',
+    'NZ league standings',
+    'All leagues',
+  ]),
+  source: { href: nzNext.source, label: 'Netball NZ announcement' },
+});
 const ordinals = ['first', 'second', 'third', 'fourth'];
 function numeralWords(q: string) {
   return q.replace(
@@ -207,6 +239,25 @@ function gamesAnswer(
 ): GameAnswer | Help {
   const team = (id: string | null) => d.teams.find((t) => t.id === id)?.name ?? 'TBC';
   const base: Summary = { editionIds: [e.id], scope };
+  if (/\bhow many (?:matches|games|fixtures|rounds) (?:are|were|in|does|do|this)\b/.test(q)) {
+    const regular = matches.filter((m) => !m.final && teams.every((id) => involves(m, id)));
+    const countRounds = /\bhow many rounds\b/.test(q);
+    const rounds = new Set(regular.map((m) => m.round).filter((n) => n !== null)).size;
+    if (e.kind === 'LEAGUE' && regular.length && rounds)
+      return {
+        ...base,
+        type: 'games',
+        title: countRounds ? rounds + ' regular-season rounds' : regular.length + ' regular-season matches',
+        subtitle: [
+          teams.map(team).join(' v '),
+          countRounds ? regular.length + ' matches' : rounds + ' rounds',
+          editionTitle(e),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        matchIds: [],
+      };
+  }
   const place = finishPlace(q);
   if (
     place ||
@@ -262,7 +313,7 @@ function gamesAnswer(
   const target = matches.filter((m) => teams.every((id) => involves(m, id)));
   const played = target.filter(isResult);
   const whole =
-    !/\b(round|semi|prelim|preliminary|quarter|test [1-9]|match [1-9]|last game|last match|bronze|pool)\b/.test(
+    !/\b(round|semi|prelim|preliminary|elimination|quarter|test [1-9]|match [1-9]|last game|last match|bronze|pool)\b/.test(
       q,
     );
   if (
@@ -273,11 +324,13 @@ function gamesAnswer(
     played.length > 0
   ) {
     const id = champion(d, e);
-    if (id) {
+    if (
+      id &&
+      (e.kind === 'SERIES' ||
+        played.some((m) => m.final === 'GRAND' || m.label?.toLowerCase().includes('gold medal')))
+    ) {
       const final = played.find((m) => m.final === 'GRAND' || m.label?.toLowerCase().includes('gold medal'));
-      const wins = played.filter(
-        (m) => involves(m, id) && ((m.hs > m.aws && m.home === id) || (m.aws > m.hs && m.away === id)),
-      ).length;
+      const wins = played.filter((m) => winnerOf(m) === id).length;
       const title = team(id) + (e.kind === 'TOURNAMENT' ? ' won gold' : ' won ' + editionTitle(e));
       return {
         ...base,
@@ -309,6 +362,7 @@ function gamesAnswer(
           timeZone: venueZone(next, e),
           timeZoneName: 'short',
         }).format(new Date(next.start)),
+        next.timeUnderReview ? 'Start time under review' : undefined,
         next.venue,
       ]
         .filter(Boolean)
@@ -316,6 +370,31 @@ function gamesAnswer(
       matchIds: future.slice(0, last ?? 12).map((m) => m.id),
     };
   }
+  if (!upcoming && !played.length && e.series === UK_SUPER_LEAGUE) {
+    const reported = target.filter((m) => m.quality === 'UNOFFICIAL_FINAL' || m.status === 'AWAITING_RESULT');
+    const first = reported[0];
+    if (first)
+      return {
+        ...base,
+        type: 'games',
+        title:
+          team(first.home) +
+          (first.hs === null ? ' v ' : ' ' + first.hs + '–' + first.aws + ' ') +
+          team(first.away),
+        subtitle:
+          first.hs === null
+            ? 'Score pending · No live coverage'
+            : 'Reported by Sky Sports · Provisional score',
+        matchIds: reported.slice(0, last ?? 12).map((m) => m.id),
+      };
+  }
+  if (
+    upcoming &&
+    nz2026(e) &&
+    !/\b2026\b/.test(q) &&
+    !d.editions.some((ed) => ed.series === NZ_PREMIERSHIP && ed.season > e.season)
+  )
+    return nzDrawUpdate();
   if (!played.length || upcoming)
     return help(
       'empty',
@@ -325,16 +404,27 @@ function gamesAnswer(
     );
   const selected = played.slice(0, last ?? (/\b(latest|last (?:game|match)|most recent)\b/.test(q) ? 1 : 20));
   const first = selected[0];
-  const winner = first.hs === first.aws ? undefined : first.hs > first.aws ? first.home : first.away;
+  const winner = winnerOf(first);
   const firstTeam = teams[0];
-  const wins = selected.filter(
-    (m) => m.hs !== m.aws && (m.hs > m.aws ? m.home : m.away) === firstTeam,
-  ).length;
-  const draws = selected.filter((m) => m.hs === m.aws).length;
-  const score = team(first.home) + ' ' + first.hs + '–' + first.aws + ' ' + team(first.away);
+  const wins = selected.filter((m) => winnerOf(m) === firstTeam).length;
+  const draws = selected.filter((m) => !winnerOf(m)).length;
+  const score =
+    team(first.home) +
+    ' ' +
+    first.hs +
+    '–' +
+    first.aws +
+    ' ' +
+    team(first.away) +
+    (first.shootout ? ' · ' + shootoutLabel(first) : '');
   const roundWinners = !teams.length && selected.length > 1 && wantWinner && /\b(?:round|rd) ?\d+\b/.test(q);
   const title = roundWinners
-    ? selected.map((m) => (m.hs === m.aws ? 'Draw' : team(m.hs > m.aws ? m.home : m.away))).join(', ')
+    ? selected
+        .map((m) => {
+          const id = winnerOf(m);
+          return id ? team(id) : 'Draw';
+        })
+        .join(', ')
     : selected.length === 1 && winner && wantWinner
       ? team(winner) + ' won'
       : firstTeam && selected.length > 1
@@ -371,6 +461,27 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     ),
   );
   const q = withoutClock(original);
+  const leagues = requestedLeagues(d.editions, q);
+  if (leagues?.length) {
+    const first = leagues[0];
+    const fixtures = d.matches.filter((m) => leagues.some((e) => e.id === m.edition));
+    const next = fixtures.filter((m) => m.status === 'SCHEDULED').reverse();
+    return {
+      type: 'games',
+      leagues: true,
+      editionIds: leagues.map((e) => e.id),
+      scope: 'Domestic leagues',
+      title: leagues.length > 1 ? 'Netball leagues' : editionTitle(first),
+      subtitle:
+        leagues.length > 1
+          ? leagues.map(editionTitle).join(' · ')
+          : d.entries.filter((t) => t.edition === first.id).length +
+            ' teams · ' +
+            fixtures.length +
+            ' matches',
+      matchIds: (next.length ? next : fixtures).slice(0, 4).map((m) => m.id),
+    };
+  }
   const impact = impactQuestion(q, question);
   if (impact) return impact;
   if (
@@ -392,7 +503,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     );
   }
   if (
-    /\b(nba|afl|nrl|nfl|football|soccer|cricket|premier league|anz premiership|world cup|netball super league|nsl|fast5|fast five|netball nations cup)\b/.test(
+    /\b(nba|afl|nrl|nfl|football|soccer|cricket|premier league|world cup|fast5|fast five|netball nations cup)\b/.test(
       q,
     )
   ) {
@@ -444,7 +555,17 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       editionIds: [current.id],
     };
   }
-  const sides = matchTeams(d, q);
+  const sides = matchTeams(d, q, current);
+  const ambiguous = sides.find((s, i) => sides.findIndex((x) => x.word === s.word) !== i);
+  if (ambiguous) {
+    const choices = sides.filter((s) => s.word === ambiguous.word).map((s) => s.item.name);
+    return help(
+      'input',
+      'Which team do you mean?',
+      choices.join(' or ') + '?',
+      choices.map((name) => q.replace(ambiguous.word, name)),
+    );
+  }
   const {
     options: editions,
     unavailable,
@@ -453,6 +574,12 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     all,
     explicit,
   } = chooseEdition(d, current, q, sides);
+  if (
+    unavailable.includes(2027) &&
+    (explicit ?? current.series) === NZ_PREMIERSHIP &&
+    available.includes(2026)
+  )
+    return nzDrawUpdate();
   if (unavailable.length || !editions.length)
     return help(
       'coverage',
@@ -461,6 +588,12 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
     );
   const e = editions[0];
   const ids = editions.map((e) => e.id);
+  if (nz2026(e) && directMetrics.includes('netPoints'))
+    return help(
+      'coverage',
+      'No Net Points for this league',
+      'The NZ reports include goals, assists, intercepts and two-point shots.',
+    );
   const athletes = d.players.filter((p) => ids.includes(p.edition));
   const players = matchPlayers(athletes, q);
   const teams = sides.map((t) => t.item.id);
@@ -568,7 +701,10 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       ['Who won ' + editionTitle(e) + '?', 'Test 4 score in ' + editionTitle(e)],
     );
   }
-  if (finalGame && e.kind !== 'SERIES') {
+  if (/\belimination final\b/.test(q)) {
+    matches = matches.filter((m) => m.final === 'ELIM');
+    tag.push('Elimination final');
+  } else if (finalGame && e.kind !== 'SERIES') {
     matches = matches.filter((m) => m.final === 'GRAND' || /gold medal/i.test(m.label ?? ''));
     tag.push(e.kind === 'LEAGUE' ? 'Grand Final' : 'Gold medal');
   } else if (/\bgrand final(?:s|ists?)?\b/.test(q)) {
@@ -583,7 +719,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   } else if (/\bregular season|home and away|excluding finals|without finals|before finals\b/.test(q)) {
     matches = matches.filter((m) => m.phase === 'REGULAR_SEASON');
     tag.push('Regular season');
-  } else if (/\bfinals\b/.test(q)) {
+  } else if (/\b(?:finals|playoffs)\b/.test(q)) {
     matches = matches.filter((m) => m.final || ['MEDAL_MATCHES', 'SEMI_FINALS'].includes(m.phase ?? ''));
     tag.push('Finals');
   }
@@ -653,6 +789,12 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   if (last) tag.push((first ? 'First ' : 'Last ') + last + (last === 1 ? ' match' : ' matches'));
   const position = matchPosition(q);
   if (rating) {
+    if (nz2026(e))
+      return help(
+        'coverage',
+        'No performance ratings for this league',
+        'Try goals, assists or intercepts from ANZ Premiership box scores.',
+      );
     const adjusted = rating === 'adjusted';
     if (
       ids.length !== 1 ||
@@ -881,11 +1023,20 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   if (/\b(who|which team) (?:had the |got the )?most wins\b/.test(q)) metrics = ['wins'];
   if (!metrics.length && /\b(?:win|beat|defeat)\b/.test(q) && teams.length === 2 && !/\bdid\b/.test(q))
     metrics = ['wins'];
+  const drawOnly = Boolean(
+    (round || /\b(?:finals?|playoffs)\b/.test(q)) &&
+      !metrics.length &&
+      !players.length &&
+      !wantWinner &&
+      !/\bresults?\b/.test(q),
+  );
   if (
     !players.length &&
     !participants &&
     !metrics.some((k) => needsCourt(k) || k === 'minutes') &&
     (upcoming ||
+      drawOnly ||
+      /\bhow many (?:matches|games|fixtures|rounds) (?:are|were|in|does|do|this)\b/.test(q) ||
       Boolean(finishPlace(q)) ||
       (teams.length === 1 &&
         /\b(?:where did .+ finish|what (?:position|place) did .+ finish|how did .+ (?:do|go))\b/.test(q) &&
@@ -902,7 +1053,17 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   ) {
     if (!teams.length && !explicit && /\b(who did|who beat|when did|how did)\b/.test(q))
       return help('unknown', 'Which team?', 'Use a team in this draw.');
-    return gamesAnswer(d, e, tag.join(' · '), matches, teams, q, upcoming, wantWinner, last);
+    return gamesAnswer(
+      d,
+      e,
+      tag.join(' · '),
+      matches,
+      teams,
+      q,
+      upcoming || (drawOnly && matches.some((g) => g.status === 'SCHEDULED')),
+      wantWinner,
+      last,
+    );
   }
   const combined = players.length === 2 && /\b(?:combined|together|between them|between the two)\b/.test(q);
   const bySeason =
@@ -1114,7 +1275,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   const naturalOpponent =
     players.length === 1 &&
     teams.length === 1 &&
-    players[0].item.team !== teams[0] &&
+    !memberOf(players[0].item, teams[0]) &&
     /\b(?:play|played|score against|face|faced|beat)\b/.test(q);
   const against =
     compared && !bySeason ? undefined : (opponent?.item.id ?? (naturalOpponent ? teams[0] : undefined));
@@ -1711,7 +1872,12 @@ export function answerText(d: Directory, result: Answer): string {
       .join(' vs ');
   if (result.type === 'quarters')
     return result.parts.map((part, i) => 'Q' + (i + 1) + ' · ' + answerText(d, part)).join(' / ');
-  if (result.type === 'help') return result.code === 'sample' ? result.message : result.title;
+  if (result.type === 'help')
+    return result.source
+      ? result.title + ' · ' + result.message
+      : result.code === 'sample'
+        ? result.message
+        : result.title;
   if (result.type === 'games') {
     const names = result.roster
       ?.map((id) => d.players.find((p) => p.id === id && p.edition === result.editionIds[0])?.name)

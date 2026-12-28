@@ -1,6 +1,6 @@
 # CentrePass architecture
 
-Updated 26 December 2026. [Operations and recovery](runbooks/cloudflare.md) covers the live service. The repository also retains the previous Node application and the governed import tools.
+Updated 28 December 2026. [Operations and recovery](runbooks/cloudflare.md) covers the live service. The repository also retains the previous Node application and the governed import tools.
 
 ## Website and request path
 
@@ -15,6 +15,7 @@ Browser
       Hyperdrive -> Supabase PostgreSQL      publication state, accounts, saved matches
       Workers Static Assets                  verified match reports
       Champion Data -> Workers KV            active draw and final reports
+      Sky Sports -> Workers KV               provisional UK results
       Workers AI                             optional metric classification
 ```
 
@@ -35,6 +36,10 @@ The [sports access functions](../scripts/edge/sports.sql) filter published editi
 
 - For 2026 Super Netball, a report can fill a legacy season-wide gap only when the published match ID, source feed, home and away teams, official quality and scores agree. A withdrawn match, specific partial override, corrected result, or missing field blocks supplementation. The database remains the fallback for its permitted fields. Starters and substitutions need their own coverage.
 - The other Super Netball seasons and international series have independent, explicitly configured publications. They use provider IDs and reviewed [roster links](../src/edge/rosters.ts). Uncertain names stay separate. A new database edition takes precedence over a duplicate feed edition.
+- The 2026 [ANZ Premiership](https://anzpremiership.co.nz/premiership/fixtures-results/ladder.html) combines 30 league games and two finals from feeds `13022` and `13023`. The ladder awards three points for a win and one for a loss by up to five. The top seed hosts the winner of the elimination final. A player can represent two clubs under one athlete ID. Each box score retains the club for that match. [Replay exceptions](../src/lib/sport/nz-lineups.ts) record two short-handed spells and one inferred substitution, with links to the match accounts. This season has neither Net Points nor an Australian-trained performance rating.
+- [The UK schedule](../data/results/nsl-2027.json) is a separate, versioned snapshot. [The importer](../scripts/edge/uk-draw.ts) checks 14 rounds of [Sky Sports fixtures](https://www.skysports.com/netball/news/13594826/netball-super-league-fixtures-set-for-2027-season-with-netball-super-cup-heading-to-nottinghams-motorpoint-arena) against the eight clubs and a set of host listings. Ordered team pairs identify the 56 regular-season matches. A disputed start is marked for review and blocks reminders and calendar downloads. [Request-driven score checks](../src/edge/uk-results.ts) read an allowlisted public season article after matches. They may attach a provisional score only to the published round, date and pairing. Broadcaster results are excluded from official results, tables and player statistics.
+- The Australian series keeps the `suncorp-super-netball` URL through the [2027 HCF name change](https://netball.com.au/news/hcf-super-netball-na-unveils-new-naming-rights-partner). [Venue and shootout checks](../src/edge/australia.ts) apply only to the 2027 regular season. A pending shootout cannot award a draw or enter a table. A verified decider changes the winner and the published competition points without adding attempts to regulation goals.
+- [The league calendar](../src/lib/sport/calendar.ts) groups fixtures by the selected time zone before calculating the Monday of each week. Match pages retain venue-local times. Published UTC start times supply calendar exports.
 - Glasgow uses the governed [source bundle](../data/glasgow-2026/v1/) and production results in PostgreSQL. It has 38 final scores, pool tables and 12 squads. [Selection lists](../src/edge/glasgow.ts) use the four verified final lists from the v1 sidecar that lacked complete primary positions. [Team England](https://teamengland.org/news/clark-ready-to-seize-her-commonwealth-chance) confirmed one late replacement. The original profile stays accessible as a withdrawal. The Worker keeps unverified positions blank and counts only active selections. Player minutes, shooting and detailed plays require individual reports. Existing import, correction and unpublish procedures remain in [the index](README.md).
 - [Season refresh](../src/edge/season.ts) checks eligible fixture lists on demand from seven days before a published fixture. It verifies the feed, match and both sides before accepting a live update. It stores completed, reconciled public reports in KV. In-progress numbers are provisional. Traffic drives the refresh. There is no permanent poller or guarantee of instant delivery.
 

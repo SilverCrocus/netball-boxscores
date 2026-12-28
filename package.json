@@ -45,6 +45,7 @@
     "impact:history": "tsx scripts/research/fetch-history.ts",
     "impact:backtest": "tsx scripts/research/backtest.ts",
     "results:refresh": "tsx scripts/edge/refresh-results.ts",
+    "results:uk": "tsx scripts/edge/refresh-super-league.ts",
     "profile:d1": "tsx scripts/edge/d1-profile.ts",
     "test:site": "tsx scripts/edge/check-site.ts"
   },

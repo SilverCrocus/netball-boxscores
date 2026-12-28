@@ -5,7 +5,15 @@ import { type Background, type Bindings, HttpError, json, requireMethod } from '
 import { Sports } from './store';
 import { page } from './web';
 import { publicResponse } from './public-response';
-import { canonical, editionPath, isResult, stageName, type Directory, type Fixture } from '../lib/sport/data';
+import {
+  canSchedule,
+  canonical,
+  editionPath,
+  isResult,
+  stageName,
+  type Directory,
+  type Fixture,
+} from '../lib/sport/data';
 import { directorySearch, landing, playerUrl, teamUrl } from '../lib/sport/routes';
 import { buildSecurityHeaders } from '../lib/security-headers';
 
@@ -14,6 +22,8 @@ function publicMatch(d: Directory, m: Fixture) {
     id: m.id,
     competitionId: m.edition,
     scheduledAt: m.start,
+    timeUnderReview: m.timeUnderReview ?? false,
+    shootout: m.shootout ?? null,
     venue: m.venue,
     status: m.status,
     resultQuality: m.quality,
@@ -114,7 +124,7 @@ async function publicData(api: Sports) {
   const matches = d.matches.filter((m) => m.edition === e.id);
   if (event) {
     const m = d.matches.find((m) => m.id === event[1]);
-    if (event[2] === 'calendar.ics' && m?.status === 'SCHEDULED') {
+    if (event[2] === 'calendar.ics' && m && canSchedule(m)) {
       return new Response(eventCalendar(d, m), {
         headers: {
           'Content-Type': 'text/calendar; charset=utf-8',
@@ -123,7 +133,13 @@ async function publicData(api: Sports) {
         },
       });
     }
-    if (!m || !['LIVE', 'COMPLETED'].includes(m.status) || event[2] === 'calendar.ics')
+    if (
+      !m ||
+      m.shootout === 'pending' ||
+      m.quality === 'UNOFFICIAL_FINAL' ||
+      !['LIVE', 'COMPLETED'].includes(m.status) ||
+      event[2] === 'calendar.ics'
+    )
       throw new HttpError(404, 'Match unavailable.');
     const detail = await api.detail(m);
     if (event[2] === 'report') return json(detail);
@@ -224,6 +240,7 @@ function sitemap(d: Directory) {
     '/teams',
     '/players',
     '/competitions',
+    '/calendar',
     '/records',
     '/rankings',
     '/compare/players',
@@ -252,7 +269,10 @@ function sitemap(d: Directory) {
 async function dispatch(api: Sports) {
   const { url, request } = api;
   const path = url.pathname;
-  if (url.hostname === 'centrepass.io' || (url.hostname === 'www.centrepass.io' && url.protocol !== 'https:')) {
+  if (
+    url.hostname === 'centrepass.io' ||
+    (url.hostname === 'www.centrepass.io' && url.protocol !== 'https:')
+  ) {
     return Response.redirect(canonical + url.pathname + url.search, 308);
   }
   if (path === '/api/stats/query') return ask(api);
@@ -328,7 +348,10 @@ const handler = {
           : value,
       );
     }
-    return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers });
+    return new Response(request.method === 'HEAD' ? null : response.body, {
+      status: response.status,
+      headers,
+    });
   },
 };
 export default handler;

@@ -10,6 +10,7 @@ import {
 } from './data';
 import { bibIndex, bibs, sumTimes } from './court';
 import { elapsed } from './game';
+import { winnerOf } from './leagues';
 
 export const courtRateMinimum = 30;
 export const needsCourt = (key: Metric) => key === 'plusMinus' || key === 'courtTime';
@@ -232,12 +233,13 @@ export function buildRows(
     const home = m.home === team;
     const f = home ? m.hs : m.aws,
       a = home ? m.aws : m.hs;
+    const winner = winnerOf(m);
     const values: StatRow['values'] = { games: 1 };
     if (!period) {
-      values.wins = Number(f > a);
-      values.draws = Number(f === a);
-      values.losses = Number(f < a);
-      values.winRate = f > a ? 100 : 0;
+      values.wins = Number(winner === team);
+      values.draws = Number(!winner);
+      values.losses = Number(!!winner && winner !== team);
+      values.winRate = winner === team ? 100 : 0;
       if (!player) {
         values.margin = f - a;
         values.against = a;
@@ -272,7 +274,7 @@ export function buildRows(
       opponent: home ? m.away : m.home,
       values,
       bibSeconds,
-      outcome: f > a ? 'W' : f === a ? 'D' : 'L',
+      outcome: winner === team ? 'W' : !winner ? 'D' : 'L',
     });
   }
   for (const raw of wire) {

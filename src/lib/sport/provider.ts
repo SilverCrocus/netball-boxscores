@@ -1,4 +1,5 @@
 import type { CDFixtureMatch, CDRawMatchInfo, CDRawScoreFlowEntry } from '../../types/champion-data';
+import { reviewNZLineup, type LineupReview } from './nz-lineups';
 import { sourceFields as fields, type Measures, type Quarter } from './data';
 import type { CourtGame } from './court';
 
@@ -37,6 +38,7 @@ export type ReportIndex = ProviderEdition & {
 };
 export type ProviderSummary = Record<string, ProviderLine[]>;
 export type ProviderTimeline = {
+  lineupReview?: LineupReview;
   shots: [number, number, number, number, number, number, number, number][];
   quarters: Quarter[];
   changes: [number, number, number, number, string, string][];
@@ -218,6 +220,8 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
     ];
   });
   const durations = d.periodInfo?.qtr ?? [];
+  if (match.feed === 13243 && !match.final && durations.length > 4)
+    throw new Error('Shootout attempts cannot count as regular match statistics');
   if (match.status === 'COMPLETED' && (durations.length < 4 || durations.length > 6))
     throw new Error('Unexpected number of periods');
   const lengths = durations.map((p) => p.periodSeconds);
@@ -352,5 +356,6 @@ export function readReport(match: ProviderMatch, { matchStats: d }: ProviderData
     starters: complete ? starters : undefined,
     changes: changes.map((s) => [s.period, s.periodSeconds, s.squadId, s.playerId, s.fromPos, s.toPos]),
   };
+  reviewNZLineup(match, timeline, players);
   return { athletes, lines, timeline };
 }

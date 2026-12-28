@@ -4,6 +4,8 @@ import {
   byDate,
   editionTitle,
   involves,
+  memberOf,
+  playerClubs,
   isResult,
   shortTeam,
   type Team,
@@ -26,6 +28,7 @@ import {
   type Metric,
   type Mode,
 } from '../lib/sport/metrics';
+import { nz2026 } from '../lib/sport/leagues';
 import { teamRatings } from '../lib/sport/ratings';
 import { performanceBoard } from '../lib/sport/performance';
 import { PerformancePanel } from './performance';
@@ -218,7 +221,7 @@ export function RosterGrid({ items }: { items: Player[] }) {
           <div>
             <b>{p.name}</b>
             <small>
-              {[p.position, shortTeam(club(p.team))].filter(Boolean).join(' · ')}
+              {[p.position, ...playerClubs(p).map((id) => shortTeam(club(id)))].filter(Boolean).join(' · ')}
               {p.captain ? ' · Captain' : ''}
             </small>
           </div>
@@ -239,11 +242,14 @@ export function Players() {
   const term = words(q);
   const shown = players.filter(
     (p) =>
-      (!team || p.team === team) &&
+      (!team || memberOf(p, team)) &&
       (!role || p.position === role) &&
-      [p.name, ...p.aliases, club(p.team).name, positionWords[p.position] || ''].some((s) =>
-        words(s).includes(term),
-      ),
+      [
+        p.name,
+        ...p.aliases,
+        ...playerClubs(p).map((id) => club(id).name),
+        positionWords[p.position] || '',
+      ].some((s) => words(s).includes(term)),
   );
   return (
     <div className="stack">
@@ -327,7 +333,7 @@ function SummaryStrip({ stats }: { stats: [string, string | number][] }) {
   );
 }
 function ProfileHeading({ team, p }: { team: Team; p?: Player }) {
-  const { link } = useSite();
+  const { link, club } = useSite();
   const credit = p && (p.photoCredit || p.photoSourceUrl || p.photoLicense);
   const data = p
     ? [
@@ -347,6 +353,7 @@ function ProfileHeading({ team, p }: { team: Team; p?: Player }) {
         {p ? <Avatar p={p} full size={136} /> : <Badge team={team} size={129} />}
       </div>
       <div className="profile-info">
+        {p?.otherTeams?.map((id) => <ClubLink key={id} team={club(id)} size={27} />)}
         {p && <ClubLink team={team} size={27} />}
         <h1>{p ? p.name : team.name}</h1>
         <p>{p ? data.join(' · ') : team.abbreviation}</p>
@@ -434,7 +441,7 @@ function TeamFixtures({ games, team }: { games: Fixture[]; team: Team }) {
 export function TeamPage() {
   const { d, e, v, person, link } = useSite();
   const team = v.team!;
-  const roster = useRoster().players.filter((p) => p.team === team.id);
+  const roster = useRoster().players.filter((p) => memberOf(p, team.id));
   const games = d.matches.filter((m) => m.edition === e.id && involves(m, team.id));
   const table = d.standings.find((s) => s.edition === e.id && s.team === team.id);
   const rating = teamRatings(d, e).find((t) => t.entity.id === team.id);
@@ -666,7 +673,8 @@ function PlayerLog({ p, rows }: { p: Player; rows: StatRow[] }) {
         </table>
       </div>
       <p className="caption">
-        Scores show {shortTeam(club(p.team))} first. Open any opponent to see the box score.
+        Scores show {p.otherTeams?.length ? 'the player’s team that day' : shortTeam(club(p.team))} first.
+        Open any opponent to see the box score.
         {timed &&
           ' Time and plus-minus use verified minutes and seconds. Select Match time for official whole minutes.'}
       </p>
@@ -688,16 +696,18 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
   }));
   const playerRating = useMemo(
     () =>
-      performanceBoard(
-        d.players.filter((x) => x.edition === e.id),
-        all,
-      ).get(p.id),
-    [d, e.id, p.id, all],
+      nz2026(e)
+        ? undefined
+        : performanceBoard(
+            d.players.filter((x) => x.edition === e.id),
+            all,
+          ).get(p.id),
+    [d, e, p.id, all],
   );
   const rank = rankRows(all, measure).find((x) => x.id === p.id);
   return (
     <>
-      <PerformancePanel result={playerRating} appearances={rows.length} />
+      {!nz2026(e) && <PerformancePanel result={playerRating} appearances={rows.length} />}
       <div className="pair-grid">
         <section className="card form-chart">
           <div className="toolbar">
@@ -798,7 +808,7 @@ function PlayerReport({ p, rows, all }: { p: Player; rows: StatRow[]; all: StatR
         ))}
         <p className="caption">
           Best shows the highest single-match figure in each category.{' '}
-          <a href="/about#performance">How CentrePass Performance works</a>
+          {!nz2026(e) && <a href="/about#performance">How CentrePass Performance works</a>}
         </p>
       </section>
       <PlayerLog p={p} rows={rows} />
@@ -812,7 +822,7 @@ export function PlayerPage() {
   const { lines, loading, error, retry, stats } = useLines();
   const all = useMemo(() => buildRows(d, [e.id], lines, 'player'), [d, e.id, lines]);
   const rows = all.filter((r) => r.id === p.id);
-  const games = d.matches.filter((m) => m.edition === e.id && involves(m, p.team));
+  const games = d.matches.filter((m) => m.edition === e.id && playerClubs(p).some((id) => involves(m, id)));
   const keyStats = specialities(p)
     .filter((k) => total(rows, k) !== null)
     .slice(0, 3);
@@ -826,7 +836,9 @@ export function PlayerPage() {
               ['Matches', rows.length],
               ['Official minutes', show(total(rows, 'minutes'))],
               ...keyStats.map((k) => [labels[k], show(total(rows, k), k)] as [string, string]),
-              ['Net Points', show(total(rows, 'netPoints'))],
+              ...(total(rows, 'netPoints') === null
+                ? []
+                : [['Net Points', show(total(rows, 'netPoints'))] as [string, string]]),
             ]}
           />
         )}

@@ -1134,3 +1134,94 @@
     padding: 10px 4px;
   }
 }
+
+.empty p a {
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.league-index-link {
+  margin: 18px 4px;
+}
+.competition-bar .calendar-home {
+  margin-left: auto;
+  min-height: 42px;
+  letter-spacing: -0.02em;
+}
+.competition-bar .calendar-home + .all-comps {
+  margin-left: 0;
+}
+@media (max-width: 950px) {
+  .competition-bar .calendar-home {
+    flex: 0 0 38px;
+    justify-content: center;
+  }
+  .competition-bar .calendar-home span {
+    display: none;
+  }
+}
+.league-calendar {
+  padding-top: 10px;
+}
+.calendar-controls {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.calendar-controls .tabs {
+  background: #e0e4ec;
+}
+.calendar-period {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.calendar-period .picker:last-child {
+  margin-left: 8px;
+}
+.calendar-period button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-width: 620px) {
+  .calendar-controls .tab-wrap,
+  .calendar-controls .tabs,
+  .calendar-period {
+    width: 100%;
+  }
+  .calendar-controls .tabs {
+    max-width: none;
+  }
+  .calendar-controls .tabs button {
+    flex: 1 0 auto;
+  }
+  .calendar-period {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1.6fr) 30px minmax(0, 1fr);
+  }
+  .calendar-period .icon-button {
+    width: 30px;
+  }
+  .calendar-period .picker:last-child {
+    margin-left: 0;
+  }
+  .calendar-period select {
+    font-size: 13px;
+    padding-left: 8px;
+    padding-right: 21px;
+    width: 100%;
+  }
+  .calendar-period .picker svg {
+    right: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .calendar-controls .tabs button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .calendar-period select {
+    font-size: 12px;
+    padding-inline: 6px 19px;
+  }
+}

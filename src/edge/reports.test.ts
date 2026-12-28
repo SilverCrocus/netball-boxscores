@@ -72,18 +72,27 @@ describe('Released match data', () => {
               (row) => row[1] === side && row[2] && (unpack(row).minutes ?? 0) > 0,
             );
             const sign = side === match.home ? 1 : -1;
+            // The Stars and Magic each conceded two more points than
+            // they scored during a documented six-player spell.
+            const vacant =
+              match.game === 130220201 && side === match.away
+                ? { bib: 4, seconds: 118 }
+                : match.game === 130220202 && side === match.home
+                  ? { bib: 5, seconds: 132 }
+                  : undefined;
             check(
               playing.every((row) => courtTimes(row) && unpack(row).plusMinus !== null),
               'every appearance has time and a result',
             );
             check(
-              playing.reduce((n, row) => n + unpack(row).plusMinus!, 0) === sign * 7 * (match.hs - match.aws),
+              playing.reduce((n, row) => n + unpack(row).plusMinus!, 0) ===
+                sign * 7 * (match.hs - match.aws) + (vacant ? 2 : 0),
               'plus-minus conservation',
             );
             for (let i = 0; i < 7; i++) {
               check(
                 playing.reduce((n, row) => n + courtTimes(row)![i], 0) ===
-                  data.lengths.reduce((s, v) => s + v, 0),
+                  data.lengths.reduce((s, v) => s + v, 0) - (vacant?.bib === i ? vacant.seconds : 0),
                 'bib time conservation',
               );
             }
@@ -113,9 +122,9 @@ describe('Released match data', () => {
       }
     }
     expect(errors).toEqual([]);
-    expect(verifiedCourts).toBeGreaterThanOrEqual(128);
+    expect(verifiedCourts).toBeGreaterThanOrEqual(160);
     expect(extra).toBeGreaterThanOrEqual(2);
-    expect(finished).toBeGreaterThanOrEqual(134);
+    expect(finished).toBeGreaterThanOrEqual(166);
   });
   it('uses scoreboard points for the grand final even when a team made fewer goals', () => {
     const game = full.matches.find((m) => m.game === 129500301)!;

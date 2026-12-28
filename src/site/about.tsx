@@ -54,9 +54,15 @@ export function About() {
         </div>
         <p>
           Scores and player reports come from published competition data, including Champion Data for Super
-          Netball and the international series. Glasgow has results, pools and squad lists. A squad place
-          alone doesn’t prove that a player took the court. We leave a position blank when we can’t verify it.
-          For the late change to England’s squad, see{' '}
+          Netball, the ANZ Premiership and international series. Netball Super League fixtures come from Sky
+          Sports with additional checks against club and venue listings. Times marked TBC have conflicting
+          listings. They can’t be added to your calendar until confirmed. UK scores reported by Sky Sports are
+          provisional. They don’t count towards standings or records.
+        </p>
+        <p>
+          Glasgow has results, pools and squad lists. A squad place alone doesn’t prove that a player took the
+          court. We leave a position blank when we can’t verify it. For the late change to England’s squad,
+          see{' '}
           <a
             href="https://teamengland.org/news/clark-ready-to-seize-her-commonwealth-chance"
             rel="noreferrer"

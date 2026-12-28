@@ -12,6 +12,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { featuredLeagues, NZ_PREMIERSHIP, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { editionTitle, type Edition } from '../lib/sport/data';
 import { changeCompetition, directorySearch, type Page } from '../lib/sport/routes';
 import { Badge, Dialog, EditionMark, Empty } from './common';
@@ -182,7 +183,7 @@ function Competitions({ seasons = false, active }: { seasons?: boolean; active?:
   const { v, e: current, d, url } = useSite();
   const e = active ?? current;
   const change = (next: Edition) => changeCompetition(d, v, next, e, url);
-  const series = [...new Set(d.editions.map((x) => x.series))];
+  const series = [...new Set([...featuredLeagues(d.editions), ...d.editions].map((x) => x.series))];
   return (
     <div className="choices">
       {series.map((key) => {
@@ -242,6 +243,17 @@ export function CompetitionBar({ active }: { active?: Edition } = {}) {
       ) : (
         <span className="season-label">{e.label}</span>
       )}
+      {v.page === '' && e.kind === 'LEAGUE' && (
+        <a
+          href="/calendar"
+          className="more-link calendar-home"
+          aria-label="League calendar"
+          title="League calendar"
+        >
+          <CalendarDays size={21} />
+          <span>League calendar</span>
+        </a>
+      )}
       <button className="outline all-comps" type="button" onClick={() => open('competitions')}>
         All competitions <ChevronDown size={19} strokeWidth={2.5} />
       </button>
@@ -252,6 +264,8 @@ export function CompetitionBar({ active }: { active?: Edition } = {}) {
 export function questions(e: Edition, latest?: string) {
   if (e.kind === 'TOURNAMENT') return ['Who won gold?', 'Australia results', 'Biggest win'];
   if (e.kind === 'SERIES') return ['Most goals', 'Who won the series?', 'Most intercepts'];
+  if (e.series === NZ_PREMIERSHIP) return ['Most goals', 'Mystics results', 'Most intercepts'];
+  if (e.series === UK_SUPER_LEAGUE) return ['When is round 1?', 'Pulse fixtures', 'Thunder fixtures'];
   if (latest === 'upcoming') return ['When is round 1?', 'Vixens fixtures', 'Most goals in 2026'];
   return ['Most goals this season', 'Grace Nweke stats', 'Most intercepts'];
 }
@@ -375,7 +389,7 @@ function SearchBox() {
         <input
           type="search"
           aria-label="Find players, teams or matches"
-          placeholder="Player, team or match"
+          placeholder="Player, team, league or match"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           maxLength={180}
@@ -434,7 +448,14 @@ export function Panel({ type }: { type: NonNullable<OpenPanel> }) {
       onClose={() => open(null)}
     >
       {type === 'competitions' ? (
-        <Competitions seasons />
+        <>
+          <a href="/calendar" className="choice">
+            <CalendarDays size={22} />
+            <span>League calendar</span>
+            <ArrowRight size={18} />
+          </a>
+          <Competitions seasons />
+        </>
       ) : type === 'search' ? (
         <SearchBox />
       ) : (
@@ -443,6 +464,7 @@ export function Panel({ type }: { type: NonNullable<OpenPanel> }) {
             [
               ['teams', 'Teams'],
               ...more,
+              ['calendar', 'League calendar'],
               ['competitions', 'All competitions'],
               ['live', 'Live scores'],
               ['settings', 'My CentrePass'],
@@ -469,6 +491,7 @@ export function Footer() {
       </div>
       <nav aria-label="Footer">
         <a href="/competitions">Competitions</a>
+        <a href="/calendar">League calendar</a>
         <a href={link('live')}>Live scores</a>
         <a href={link('rankings')}>Rankings</a>
         <a href={link('records')}>Records</a>

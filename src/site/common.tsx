@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { secondaryPlayerPhotoUrl } from '../lib/player-photo';
 import { countryFlagForTeam } from '../lib/country-flags';
 import {
+  playerClubs,
   shortTeam,
   stageName,
   venueZone,
@@ -13,9 +14,27 @@ import {
   type Team,
 } from '../lib/sport/data';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
+import { NZ_PREMIERSHIP, UK_SUPER_LEAGUE, winnerOf } from '../lib/sport/leagues';
 import { useSite, type Preference } from './context';
 
 export function EditionMark({ e }: { e: Edition }) {
+  if (e.series === NZ_PREMIERSHIP || e.series === UK_SUPER_LEAGUE) {
+    const nz = e.series === NZ_PREMIERSHIP;
+    return (
+      <svg className="edition-mark" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="20" fill={nz ? '#073c73' : '#50248b'} />
+        <path
+          d="M6 16Q22 3 38 16M6 28Q22 41 38 28"
+          stroke={nz ? '#53cfff' : '#ff79b9'}
+          strokeWidth="2.5"
+          fill="none"
+        />
+        <text x="22" y="27.5" fill="white" textAnchor="middle" fontSize="15" fontWeight="900">
+          {nz ? 'NZ' : 'UK'}
+        </text>
+      </svg>
+    );
+  }
   if (e.series === 'suncorp-super-netball')
     return (
       <svg className="edition-mark" viewBox="0 0 44 42" aria-hidden="true">
@@ -40,7 +59,7 @@ export function EditionMark({ e }: { e: Edition }) {
 export function Badge({ team, size = 34 }: { team: Team; size?: number }) {
   const flag = countryFlagForTeam(team);
   const provider =
-    team.providerId && !flag
+    team.providerId && !flag && !team.initialsOnly
       ? 'https://netball.com.au/sites/netballnation/files/migrated_images/team_logos/' +
         team.providerId +
         '.svg'
@@ -50,7 +69,11 @@ export function Badge({ team, size = 34 }: { team: Team; size?: number }) {
     Boolean(url && !failed.includes(url)),
   );
   return (
-    <span className={'badge' + (flag ? ' flag' : '')} style={{ width: size, height: size }} aria-hidden="true">
+    <span
+      className={'badge' + (flag ? ' flag' : '')}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
       {logo ? (
         <img
           src={logo}
@@ -62,11 +85,12 @@ export function Badge({ team, size = 34 }: { team: Team; size?: number }) {
           onError={() => setFailed((v) => (v.includes(logo) ? v : [...v, logo]))}
         />
       ) : (
-        <span
-          className="initial-mark"
-          style={{ backgroundColor: team.color || '#374056', fontSize: Math.max(9, size * 0.32) }}
-        >
-          {team.abbreviation}
+        <span className="initial-mark" style={{ backgroundColor: team.color || '#374056' }}>
+          <svg width="100%" height="100%" viewBox="0 0 40 40">
+            <text x="20" y="24.5" textAnchor="middle" fontSize="12.5" fill="currentColor">
+              {team.abbreviation}
+            </text>
+          </svg>
         </span>
       )}
     </span>
@@ -129,7 +153,11 @@ export function Athlete({ p, size = 44, detail = true }: { p: Player; size?: num
       <Avatar p={p} size={size} />
       <span>
         {p.name}
-        {detail && <small>{[p.position, shortTeam(club(p.team))].filter(Boolean).join(' · ')}</small>}
+        {detail && (
+          <small>
+            {[p.position, ...playerClubs(p).map((id) => shortTeam(club(id)))].filter(Boolean).join(' · ')}
+          </small>
+        )}
       </span>
     </a>
   );
@@ -206,9 +234,9 @@ export function dateOf(
   m: Fixture,
   e: Edition,
   style: 'short' | 'date' | 'long' | 'year' | 'time' | 'month' = 'short',
+  timeZone = venueZone(m, e),
 ) {
-  const timeZone = venueZone(m, e),
-    key = timeZone + style;
+  const key = timeZone + style;
   if (!dateCache.has(key)) {
     const options: Intl.DateTimeFormatOptions =
       style === 'time'
@@ -219,7 +247,10 @@ export function dateOf(
             year: style === 'long' || style === 'year' || style === 'month' ? 'numeric' : undefined,
             weekday: style === 'long' ? 'long' : style === 'short' ? 'short' : undefined,
           };
-    dateCache.set(key, new Intl.DateTimeFormat(style === 'time' ? 'en-AU' : 'en-GB', { ...options, timeZone }));
+    dateCache.set(
+      key,
+      new Intl.DateTimeFormat(style === 'time' ? 'en-AU' : 'en-GB', { ...options, timeZone }),
+    );
   }
   return dateCache
     .get(key)!
@@ -228,7 +259,19 @@ export function dateOf(
     .replace(/\s+/g, ' ')
     .replace('Sept', 'Sep');
 }
-export function MatchRow({ m, venue = false, focus }: { m: Fixture; venue?: boolean; focus?: string }) {
+export function MatchRow({
+  m,
+  venue = false,
+  focus,
+  zone,
+  heading,
+}: {
+  m: Fixture;
+  venue?: boolean;
+  focus?: string;
+  zone?: string;
+  heading?: string;
+}) {
   const { club, d, e } = useSite();
   const home = club(m.home),
     away = club(m.away);
@@ -236,19 +279,38 @@ export function MatchRow({ m, venue = false, focus }: { m: Fixture; venue?: bool
   const final = m.status === 'COMPLETED',
     live = m.status === 'LIVE',
     scores = (final || live) && m.hs !== null && m.aws !== null;
-  const status = final
-    ? 'FT'
-    : live
-      ? 'Live'
-      : m.status === 'SCHEDULED'
-        ? dateOf(m, edition, 'time')
-        : m.status.toLowerCase();
+  const status =
+    m.shootout === 'pending'
+      ? 'SO pending'
+      : m.shootout
+        ? 'SO ' + m.shootout.home + '–' + m.shootout.away
+        : m.status === 'AWAITING_RESULT'
+          ? 'Pending'
+          : m.timeUnderReview
+            ? 'Time TBC'
+            : m.quality === 'UNOFFICIAL_FINAL'
+              ? 'Reported'
+              : final
+                ? 'FT'
+                : live
+                  ? 'Live'
+                  : m.status === 'SCHEDULED'
+                    ? dateOf(m, edition, 'time', zone)
+                    : m.status.toLowerCase();
   const label = stageName(m);
-  const outcome = focus && scores && final ? (focus === m.home ? 1 : -1) * (m.hs! - m.aws!) : undefined;
+  const winner = winnerOf(m);
+  const outcome =
+    focus && scores && final && !m.shootout && m.quality !== 'UNOFFICIAL_FINAL'
+      ? winner === focus
+        ? 'W'
+        : winner
+          ? 'L'
+          : 'D'
+      : undefined;
   return (
     <a href={matchUrl(m)} className={'match-row' + (scores ? '' : ' unscored')}>
       <span className="match-date">
-        <b>{dateOf(m, edition, edition.season !== e.season ? 'year' : 'short')}</b>
+        <b>{heading ?? dateOf(m, edition, edition.season !== e.season ? 'year' : 'short', zone)}</b>
         <small>{label}</small>
       </span>
       <span className="match-clubs">
@@ -262,7 +324,7 @@ export function MatchRow({ m, venue = false, focus }: { m: Fixture; venue?: bool
       </span>
       {venue && <span className="match-venue">{m.venue || 'Venue TBC'}</span>}
       <span className={'match-state' + (live ? ' live-text' : '')}>
-        {outcome !== undefined ? <ResultDot value={outcome > 0 ? 'W' : outcome < 0 ? 'L' : 'D'} /> : status}
+        {outcome !== undefined ? <ResultDot value={outcome} /> : status}
       </span>
       <ChevronRight className="row-arrow" size={25} strokeWidth={2.3} />
     </a>

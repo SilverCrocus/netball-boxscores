@@ -1,12 +1,14 @@
 import {
   editionPath,
   editionTitle,
+  playerClubs,
   type Directory,
   type Edition,
   type Fixture,
   type Player,
   type Team,
 } from './data';
+import { requestedLeagues, leagueCountry, shootoutLabel, NZ_PREMIERSHIP, UK_SUPER_LEAGUE } from './leagues';
 import { normalizeStatQuestion } from '../stat-query/normalize';
 
 const pages = {
@@ -23,6 +25,7 @@ const pages = {
   'compare/players': 'Compare players',
   explore: 'Ask CentrePass',
   competitions: 'All competitions',
+  calendar: 'League calendar',
   'auth/signup': 'Create an account',
   'auth/signin': 'Sign in',
   settings: 'My CentrePass',
@@ -89,7 +92,12 @@ export function route(d: Directory, url: URL): View {
       edition = target;
       page = candidate;
     }
-  } else if (first === 'match' && second && !rest.length && (!third || third === 'live' || third === 'court')) {
+  } else if (
+    first === 'match' &&
+    second &&
+    !rest.length &&
+    (!third || third === 'live' || third === 'court')
+  ) {
     match = d.matches.find((m) => m.id === second);
     if (match) {
       edition = d.editions.find((e) => e.id === match!.edition)!;
@@ -118,7 +126,9 @@ export function route(d: Directory, url: URL): View {
   }
   let heading: string = pages[page];
   if (match)
-    heading = [match.home, match.away].map((id) => d.teams.find((t) => t.id === id)?.name ?? 'TBC').join(' v ');
+    heading = [match.home, match.away]
+      .map((id) => d.teams.find((t) => t.id === id)?.name ?? 'TBC')
+      .join(' v ');
   if (team) heading = team.name;
   if (player) heading = player.name;
   const title =
@@ -164,15 +174,29 @@ export function directorySearch(d: Directory, query: string, active: Edition) {
   const edition = (id: string) => d.editions.find((e) => e.id === id)!;
   const first = <T extends { edition: string }>(a: T, b: T) =>
     Number(b.edition === active.id) - Number(a.edition === active.id);
-  const editions = d.editions
-    .filter((e) => has(e.name, editionTitle(e), e.label))
-    .map((e) => ({
-      id: e.id,
-      kind: 'competition',
-      label: editionTitle(e),
-      meta: e.name,
-      href: editionPath(e),
-    }));
+  const requested = requestedLeagues(d.editions, q);
+  const matching = d.editions.filter((e) =>
+    has(
+      e.name,
+      editionTitle(e),
+      e.label,
+      leagueCountry(e) ?? '',
+      e.series === NZ_PREMIERSHIP
+        ? 'ANZP NZ'
+        : e.series === UK_SUPER_LEAGUE
+          ? 'UK NSL'
+          : e.kind === 'LEAGUE'
+            ? 'SSN'
+            : '',
+    ),
+  );
+  const editions = [...new Set([...(requested ?? []), ...matching])].map((e) => ({
+    id: e.id,
+    kind: 'competition',
+    label: editionTitle(e),
+    meta: e.name,
+    href: editionPath(e),
+  }));
   const players = d.players
     .filter((p) => has(p.name, ...p.aliases))
     .sort(first)
@@ -181,12 +205,26 @@ export function directorySearch(d: Directory, query: string, active: Edition) {
       id: p.id,
       kind: 'player',
       label: p.name,
-      meta: [p.withdrawn ? 'Withdrew' : p.position, team(p.team)?.name, editionTitle(edition(p.edition))]
+      meta: [
+        p.withdrawn ? 'Withdrew' : p.position,
+        ...playerClubs(p).map((id) => team(id)?.name),
+        editionTitle(edition(p.edition)),
+      ]
         .filter(Boolean)
         .join(' · '),
       href: playerUrl(p),
       edition: p.edition,
     }));
+  const seasonFor = new Map<string, Edition>();
+  for (const entry of d.entries) {
+    const season = edition(entry.edition);
+    const current = seasonFor.get(entry.team);
+    if (
+      season &&
+      (!current || season.id === active.id || (current.id !== active.id && season.season > current.season))
+    )
+      seasonFor.set(entry.team, season);
+  }
   const teams = d.teams
     .filter((t) => has(t.name, t.abbreviation, ...t.aliases))
     .slice(0, 6)
@@ -195,7 +233,7 @@ export function directorySearch(d: Directory, query: string, active: Edition) {
       kind: 'team',
       label: t.name,
       meta: t.abbreviation,
-      href: teamUrl(t, active),
+      href: teamUrl(t, seasonFor.get(t.id) ?? active),
     }));
   const matches = d.matches
     .filter((m) =>
@@ -207,7 +245,14 @@ export function directorySearch(d: Directory, query: string, active: Edition) {
       id: m.id,
       kind: 'match',
       label: [team(m.home)?.name, team(m.away)?.name].join(' v '),
-      meta: (m.hs === null ? '' : m.hs + '–' + m.aws + ' · ') + editionTitle(edition(m.edition)),
+      meta: [
+        m.hs === null ? '' : m.hs + '–' + m.aws,
+        shootoutLabel(m),
+        m.timeUnderReview ? 'Time TBC' : '',
+        editionTitle(edition(m.edition)),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       href: matchUrl(m),
     }));
   return { editions, players, teams, matches };
@@ -222,7 +267,7 @@ export function changeCompetition(d: Directory, view: View, target: Edition, act
   if (!q) return base;
   const years = q.match(/\b(?:20|19)\d{2}\b/g) ?? [];
   const hasScope =
-    /\b(?:cwg|gold|bronze|glasgow|commonwealth|con cup|constellation|ssn|super netball|suncorp|jamaica series|south africa series)\b/i.test(
+    /\b(?:cwg|gold|bronze|glasgow|commonwealth|con cup|constellation|ssn|super netball|suncorp|hcf|netball super league|nsl|anzp?|jamaica series|south africa series)\b/i.test(
       q,
     );
   if (

@@ -40,8 +40,8 @@ export function trainLineups(games: Game[], clubPenalty: number, playerPenalty: 
         [0, 1],
         [clubs.get(game.home)!, 1],
         [clubs.get(game.away)!, -1],
-        ...stint.home.map((p) => entry(p, 1)),
-        ...stint.away.map((p) => entry(p, -1)),
+        ...stint.home.filter(Boolean).map((p) => entry(p, 1)),
+        ...stint.away.filter(Boolean).map((p) => entry(p, -1)),
       ];
       // WLS on margin per 60 with weight duration/3600. Multiplication
       // cancels the rate denominator. Never extrapolate a raw short stint.

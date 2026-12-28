@@ -5,6 +5,10 @@ import { attachReports, publications, reportLines, timeline, markVerified } from
 import { Backend, HttpError } from './runtime';
 import { combinePeriods, shotsInWindow, type Segment, type ShotIndex } from '../lib/sport/segments';
 import { catalogue, type CatalogueState } from './catalogue';
+import { attachSuperLeague, type UKGame } from './super-league';
+import ukDraw from '../../data/results/nsl-2027.json';
+import { ukResults } from './uk-results';
+import { UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { SeasonReports } from './season';
 
 export class Sports extends Backend {
@@ -28,6 +32,10 @@ export class Sports extends Backend {
     this.catalogueState = data.state;
     const indexes = await this.recent.refresh(publications);
     const d = attachReports(data.directory, indexes);
+    if (!d.editions.some((e) => e.series === UK_SUPER_LEAGUE && e.season === 2027)) {
+      const games = await ukResults(this, ukDraw as UKGame[], start);
+      attachSuperLeague(d, games, start);
+    }
     // Only a fixed, reconciled draw is determined completely by the database
     // snapshot and Worker version. Near match day, refresh must run every time.
     if (
@@ -36,7 +44,9 @@ export class Sports extends Backend {
         (m) =>
           m.status === 'LIVE' ||
           m.status === 'DELAYED' ||
-          (m.status === 'SCHEDULED' && Date.parse(m.start) < start + 7 * 86400000 + 600000) ||
+          (m.status === 'SCHEDULED' &&
+            Date.parse(m.start) < start + (m.edition === 'nsl-2027' ? 0 : 7 * 86400000) + 600000) ||
+          (m.status === 'AWAITING_RESULT' && Date.parse(m.start) > start - 6 * 3600000) ||
           (isResult(m) && !m.verified && (m.caps.PLAYER_BOX_SCORE || m.caps.TEAM_BOX_SCORE)),
       )
     ) {
@@ -50,6 +60,7 @@ export class Sports extends Backend {
         (m.status !== 'COMPLETED' && m.status !== 'LIVE')
       )
         continue;
+      if (m.shootout === 'pending') continue;
       m.liveSource = true;
       const report = this.recent.facts.get(m.game);
       m.caps = { FINAL_SCORE: m.status === 'LIVE' ? 'PROVISIONAL' : 'AVAILABLE' };

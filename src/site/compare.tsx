@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, ChevronRight } from 'lucide-react';
-import { performanceBoard, ratingNames, type PerformanceResult, type RatingKey } from '../lib/sport/performance';
+import { nz2026 } from '../lib/sport/leagues';
+import {
+  performanceBoard,
+  ratingNames,
+  type PerformanceResult,
+  type RatingKey,
+} from '../lib/sport/performance';
 import { sumTimes } from '../lib/sport/court';
 import { elapsed } from '../lib/sport/game';
 import { signed } from './performance';
-import { type Player } from '../lib/sport/data';
+import { playerClubs, type Player } from '../lib/sport/data';
 import { words } from '../lib/sport/language';
 import { playerUrl } from '../lib/sport/routes';
 import {
@@ -49,7 +55,9 @@ function SelectPerson({
   const [q, setQ] = useState('');
   const term = words(q);
   const matches = people.filter((p) =>
-    [p.name, ...p.aliases, p.position, club(p.team).name].some((x) => words(x || '').includes(term)),
+    [p.name, ...p.aliases, p.position, ...playerClubs(p).map((id) => club(id).name)].some((x) =>
+      words(x || '').includes(term),
+    ),
   );
   return (
     <Dialog title={'Choose ' + side + ' player'} onClose={dismiss}>
@@ -60,7 +68,9 @@ function SelectPerson({
             <Avatar p={p} size={39} />
             <span>
               {p.name}
-              <small>{[p.position, club(p.team).name].filter(Boolean).join(' · ')}</small>
+              <small>
+                {[p.position, ...playerClubs(p).map((id) => club(id).name)].filter(Boolean).join(' · ')}
+              </small>
             </span>
             <ChevronRight size={18} />
           </button>
@@ -101,7 +111,9 @@ function CompareHead({
           {p.name}
           <ChevronDown size={21} />
         </button>
-        <ClubLink team={club(p.team)} short size={22} />
+        {playerClubs(p).map((id) => (
+          <ClubLink key={id} team={club(id)} short size={22} />
+        ))}
         <small>
           {[
             rating?.position ?? p.position,
@@ -213,7 +225,7 @@ function CompareValues({
   const { v, d, e, person, link } = useSite();
   const [mode, setMode] = useState<Mode>(parseMode(v.params.get('mode'), 'average'));
   const [last, setLast] = useState(positive(v.params.get('lastN')));
-  const supportsRatings = candidates.some((g) => g.rows.some((r) => r.bibSeconds));
+  const supportsRatings = !nz2026(e) && candidates.some((g) => g.rows.some((r) => r.bibSeconds));
   const [view, setView] = useState(
     (v.params.get('performance') ?? v.params.get('impact')) === '1' && supportsRatings
       ? 'performance'

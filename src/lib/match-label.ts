@@ -1,4 +1,5 @@
 const FINALS_LABELS: Record<string, string> = {
+  ELIM: 'Elimination final',
   SEMI: 'Semi Finals',
   PRELIM: 'Preliminary Final',
   GRAND: 'Grand Final',

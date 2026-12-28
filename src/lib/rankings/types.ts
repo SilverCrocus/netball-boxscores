@@ -57,6 +57,7 @@ export interface TeamPowerMatch {
   awayTeamId: string;
   homeScore: number;
   awayScore: number;
+  shootoutWinner?: 'home' | 'away';
 }
 
 export interface TeamPowerEntry {

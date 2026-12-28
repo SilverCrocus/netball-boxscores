@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpDown, ChevronDown, Pause, Play, StepBack, StepForward } from 'lucide-react';
+import type { LineupReview } from '../lib/sport/nz-lineups';
 import { type Fixture, type Selection, type Shot, type Team, type Timeline } from '../lib/sport/data';
 import { elapsed, lineupAt, moments, periodName } from '../lib/sport/game';
 import { show } from '../lib/sport/metrics';
@@ -235,7 +236,13 @@ function ShootingPanel({ team, shots }: { team: Team; shots: Shot[] }) {
             person(p)?.name,
             periodName(q),
             elapsed(sec),
-            points === 2 ? 'Super Shot' : points === 1 ? 'Goal' : attempt === 2 ? 'Missed Super Shot' : 'Miss',
+            points === 2
+              ? 'Super Shot'
+              : points === 1
+                ? 'Goal'
+                : attempt === 2
+                  ? 'Missed Super Shot'
+                  : 'Miss',
           ].join(' · ');
           return (
             <span key={i} className={points ? 'shot made' : 'shot missed'} title={title} aria-label={title}>
@@ -247,7 +254,30 @@ function ShootingPanel({ team, shots }: { team: Team; shots: Shot[] }) {
     </section>
   );
 }
-function Lineup({ rows, home, away }: { rows: Selection[]; home: Team; away: Team }) {
+export function LineupNote({ review }: { review: LineupReview }) {
+  return (
+    <p className="caption">
+      {review.detail}{' '}
+      <a href={review.source} rel="noreferrer" target="_blank">
+        Match account
+      </a>
+    </p>
+  );
+}
+
+function Lineup({
+  rows,
+  home,
+  away,
+  vacancy,
+  review,
+}: {
+  rows: Selection[];
+  home: Team;
+  away: Team;
+  vacancy?: LineupReview['shortHanded'];
+  review?: LineupReview;
+}) {
   const { person } = useSite();
   const bibs = ['GS', 'GA', 'WA', 'C', 'WD', 'GD', 'GK'];
   return (
@@ -260,20 +290,29 @@ function Lineup({ rows, home, away }: { rows: Selection[]; home: Team; away: Tea
         <div key={bib} className="court-row">
           {[home, away].map((t, j) => {
             const position = j ? bibs[6 - i] : bib;
+            const vacant = vacancy?.home === (j === 0) && vacancy.bib === position;
             const p = person(rows.find((row) => row[0] === t.id && row[2] === position)?.[1] ?? null);
             return (
               <div className="lineup-person" key={t.id} style={teamTint(t)}>
                 <b>{position}</b>
-                {p ? <Athlete p={p} size={31} detail={false} /> : <small>Unconfirmed</small>}
+                {p ? (
+                  <Athlete p={p} size={31} detail={false} />
+                ) : (
+                  <small>{vacant ? 'Vacant' : 'Unconfirmed'}</small>
+                )}
               </div>
             );
           })}
         </div>
       ))}
-      <p className="caption">
-        The starting seven and published changes determine these matchups. A position stays unconfirmed if the
-        feed is incomplete.
-      </p>
+      {review ? (
+        <LineupNote review={review} />
+      ) : (
+        <p className="caption">
+          The starting seven and published changes determine these matchups. A position stays unconfirmed if
+          the feed is incomplete.
+        </p>
+      )}
     </div>
   );
 }
@@ -293,6 +332,11 @@ function Replay({ report, m }: { report: Timeline; m: Fixture }) {
     return () => window.clearTimeout(timer);
   }, [playing, n, index]);
   const current = events[index - 1];
+  const short = report.lineupReview?.shortHanded;
+  const vacancy =
+    short && current?.period === short.q && current.sec >= short.start && current.sec < short.end
+      ? short
+      : undefined;
   const score = events.slice(0, index).findLast((e) => e.home !== null);
   const lineup =
     report.starters?.length === 14
@@ -381,7 +425,7 @@ function Replay({ report, m }: { report: Timeline; m: Fixture }) {
           {index} / {n}
         </span>
       </div>
-      {lineup && <Lineup rows={lineup} home={a} away={b} />}
+      {lineup && <Lineup rows={lineup} home={a} away={b} review={report.lineupReview} vacancy={vacancy} />}
     </section>
   );
 }
@@ -411,7 +455,8 @@ export function Court({ report, m }: { report: Timeline; m: Fixture }) {
             </div>
             <p className="caption">
               Each band shows makes out of attempts for that shot value. The diagram groups attempts by value
-              and doesn’t locate individual shots. Below it, numbers are made shots in order and × marks a miss.
+              and doesn’t locate individual shots. Below it, numbers are made shots in order and × marks a
+              miss.
             </p>
           </>
         ) : (

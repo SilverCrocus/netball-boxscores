@@ -23,7 +23,7 @@ export function compileCourt(
     court[game.id] = result.replay.players;
   }
   const adjusted =
-    pack.kind === 'LEAGUE' && pack.games.every((g) => g.status === 'COMPLETED')
+    pack.series === 'suncorp-super-netball' && pack.games.every((g) => g.status === 'COMPLETED')
       ? seasonEstimate(games)
       : undefined;
   return { court, adjusted, games, excluded };

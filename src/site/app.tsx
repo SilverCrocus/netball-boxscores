@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'reac
 import { canonical, type Account, type Directory, type Edition, type Team } from '../lib/sport/data';
 import { href, route } from '../lib/sport/routes';
 import { fetchJson, SiteContext, submitJson, useSite, type OpenPanel, type Preference } from './context';
+import { LeagueCalendar } from './calendar';
 import { CompetitionBar, Footer, Header, Panel } from './navigation';
 import { Matches, Finals, Live, CompetitionsPage } from './draw';
 import { TeamPage, Teams, PlayerPage, Players } from './profiles';
@@ -50,6 +51,8 @@ function PageBody() {
       return <Matches />;
     case 'live':
       return <Live />;
+    case 'calendar':
+      return <LeagueCalendar />;
     case 'competitions':
       return <CompetitionsPage />;
     case 'bracket':
@@ -79,6 +82,7 @@ function Frame({ panel }: { panel: OpenPanel }) {
     '',
     'explore',
     'competitions',
+    'calendar',
     'settings',
     'about',
     'auth/signin',
@@ -215,7 +219,8 @@ export function App({ initial, path }: { initial: Directory; path: string }) {
     };
   }, [hasLive, d]);
   function navigate(ev: MouseEvent) {
-    if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+    if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0)
+      return;
     const anchor = (ev.target as Element).closest('a');
     if (
       !anchor ||

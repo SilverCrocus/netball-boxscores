@@ -10,6 +10,14 @@ import {
   type Standing,
 } from '../lib/sport/data';
 import { buildRows, labels, rankRows, show, type Metric } from '../lib/sport/metrics';
+import {
+  featuredLeagues,
+  leagueCountry,
+  leagueRules,
+  nz2026,
+  UK_SUPER_LEAGUE,
+  winnerOf,
+} from '../lib/sport/leagues';
 import { champion, deciderLabel } from '../lib/sport/standings';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { AskBar, CompetitionBar } from './navigation';
@@ -46,7 +54,8 @@ export function StandingsTable({
   const games = d.matches
     .filter((m) => m.edition === e.id && !m.final && (!knockout || m.phase === 'POOL'))
     .filter(isResult);
-  const draws = rows.some((s) => s.draws > 0);
+  const showBonus = nz2026(e) && !compact;
+  const showDraws = (!compact && !showBonus) || rows.some((s) => s.draws > 0);
   return (
     <div className={'standings-scroll' + (compact ? ' mini-table' : '')}>
       <table className="standings">
@@ -54,9 +63,15 @@ export function StandingsTable({
           <tr>
             <th scope="col">#</th>
             <th scope="col">Team</th>
+            {showBonus && (
+              <>
+                <th title="Points">Pts</th>
+                <th title="Bonus points">BP</th>
+              </>
+            )}
             <th title="Played">P</th>
             <th title="Won">W</th>
-            {(draws || !compact) && <th title="Drawn">D</th>}
+            {showDraws && <th title="Drawn">D</th>}
             <th title="Lost">L</th>
             {!compact && (
               <>
@@ -66,23 +81,29 @@ export function StandingsTable({
                 <th title="Scoring percentage">%</th>
               </>
             )}
-            <th>{series ? 'Diff' : 'Pts'}</th>
+            {!showBonus && <th>{series ? 'Diff' : 'Pts'}</th>}
             {!compact && <th>Form</th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((s) => {
             const team = club(s.team);
-            const top = e.series === 'suncorp-super-netball' ? 4 : knockout ? 2 : 1;
+            const top = nz2026(e) ? 3 : e.series === 'suncorp-super-netball' ? 4 : knockout ? 2 : 1;
             return (
               <tr key={s.team} className={s.rank <= top ? 'qualified' : ''}>
                 <td>{s.rank}</td>
                 <th scope="row">
                   <ClubLink edition={e} team={team} size={compact ? 27 : 33} short={compact} />
                 </th>
+                {showBonus && (
+                  <>
+                    <td className="strong">{s.points}</td>
+                    <td>{s.bonus ?? '–'}</td>
+                  </>
+                )}
                 <td>{s.played}</td>
                 <td>{s.wins}</td>
-                {(draws || !compact) && <td>{s.draws}</td>}
+                {showDraws && <td>{s.draws}</td>}
                 <td>{s.losses}</td>
                 {!compact && (
                   <>
@@ -95,7 +116,9 @@ export function StandingsTable({
                     <td>{s.pct.toFixed(1)}</td>
                   </>
                 )}
-                <td className="strong">{series ? (s.gf > s.ga ? '+' : '') + (s.gf - s.ga) : s.points}</td>
+                {!showBonus && (
+                  <td className="strong">{series ? (s.gf > s.ga ? '+' : '') + (s.gf - s.ga) : s.points}</td>
+                )}
                 {!compact && (
                   <td>
                     <div className="form-results">
@@ -104,7 +127,7 @@ export function StandingsTable({
                         .slice(0, 5)
                         .reverse()
                         .map((m) => {
-                          const delta = (m.home === s.team ? 1 : -1) * (m.hs - m.aws);
+                          const winner = winnerOf(m);
                           return (
                             <a
                               key={m.id}
@@ -121,7 +144,7 @@ export function StandingsTable({
                               }
                               href={matchUrl(m)}
                             >
-                              <ResultDot value={delta > 0 ? 'W' : delta < 0 ? 'L' : 'D'} />
+                              <ResultDot value={!winner ? 'D' : winner === s.team ? 'W' : 'L'} />
                             </a>
                           );
                         })}
@@ -148,21 +171,27 @@ export function Ladder({ compact = false }: { compact?: boolean }) {
     <section className={'card ladder-card' + (compact ? ' compact' : '')}>
       <SectionTitle
         as={compact ? 'h2' : 'h1'}
-        action={compact ? 'Full table' : undefined}
-        href={compact ? link('standings') : undefined}
+        action={compact && rows.length ? 'Full table' : undefined}
+        href={compact && rows.length ? link('standings') : undefined}
       >
         {title}
       </SectionTitle>
       {!rows.length && (
         <Empty
-          title="The first round is still to come"
+          title={
+            e.series === UK_SUPER_LEAGUE
+              ? 'Netball Super League fixtures'
+              : 'The first round is still to come'
+          }
           action={
             <a href={link('matches')} className="outline">
               See fixtures <ArrowUpRight size={17} />
             </a>
           }
         >
-          The ladder will appear after the first results.
+          {e.series === UK_SUPER_LEAGUE
+            ? 'Browse all 14 rounds. Times are local to the venue. We flag any start times that differ between listings.'
+            : leagueRules(e) || 'The ladder will appear after the first results.'}
         </Empty>
       )}
       {compact && pools.length > 1 && (
@@ -182,7 +211,7 @@ export function Ladder({ compact = false }: { compact?: boolean }) {
             ? 'Teams are ordered by Test wins. Diff is points scored minus points conceded.'
             : e.kind === 'TOURNAMENT'
               ? 'The top two in each pool advance to the semi-finals. A win is worth two points and a draw one.'
-              : 'Regular season only. A win earns four points and a draw two. The top four qualify for finals.'}{' '}
+              : leagueRules(e)}{' '}
           Form reads from oldest to newest.
         </p>
       )}
@@ -256,7 +285,7 @@ function Leaders() {
         <Retry error={error} retry={retry} />
       ) : (
         <div className="leader-grid">
-          {(['goals', 'assists', 'intercepts', 'netPoints'] as Metric[]).map((k) => {
+          {(['goals', 'assists', 'intercepts', nz2026(e) ? 'twos' : 'netPoints'] as Metric[]).map((k) => {
             const list = rankRows(rows, k).slice(0, 3);
             if (!list.length) return null;
             const first = person(list[0].id)!;
@@ -293,7 +322,11 @@ function Leaders() {
 }
 export function ExploreDraws() {
   const { d, e } = useSite();
-  const draws = d.editions.filter((a) => a.id !== e.id).sort((a, b) => b.season - a.season);
+  const latest = featuredLeagues(d.editions);
+  const draws = [
+    ...latest,
+    ...d.editions.filter((a) => !latest.includes(a)).sort((a, b) => b.season - a.season),
+  ].filter((a) => a.id !== e.id);
   return (
     <section className="leaders">
       <SectionTitle action="All competitions" href="/competitions">
@@ -308,7 +341,9 @@ export function ExploreDraws() {
               <small>
                 {x.series === 'commonwealth-games-netball'
                   ? x.name
-                  : d.matches.filter((m) => m.edition === x.id).length + ' matches'}
+                  : [leagueCountry(x), d.matches.filter((m) => m.edition === x.id).length + ' matches']
+                      .filter(Boolean)
+                      .join(' · ')}
               </small>
             </span>
             <ChevronRight size={21} />
@@ -324,8 +359,11 @@ export function Home() {
   const results = selected.filter((m) => m.status === 'COMPLETED');
   const upcoming = selected.filter((m) => m.status === 'SCHEDULED').reverse();
   const live = selected.filter((m) => m.status === 'LIVE');
-  const latest = results.length > 0 ? results : upcoming;
-  const favourite = user?.teams.map((id) => selected.find((m) => m.home === id || m.away === id)).find(Boolean);
+  const pending = selected.filter((m) => m.status === 'AWAITING_RESULT');
+  const latest = results.length > 0 ? results : upcoming.length ? upcoming : pending;
+  const favourite = user?.teams
+    .map((id) => selected.find((m) => m.home === id || m.away === id))
+    .find(Boolean);
   return (
     <>
       <AskBar hero />
@@ -347,15 +385,13 @@ export function Home() {
           </a>
           {user?.teams
             .filter((id) => d.entries.some((x) => x.team === id && x.edition === e.id))
-            .map((id) => (
-              <ClubLink key={id} team={club(id)} short />
-            ))}
+            .map((id) => <ClubLink key={id} team={club(id)} short />)}
         </div>
       )}
       <div className="home-grid">
         <section className="card result-card">
           <SectionTitle href={link('matches')} action="All matches">
-            {results.length ? 'Latest results' : 'Upcoming matches'}
+            {results.length ? 'Latest results' : upcoming.length ? 'Upcoming matches' : 'Awaiting results'}
           </SectionTitle>
           {latest.slice(0, 4).map((m: Fixture) => (
             <MatchRow key={m.id} m={m} />
@@ -366,7 +402,7 @@ export function Home() {
       </div>
       {results.length > 0 && upcoming.length > 0 && (
         <section className="card coming">
-          <SectionTitle action="Fixtures" href={link('matches') + '?view=fixtures'}>
+          <SectionTitle action="Fixtures" href={link('matches') + '?view=upcoming'}>
             Coming up
           </SectionTitle>
           {upcoming.slice(0, 2).map((m) => (

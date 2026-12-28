@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpDown, ArrowUpRight, ChevronRight, Info, SlidersHorizontal } from 'lucide-react';
 import { TEAM_POWER_METHODOLOGY } from '../lib/rankings/team-power';
+import { nz2026 } from '../lib/sport/leagues';
 import { teamRatings } from '../lib/sport/ratings';
 import {
   performanceBoard,
@@ -337,9 +338,7 @@ export function Rankings() {
   const player = subject === 'player';
   const { loading, error, retry, stats, lines } = useLines(view !== 'teams', history);
   const raw = query.get('stat') ?? query.get('metric') ?? '';
-  const [selection, choose] = useState<string>(
-    Object.hasOwn(oldMetrics, raw) ? oldMetrics[raw] : raw,
-  );
+  const [selection, choose] = useState<string>(Object.hasOwn(oldMetrics, raw) ? oldMetrics[raw] : raw);
   const [mode, setMode] = useState<Mode>(
     parseMode(query.get('mode') ?? query.get('aggregation'), raw === 'shooting_volume' ? 'per60' : 'total'),
   );
@@ -353,10 +352,13 @@ export function Rankings() {
   const [filters, toggle] = useState(false);
   const [order, setOrder] = useState(query.get('sort') ?? '');
   const metrics = selectableMetrics(subject, e.doubles || history === 'all', stats).filter(
-    (m) => !single || !['games', 'wins', 'losses', 'draws', 'winRate'].includes(m),
+    (m) =>
+      (!single || !['games', 'wins', 'losses', 'draws', 'winRate'].includes(m)) &&
+      (m !== 'netPoints' || history === 'all' || !nz2026(e)),
   );
   const metric = metrics.find((k) => k === selection) ?? 'goals';
-  const rating = isRating(selection) && player && !records && stats ? selection : null;
+  const ratingsAvailable = player && !records && stats && !nz2026(e);
+  const rating = isRating(selection) && ratingsAvailable ? selection : null;
   const hasRating = rating !== null;
   const adjusted = rating === 'adjusted';
   const hasAdjusted = players.some((p) => p.adjusted != null);
@@ -370,7 +372,8 @@ export function Rankings() {
     ((!player || metric === 'courtTime') && (mode === 'per60' || mode === 'perMinute'))
       ? 'total'
       : mode;
-  const rateMode = !single && !rates.includes(metric) && !['gainRatio', 'games'].includes(metric) && !hasRating;
+  const rateMode =
+    !single && !rates.includes(metric) && !['gainRatio', 'games'].includes(metric) && !hasRating;
   const cutoff = adjusted ? teamMinimum : hasRating || actualMode === 'per60' ? ratingMinimum : 0;
   const min = player ? Math.max(cutoff, minutes) : 0;
   const field = rating ?? metric;
@@ -388,7 +391,8 @@ export function Rankings() {
   );
   const base = useMemo(() => buildRows(d, editionIds, lines, subject), [d, editionIds, lines, subject]);
   const board = useMemo(
-    () => (hasRating ? performanceBoard(players, base, adjusted ? 0 : last) : new Map<string, PerformanceResult>()),
+    () =>
+      hasRating ? performanceBoard(players, base, adjusted ? 0 : last) : new Map<string, PerformanceResult>(),
     [players, base, hasRating, adjusted, last],
   );
   function computeGroups(): Ranked[] {
@@ -503,7 +507,7 @@ export function Rankings() {
                 value={field}
                 label="Statistic"
                 items={[
-                  ...(!records && player && stats
+                  ...(ratingsAvailable
                     ? Object.entries(ratingNames)
                         .filter(([id]) => id !== 'adjusted' || hasAdjusted || adjusted)
                         .map(([id, name]) => [id, id === 'performance' ? 'Performance' : name] as const)
@@ -628,7 +632,10 @@ export function Rankings() {
                     {cross
                       ? 'Only covered matches with this statistic are included. A player’s team is from their most recent included match.'
                       : 'Completed matches in ' + editionTitle(e) + ' only.'}{' '}
-                    <a className="text-link" href={hasRating || needsCourt(metric) ? '/about#performance' : '/about'}>
+                    <a
+                      className="text-link"
+                      href={hasRating || needsCourt(metric) ? '/about#performance' : '/about'}
+                    >
                       How stats work
                     </a>
                   </p>
