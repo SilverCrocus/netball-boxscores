@@ -16,7 +16,7 @@ export function impactEvidence(d: Directory, current: Edition, q: string) {
     )
   )
     return;
-  const teams = matchTeams(d, q);
+  const teams = matchTeams(d, q, current);
   if (teams.length > 1) return;
   const { options, unavailable, all } = chooseEdition(d, current, q, teams);
   if (all || unavailable.length || options.length !== 1) return;

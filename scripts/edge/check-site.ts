@@ -168,6 +168,11 @@ async function check(browser: Browser, mobile: boolean) {
     await main.locator('.stat-feature h1').filter({ hasText: 'Shamera Sterling-Humphrey' }).waitFor();
     await main.locator('.result-context').getByText('Q1', { exact: true }).waitFor();
     await verify('quarter breakdown, season comparison and single-quarter record');
+    await ask('Latanya Wilson CentrePass Impact in SSN 2026');
+    await main.getByText(/41:05.*None of that time came within five points.*40:53/).waitFor();
+    await ask('Jamie-Lee Price CentrePass Impact in SSN 2026');
+    await main.getByText(/Jamie-Lee Price played every regulation second in 13 verified/).waitFor();
+    await verify('Impact supporting evidence including a full-time player');
     await ask('Alice Teague-Neeld CentrePass Impact in 2026');
     await main.getByRole('heading', { name: 'CentrePass Impact is in testing' }).waitFor();
     await click(main.getByRole('link', { name: 'Alice Teague-Neeld CentrePass Performance in 2026' }));

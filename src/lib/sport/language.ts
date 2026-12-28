@@ -153,7 +153,18 @@ function find<T extends { id: string }>(q: string, items: T[], names: (item: T) 
 
 export function matchTeams(d: Directory, q: string, active?: Edition) {
   const league = domesticLeague(q);
-  const matches = find(q, d.teams, (t) => [t.name, ...t.aliases, t.abbreviation]).filter(
+  // Normalisation splits Jamie-Lee into two words. Mask registered hyphenated
+  // names only for club lookup, keeping offsets and any separate LEE intact.
+  let teamText = ' ' + q + ' ';
+  for (const p of d.players) {
+    if (!p.name.includes('-')) continue;
+    for (const part of p.name.split(/\s+/)) {
+      if (!part.includes('-')) continue;
+      const name = ' ' + words(part) + ' ';
+      if (teamText.includes(name)) teamText = teamText.replaceAll(name, ' '.repeat(name.length));
+    }
+  }
+  const matches = find(teamText.slice(1, -1), d.teams, (t) => [t.name, ...t.aliases, t.abbreviation]).filter(
     (m) => !league || m.start < league.start || m.end > league.end,
   );
   // Use league context only to resolve overlapping aliases. An explicit

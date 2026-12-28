@@ -5,6 +5,7 @@ import { attachReports, publications, reportLines } from './reports';
 import { australianVenue, resolveShootout } from './australia';
 import { attachSuperLeague, type UKGame } from './super-league';
 import ukDraw from '../../data/results/nsl-2027.json';
+import clocks from '../../data/results/impact-clocks.json';
 import { buildRows } from '../lib/sport/metrics';
 import { planQuestion } from '../lib/sport/questions';
 import { champion, calculateStandings } from '../lib/sport/standings';
@@ -268,6 +269,43 @@ describe('Discovering a competition from another league', () => {
     expect(route(data, new URL(result.href, 'https://www.centrepass.io')).edition.id).toBe(uk.id);
     expect(directorySearch(data, 'NSL', ssn).editions[0]?.id).toBe(uk.id);
   });
+  it('distinguishes Jamie-Lee Price from the Leeds club code across competitions', () => {
+    for (const name of ['Jamie-Lee Price', 'Jamie Lee Price', 'Jamie-Lee']) {
+      expect(planQuestion(name + ' CentrePass Impact in SSN 2026', data, uk)).toMatchObject({
+        type: 'help',
+        message: expect.stringContaining('every regulation second in 13 verified SSN 2026'),
+      });
+    }
+    expect(planQuestion('Mavericks Jamie-Lee Price Impact 2026', data, ssn)).toMatchObject({
+      message: expect.stringContaining('every regulation second'),
+    });
+    expect(planQuestion('Jamie-Lee Price CentrePass Performance in 2026', data, ssn)).toMatchObject({
+      type: 'rating-plan',
+      edition: { id: ssn.id },
+      people: [data.players.find((p) => p.edition === ssn.id && p.providerId === 80701)!.id],
+    });
+    expect(planQuestion('Jamie-Lee Price LEE Impact in SSN 2026', data, ssn)).toMatchObject({
+      message: expect.stringContaining('51 Super Netball games'),
+    });
+  });
+  it('resolves every verified SSN clock by full name with the other leagues present', () => {
+    for (const season of [2025, 2026] as const) {
+      const edition = data.editions.find((e) => e.series === ssn.series && e.season === season)!;
+      const roster = data.players.filter((p) => p.edition === edition.id);
+      for (const [id, { off }] of Object.entries(clocks[season].players)) {
+        const person = roster.find((p) => p.providerId === Number(id))!;
+        const q = person.name + ' Impact in SSN ' + season;
+        const answer = planQuestion(q, data, ssn);
+        const time = Math.floor(off / 60) + ':' + String(off % 60).padStart(2, '0');
+        expect(answer, q).toMatchObject({
+          type: 'help',
+          message: expect.stringContaining(
+            person.name + (off ? ' was off court for ' + time + ' ' : ' played every regulation second'),
+          ),
+        });
+      }
+    }
+  });
   it.each([
     ['Who won ANZ Premiership 2026?', ssn, 'Northern Mystics won', nz.id],
     ['Who won the elimination final?', nz, 'Southern Steel won', nz.id],
@@ -282,6 +320,7 @@ describe('Discovering a competition from another league', () => {
     ['HCF Super Netball round 1', ssn, 'Melbourne Vixens v Melbourne Mavericks', au.id],
     ['Pulse results', nz, 'Central Pulse', nz.id],
     ['Pulse fixtures', uk, 'London Pulse', uk.id],
+    ['LEE fixtures', uk, 'Leeds Rhinos', uk.id],
     ['NSL Mavericks fixtures', ssn, 'London Mavericks', uk.id],
     ['Mavericks fixtures', ssn, 'Melbourne Mavericks', au.id],
     ['Lightning fixtures', uk, 'Loughborough Lightning', uk.id],
