@@ -727,6 +727,10 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
   } else if (/\bgrand final(?:s|ists?)?\b/.test(q)) {
     matches = matches.filter((m) => m.final === 'GRAND');
     tag.push('Grand Final');
+  } else if (uk2026(e) && /\b(?:major|minor) semi ?final\b/.test(q)) {
+    const label = /\bminor\b/.test(q) ? 'Minor semi-final' : 'Major semi-final';
+    matches = matches.filter((m) => m.final === 'SEMI' && m.label === label);
+    tag.push(label);
   } else if (/\bsemi ?final(?:s|ists?)?\b/.test(q)) {
     matches = matches.filter((m) => m.final === 'SEMI' || m.phase === 'SEMI_FINALS');
     tag.push('Semi-finals');

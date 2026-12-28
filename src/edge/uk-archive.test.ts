@@ -2,14 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import archive from '../../data/results/nsl-2026.json';
 import draw from '../../data/results/nsl-2027.json';
+import { reconcileUKArchive } from '../../scripts/edge/uk-reconcile';
 import { isResult, memberOf, unpack, type Directory } from '../lib/sport/data';
 import { buildRows, total } from '../lib/sport/metrics';
-import { leagueRanking, leagueTotals, leagueValue, nslMetrics } from '../lib/sport/nsl';
+import { leagueRanking, leagueTotals, leagueValue, nslMetrics, reportedValues } from '../lib/sport/nsl';
 import { answerQuestion, planQuestion } from '../lib/sport/questions';
 import { directorySearch, playerUrl, route } from '../lib/sport/routes';
 import { calculateStandings, champion } from '../lib/sport/standings';
 import { attachSuperLeague, clubs, type UKGame } from './super-league';
-import { attachUKArchive, ukLines, ukReport } from './uk-archive';
+import { attachUKArchive, ukLines, ukReport, type Game, type Participant } from './uk-archive';
 
 function load() {
   const d: Directory = { matches: [], editions: [], entries: [], standings: [], players: [], teams: [] };
@@ -32,7 +33,7 @@ describe('2026 Netball Super League archive', () => {
     expect(again.editions).toHaveLength(2);
     expect(again.teams).toHaveLength(8);
     expect(again.entries).toHaveLength(16);
-    expect(again.players).toHaveLength(93);
+    expect(again.players).toHaveLength(94);
     expect(again.matches).toHaveLength(116);
     expect(new Set(again.matches.map((m) => m.id)).size).toBe(116);
     expect(new Set(games.map((m) => m.source)).size).toBe(60);
@@ -119,7 +120,7 @@ describe('2026 Netball Super League archive', () => {
         if (leader.rebounds !== null) rebounds++;
       }
     }
-    expect([points, singles, rebounds]).toEqual([7225, 240, 235]);
+    expect([points, singles, rebounds]).toEqual([7225, 291, 247]);
     expect(buildRows(d, [e.id], lines, 'player')).toEqual([]);
     const teams = buildRows(d, [e.id], lines, 'team');
     expect(teams).toHaveLength(120);
@@ -142,7 +143,7 @@ describe('2026 Netball Super League archive', () => {
       if (rows!.some((r) => r.details) || intervals || quarters) expect(sources?.length).toBeGreaterThan(0);
       for (const source of sources ?? [])
         expect(source).toMatch(
-          /^https:\/\/(netball\.sport|www\.lboro\.ac\.uk|netball\.therhinos\.co\.uk|londonmavericks\.co\.uk|centrepassmedia\.com|www\.netballjunkie\.com)\//,
+          /^https:\/\/(netball\.sport|www\.lboro\.ac\.uk|netball\.therhinos\.co\.uk|londonmavericks\.co\.uk|centrepassmedia\.com|www\.netballjunkie\.com|www\.netballsl\.com|www\.guardian\.co\.tt|www\.premierleague\.com)\//,
         );
       if (m.final) {
         expect(m.caps.LINEUPS).toBe('PARTIAL');
@@ -196,6 +197,8 @@ describe('2026 Netball Super League archive', () => {
         const people = rows!.filter((p) => p.team === row.team);
         for (const k of metrics)
           expect(people.reduce((n, r) => n + (r.details?.[k] ?? 0), 0)).toBeLessThanOrEqual(row[k]!);
+        let missedOnes = 0,
+          missedTwos = 0;
         for (const p of people) {
           const info = p.details;
           if (info?.selection) selection++;
@@ -203,17 +206,25 @@ describe('2026 Netball Super League archive', () => {
           if (info?.oneAttempts !== undefined) {
             expect(p.singles).not.toBeNull();
             expect(info.oneAttempts).toBeGreaterThanOrEqual(p.singles!);
-            expect(info.oneAttempts - p.singles!).toBeLessThanOrEqual(row.misses!);
+            missedOnes += info.oneAttempts - p.singles!;
           }
+          if (info?.twoAttempts !== undefined) {
+            expect(info.twos).toBeDefined();
+            expect(info.twoAttempts).toBeGreaterThanOrEqual(info.twos!);
+            expect(info.twoMisses).toBeUndefined();
+            missedTwos += info.twoAttempts - info.twos!;
+          } else missedTwos += info?.twoMisses ?? 0;
           for (const figure of Object.values(info ?? {}))
             if (typeof figure === 'number') {
               expect(Number.isSafeInteger(figure) && figure >= 0).toBe(true);
               fields++;
             }
         }
+        expect(missedOnes).toBeLessThanOrEqual(row.misses! - row.twoAttempts! + row.twos!);
+        expect(missedTwos).toBeLessThanOrEqual(row.twoAttempts! - row.twos!);
       }
     }
-    expect([records, awards, selection, full, partial, fields]).toEqual([470, 38, 80, 14, 14, 127]);
+    expect([records, awards, selection, full, partial, fields]).toEqual([539, 46, 80, 23, 14, 273]);
     const finn = player('cerys-finn');
     expect(finn.nsl?.reports.filter(([, side]) => code(side) === 'AOT')).toEqual([
       ['nsl-2026-major-final', 'nsl-ao-thunder', null, null, { selection: 'Bench' }],
@@ -221,6 +232,60 @@ describe('2026 Netball Super League archive', () => {
     ]);
     expect(leagueTotals(finn, 'nsl-ao-thunder')).toEqual([]);
     expect(leagueValue(leagueTotals(finn), 'games')).toBe(6);
+  });
+
+  it('reproduces each calculated field and leaves incomplete scores and attempts unknown', () => {
+    const raw = archive as unknown as { games: Game[]; players: Participant[] };
+    const snapshot = structuredClone(raw);
+    const rows = snapshot.games.flatMap((g) => g.players);
+    expect(rows.flatMap((r) => r[4]?.calculated ?? [])).toHaveLength(96);
+    const kelly = snapshot.games
+      .find((g) => g.report === 'london-pulse-v-nottingham-forest-netball-2026')!
+      .players.find((r) => r[0] === 'sophie-kelly')!;
+    expect(kelly[2]).toBe(2);
+    expect(kelly[4]).toMatchObject({ twos: 8, calculated: ['singles'] });
+    kelly[2] = 999;
+    expect(reconcileUKArchive(snapshot)).toEqual(raw.games);
+    expect(kelly[2]).toBe(999);
+    const match = (slug: string, game: string) => {
+      const [, , one, reb, details] = player(slug).nsl!.reports.find(([id]) => id === 'nsl-2026-' + game)!;
+      return reportedValues(one, reb, details);
+    };
+    expect(match('olivia-tchine', 'lpu-nfo')).toMatchObject({ singles: 46, twos: 0, points: 46 });
+    expect(match('niamh-mccall', 'cdr-lpu')).toMatchObject({ singles: 15, twos: 6, points: 27 });
+    expect(match('niamh-mccall', 'cdr-aot')).toMatchObject({ singles: 16, twos: 9, points: 34 });
+    expect(match('phillipa-paige-yarranton', 'cdr-lbl')).toMatchObject({ singles: 5, twos: 1, points: 7 });
+    expect(match('jayda-pechova', 'nfo-bir')).toMatchObject({ rebounds: 2 });
+    expect(match('zara-everitt', 'grand-final')).toMatchObject({ gains: 4, deflections: 5 });
+    expect(match('olivia-tchine', 'grand-final')).toMatchObject({ singles: 35, points: null });
+    expect(match('samantha-wallace-joseph', 'minor-final')).toMatchObject({
+      singles: 38,
+      twos: 11,
+      twoAttempts: 15,
+      goals: 49,
+      points: 60,
+      attempts: 53,
+      misses: 4,
+      oneAccuracy: 100,
+    });
+    expect(match('anya-williams', 'minor-final')).toMatchObject({
+      singles: 5,
+      twos: 3,
+      points: 11,
+      attempts: null,
+      misses: null,
+      accuracy: null,
+    });
+    const complete: string[] = [];
+    let attributed = 0;
+    for (const game of games) {
+      const people = ukReport(d, game).nslPlayers!;
+      const points = people.reduce((n, r) => n + (r.singles ?? 0) + 2 * (r.details?.twos ?? 0), 0);
+      attributed += points;
+      if (points === game.hs! + game.aws!) complete.push(game.id);
+    }
+    expect(attributed).toBe(5883);
+    expect(complete.sort()).toEqual(['nsl-2026-bir-lbl', 'nsl-2026-minor-final']);
   });
 
   it('keeps every registration and leader scoped to its team and season', () => {
@@ -234,8 +299,15 @@ describe('2026 Netball Super League archive', () => {
         .filter((p) => !p.nsl!.totals.length)
         .map((p) => p.name)
         .sort(),
-    ).toEqual(['Anna Fairclough', 'Jo Noel', 'Lily Smith', 'Sarie Watkins', 'Sasha Howard']);
-    expect(new Set(players.map((p) => p.id)).size).toBe(93);
+    ).toEqual([
+      'Anna Fairclough',
+      'Jo Noel',
+      'Lily Smith',
+      'Sarie Watkins',
+      'Sasha Howard',
+      'Zoe Matthewman',
+    ]);
+    expect(new Set(players.map((p) => p.id)).size).toBe(94);
     for (const p of players) {
       expect(route(d, new URL(playerUrl(p), 'https://www.centrepass.io')).player).toEqual(p);
       for (const [id, count, ...stats] of p.nsl!.totals) {
@@ -341,7 +413,28 @@ describe('NSL questions', () => {
       type: 'stats',
       groups: [{ score: 3 }],
     });
+    expect(await ask('Samantha Wallace-Joseph points in round 11')).toMatchObject({
+      type: 'stats',
+      groups: [{ score: 43 }],
+    });
+    expect(await ask('Sophie Kelly points in round 4')).toMatchObject({
+      type: 'stats',
+      groups: [{ score: 18 }],
+      note: expect.stringMatching(/calculated/i),
+    });
+    const minor = await ask('Who scored the most points in the minor semi-final?');
+    expect(minor).toMatchObject({ type: 'stats', count: 6 });
+    if (minor.type === 'stats')
+      expect(minor.groups[0]).toMatchObject({
+        id: player('samantha-wallace-joseph').id,
+        score: 60,
+        series: [{ game: 'nsl-2026-minor-final' }],
+      });
+    expect(await ask('Most Super Shots in the minor semi-final')).toMatchObject({ type: 'stats', count: 4 });
     for (const q of [
+      'Most points in the major semi-final',
+      'Most goals in the semi-finals',
+      'Most Super Shots in the Grand Final',
       'Most Super Shots in round 10',
       'Liv Tchine points in the Grand Final',
       'Most intercepts in the Grand Final',

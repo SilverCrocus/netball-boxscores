@@ -13,7 +13,13 @@ import {
   type Player,
   type Team,
 } from '../lib/sport/data';
-import type { MatchDetails } from '../lib/sport/nsl';
+import {
+  nslStatistics,
+  usesCalculatedValue,
+  type CalculatedFigure,
+  type MatchDetails,
+  type MatchPlayer,
+} from '../lib/sport/nsl';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { NZ_PREMIERSHIP, UK_SUPER_LEAGUE, winnerOf } from '../lib/sport/leagues';
 import { useSite, type Preference } from './context';
@@ -152,8 +158,14 @@ export function reportedDetail(singles: number | null, stats?: MatchDetails) {
   const pieces: string[] = [];
   if (stats.selection) pieces.push(stats.selection);
   if (stats.playerOfMatch) pieces.push('Player of the Match');
-  if (stats.twos !== undefined && singles !== null) pieces.push(singles + 2 * stats.twos + ' points');
-  if (stats.oneAttempts !== undefined) pieces.push(stats.oneAttempts + ' one-point attempts');
+  if (stats.twos !== undefined && singles !== null) {
+    const points = singles + 2 * stats.twos;
+    pieces.push(
+      points + (points === 1 ? ' point' : ' points') + (usesCalculatedValue('points', stats) ? '*' : ''),
+    );
+  }
+  if (stats.twoMisses !== undefined)
+    pieces.push(stats.twoMisses + ' missed Super Shot' + (stats.twoMisses === 1 ? '' : 's'));
   const details = [
     ['feeds', 'feed'],
     ['receives', 'centre pass receive'],
@@ -164,9 +176,57 @@ export function reportedDetail(singles: number | null, stats?: MatchDetails) {
   ] as const;
   for (const [key, label] of details) {
     const count = stats[key];
-    if (count !== undefined) pieces.push(count + ' ' + label + (count === 1 ? '' : 's'));
+    if (count !== undefined) {
+      const calculated = (key === 'intercepts' || key === 'feeds') && stats.calculated?.includes(key);
+      pieces.push(count + (calculated ? '* ' : ' ') + label + (count === 1 ? '' : 's'));
+    }
   }
   return pieces.join(' · ');
+}
+
+type LeagueRow = Pick<MatchPlayer, 'singles' | 'rebounds' | 'details'>;
+
+export function LeagueFigures({ row, hasTwos }: { row: LeagueRow; hasTwos: boolean }) {
+  const { singles, rebounds, details } = row;
+  const { oneAttempts, twos, twoAttempts, calculated } = details ?? {};
+  const value = (n: number | null | undefined, field: CalculatedFigure) =>
+    n == null ? '—' : String(n) + (calculated?.includes(field) ? '*' : '');
+  return (
+    <>
+      <td>
+        {value(singles, 'singles')}
+        {oneAttempts != null && '/' + value(oneAttempts, 'oneAttempts')}
+      </td>
+      {hasTwos && (
+        <td>
+          {value(twos, 'twos')}
+          {twoAttempts != null && '/' + value(twoAttempts, 'twoAttempts')}
+        </td>
+      )}
+      <td>{value(rebounds, 'rebounds')}</td>
+    </>
+  );
+}
+
+export function LeagueKey({ rows }: { rows: LeagueRow[] }) {
+  const attempts = rows.some(({ details }) => details?.oneAttempts != null || details?.twoAttempts != null);
+  const calculated = rows.some(({ details }) => details?.calculated?.length);
+  return (
+    <>
+      {attempts && 'Shooting figures show goals made, with attempts after the slash when known. '}A dash means
+      a figure is unavailable.
+      {calculated && (
+        <>
+          {' '}
+          * Calculated from match reports and{' '}
+          <a href={nslStatistics} target="_blank" rel="noreferrer">
+            published totals
+          </a>{' '}
+          only when one value is possible.
+        </>
+      )}
+    </>
+  );
 }
 
 export function Athlete({

@@ -46,6 +46,8 @@ import {
   Loading,
   MatchRow,
   Pick,
+  LeagueFigures,
+  LeagueKey,
   reportedDetail,
   ResultDot,
   Retry,
@@ -991,7 +993,8 @@ function LeaguePlayerReport({ p }: { p: Player }) {
           Match reports
         </SectionTitle>
         <p className="caption">
-          These are the published match figures we found for {p.name}. A dash means a figure is unavailable.
+          These are the available match figures for {p.name}.{' '}
+          <LeagueKey rows={games.map((m) => lookup.get(m.id)!)} />
           {games.some((m) => lookup.get(m.id)?.details?.selection === 'Bench') &&
             ' A bench listing alone doesn’t confirm an appearance.'}
           {!data.totals.length && ' The league did not list a regular-season total for this player.'}
@@ -1032,9 +1035,7 @@ function LeaguePlayerReport({ p }: { p: Player }) {
                         <ChevronRight size={16} />
                       </a>
                     </th>
-                    <td>{r.singles ?? '—'}</td>
-                    {hasTwos && <td>{r.details?.twos ?? '—'}</td>}
-                    <td>{r.rebounds ?? '—'}</td>
+                    <LeagueFigures row={r} hasTwos={hasTwos} />
                   </tr>
                 );
               })}

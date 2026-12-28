@@ -68,10 +68,15 @@ export function About() {
           </a>{' '}
           publishes 2026 results, team box scores and match leaders for one-point goals and rebounds. Its{' '}
           <a href="https://www.netballsl.com/statistics/?team=all&position=all&season=2026">player totals</a>{' '}
-          cover the regular season. Club reports, World Netball, Netball Junkie and Centre Pass Media add
-          selected player figures, scores at breaks and finals team sheets. Some replacements appear only in
-          match reports. A dash marks an unavailable figure. We keep season totals separate from partial match
-          figures and career stats. Start times come from{' '}
+          cover the regular season. Match pages link to league and club reports, World Netball, the Trinidad
+          Guardian, Netball Junkie and Centre Pass Media for additional figures, scores at breaks and finals
+          team sheets. Some replacements appear only in match reports.
+        </p>
+        <p>
+          An asterisk marks a figure calculated from published totals when only one answer fits. A dash means
+          the figure is unavailable. We show how many points we can trace to individual shooters in each
+          match. Even when every point is accounted for, attempts and defensive stats can be incomplete. We
+          keep partial match figures separate from season and career totals. UK start times come from{' '}
           <a href="https://www.flashscore.co.uk/netball/united-kingdom/superleague-2026/results/">
             Flashscore
           </a>{' '}

@@ -1067,6 +1067,9 @@
   text-align: left;
   padding-left: 0;
 }
+.league-log:not(.league-sheet) td {
+  white-space: nowrap;
+}
 .league-log thead th {
   font-size: 14px;
   white-space: nowrap;

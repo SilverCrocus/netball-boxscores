@@ -19,13 +19,18 @@ export type NSLCounts = [
   unforced: number,
 ];
 export type ClubSeason = [team: string, games: number, ...stats: NSLCounts];
-// A team sheet establishes the starting bib or a place on the bench.
-// Only an explicit figure from a match report belongs in these fields.
+export type CalculatedFigure =
+  'singles' | 'twos' | 'rebounds' | 'feeds' | 'intercepts' | 'oneAttempts' | 'twoAttempts';
+// Team sheets alone cannot establish a player's court time. Calculated
+// fields have to be reproducible from the published match and running totals.
 export type MatchDetails = {
   selection?: 'GK' | 'GD' | 'WD' | 'C' | 'WA' | 'GA' | 'GS' | 'Bench';
   playerOfMatch?: boolean;
+  calculated?: CalculatedFigure[];
   twos?: number;
   oneAttempts?: number;
+  twoAttempts?: number;
+  twoMisses?: number;
   feeds?: number;
   receives?: number;
   gains?: number;
@@ -49,14 +54,35 @@ export type MatchPlayer = {
   details?: MatchDetails;
 };
 
+export function attributedPoints(rows: Pick<MatchPlayer, 'singles' | 'details'>[]) {
+  return rows.reduce((sum, r) => sum + (r.singles ?? 0) + 2 * (r.details?.twos ?? 0), 0);
+}
+
+// Metrics computed from two ranges also depend on the source of each component.
+export function usesCalculatedValue(metric: Metric, details?: MatchDetails) {
+  const fields = details?.calculated;
+  if (!fields?.length) return false;
+  const scores = fields.includes('singles') || fields.includes('twos');
+  const attempts = fields.includes('oneAttempts') || fields.includes('twoAttempts');
+  if (metric === 'goals' || metric === 'points') return scores;
+  if (metric === 'attempts') return attempts;
+  if (metric === 'misses' || metric === 'accuracy') return scores || attempts;
+  if (metric === 'oneAccuracy') return fields.includes('oneAttempts') || fields.includes('singles');
+  if (metric === 'twoAccuracy') return fields.includes('twoAttempts') || fields.includes('twos');
+  return fields.some((k) => k === metric);
+}
+
 // Keep missing fields unknown, including points if only one range was published.
 export function reportedValues(
   singles: number | null,
   rebounds: number | null,
   details?: MatchDetails,
 ): StatRow['values'] {
-  const { twos, feeds, receives, gains, deflections, intercepts, pickups } = details ?? {};
+  const { twos, oneAttempts, twoAttempts, feeds, receives, gains, deflections, intercepts, pickups } =
+    details ?? {};
   const known = singles !== null && twos !== undefined;
+  const attempts = oneAttempts != null && twoAttempts != null ? oneAttempts + twoAttempts : null;
+  const goals = known ? singles + twos : null;
   return {
     singles,
     rebounds,
@@ -67,8 +93,14 @@ export function reportedValues(
     deflections,
     intercepts,
     pickups,
-    goals: known ? singles + twos : null,
+    goals,
     points: known ? singles + 2 * twos : null,
+    twoAttempts,
+    attempts,
+    misses: goals !== null && attempts !== null ? attempts - goals : null,
+    oneAccuracy: singles !== null && oneAttempts ? (singles / oneAttempts) * 100 : null,
+    twoAccuracy: twos !== undefined && twoAttempts ? (twos / twoAttempts) * 100 : null,
+    accuracy: goals !== null && attempts ? (goals / attempts) * 100 : null,
   };
 }
 

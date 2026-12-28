@@ -35,8 +35,8 @@ const finals = {
   grand: [3, 'GRAND', 'Grand Final'],
 } as const;
 type Registration = [Club] | [Club, number, ...NSLCounts];
-type Participant = [slug: string, name: string, positions: string, ...stints: Registration[]];
-type Game = {
+export type Participant = [slug: string, name: string, positions: string, ...stints: Registration[]];
+export type Game = {
   round: number | null;
   final?: keyof typeof finals;
   start: string;
@@ -92,6 +92,7 @@ const links: Record<string, string | number> = {
   'leah-middleton': 'wales/Leah Middleton',
   'victoria-booth': 'wales/Vicky Booth',
   'georgia-rowe': 'wales/Georgia Rowe',
+  'zoe-matthewman': 'wales/Zoe Matthewman',
   'phillipa-paige-yarranton': 'wales/Phillipa Yarranton',
   'alex-johnson': 'wales/Alex Johnson',
   'brie-grierson': 'jamaica/Brie Grierson',

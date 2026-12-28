@@ -28,6 +28,7 @@ import { sumTimes } from '../lib/sport/court';
 import { calendarLink, elapsed, periodName, runStats } from '../lib/sport/game';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { labels, show, type Metric } from '../lib/sport/metrics';
+import { attributedPoints } from '../lib/sport/nsl';
 import {
   Athlete,
   Badge,
@@ -36,6 +37,8 @@ import {
   Empty,
   Loading,
   MatchRow,
+  LeagueFigures,
+  LeagueKey,
   reportedDetail,
   Retry,
   Save,
@@ -599,7 +602,29 @@ const publisher: Record<string, string> = {
   'www.netballjunkie.com': 'Netball Junkie',
   'www.lboro.ac.uk': 'Loughborough Lightning',
   'netball.therhinos.co.uk': 'Leeds Rhinos',
+  'www.premierleague.com': 'Nottingham Forest',
+  'www.guardian.co.tt': 'Trinidad Guardian',
 };
+
+function reportLabel(url: string) {
+  const { hostname, pathname } = new URL(url);
+  if (hostname === 'www.netballsl.com') {
+    const round = pathname.match(/round-(\d+)/)?.[1];
+    if (round) return 'NSL · Round ' + round + ' preview';
+    if (pathname.includes('unwrapped')) return 'NSL · Round review';
+    if (pathname.includes('stats-entertainment')) return 'NSL · Mid-season stats';
+    if (pathname.includes('high-flying-mccall')) return 'NSL · Niamh McCall';
+    if (pathname.includes('zara-everitt')) return 'NSL · Zara Everitt';
+    return 'NSL · Grand Final';
+  }
+  if (hostname === 'centrepassmedia.com' && pathname.includes('final-preview'))
+    return 'Centre Pass Media · Final preview';
+  if (hostname === 'netball.sport') {
+    const round = pathname.match(/round-(\d+)/)?.[1];
+    if (round) return 'World Netball · Round ' + round;
+  }
+  return publisher[hostname] ?? hostname;
+}
 
 function TeamSheets({ m, report }: { m: Fixture; report: Timeline }) {
   const { club, person } = useSite();
@@ -647,6 +672,8 @@ function LeagueReport({ m, report }: { m: Fixture; report: Timeline }) {
   const [mode, select] = useState('leaders');
   const rows = report.nslPlayers ?? [];
   const hasTwos = rows.some((r) => r.details?.twos !== undefined);
+  const attributed = attributedPoints(rows);
+  const points = m.hs! + m.aws!;
   const teams = Boolean(report.starters?.length);
   return (
     <div className="match-summary league-report">
@@ -715,9 +742,7 @@ function LeagueReport({ m, report }: { m: Fixture; report: Timeline }) {
                               detail={reportedDetail(r.singles, r.details)}
                             />
                           </th>
-                          <td>{r.singles ?? '—'}</td>
-                          {hasTwos && <td>{r.details?.twos ?? '—'}</td>}
-                          <td>{r.rebounds ?? '—'}</td>
+                          <LeagueFigures row={r} hasTwos={hasTwos} />
                         </tr>
                       ))}
                     </tbody>
@@ -725,8 +750,10 @@ function LeagueReport({ m, report }: { m: Fixture; report: Timeline }) {
                 );
               })}
               <p className="caption">
-                The NSL lists the leading one-point scorers and rebounders. Match reports add selected stats.
-                A dash means a figure is unavailable. Select a player for season stats.
+                {attributed === points
+                  ? 'All ' + points + ' points'
+                  : attributed + ' of ' + points + ' points'}{' '}
+                traced to individual shooters. Other player stats are partial. <LeagueKey rows={rows} />
               </p>
             </>
           )}
@@ -754,7 +781,7 @@ function LeagueReport({ m, report }: { m: Fixture; report: Timeline }) {
             <div className="league-sources">
               {report.sources.map((url) => (
                 <a className="more-link" href={url} key={url} target="_blank" rel="noreferrer">
-                  {publisher[new URL(url).hostname] ?? new URL(url).hostname}
+                  {reportLabel(url)}
                   <ArrowUpRight size={15} />
                 </a>
               ))}

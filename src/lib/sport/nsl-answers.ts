@@ -1,6 +1,13 @@
 import type { Directory, Player } from './data';
 import { description, type Metric } from './metrics';
-import { leagueRanking, leagueValue, nslMetrics, nslStatistics, reportedValues } from './nsl';
+import {
+  leagueRanking,
+  leagueValue,
+  nslMetrics,
+  nslStatistics,
+  reportedValues,
+  usesCalculatedValue,
+} from './nsl';
 import type { Analysis, Help, StatAnswer, StatGroup } from './questions';
 
 type Plan = Extract<Analysis, { type: 'plan' }>;
@@ -39,11 +46,13 @@ function matchLeaders(plan: Plan, players: Player[]): StatGroup[] {
   const matches = new Set(plan.matches.map((m) => m.id));
   const rounds = new Set(plan.matches.map((m) => m.round));
   const oneRound = rounds.size === 1 && plan.matches.every((m) => !m.final);
+  const shooting = !plan.people.length && ['goals', 'points', 'twos'].includes(metric);
   if (plan.matches.length !== 1 && !plan.options.single && !oneRound) return [];
   if (
     (plan.metrics.length !== 1 && (plan.people.length !== 1 || (plan.matches.length !== 1 && !oneRound))) ||
     (!['singles', 'rebounds'].includes(metric) &&
-      (!plan.people.length || (plan.options.single && plan.matches.length > 1 && !oneRound))) ||
+      ((!plan.people.length && !shooting) ||
+        (plan.options.single && plan.matches.length > 1 && !oneRound))) ||
     plan.options.ascending ||
     plan.options.minimumGames ||
     plan.options.minimumAttempts
@@ -68,6 +77,29 @@ function matchLeaders(plan: Plan, players: Player[]): StatGroup[] {
       });
     }
   }
+  // Rank shooters only if the returned rows account for both ranges on
+  // every requested side. Missing player stats cannot imply a low rank.
+  if (shooting) {
+    if (plan.position) return [];
+    for (const m of plan.matches) {
+      for (const [team, points] of [
+        [m.home, m.hs],
+        [m.away, m.aws],
+      ] as const) {
+        if (!team || (plan.teams.length && !plan.teams.includes(team))) continue;
+        const scored = results
+          .filter((r) => r.team === team && r.series[0].game === m.id)
+          .reduce((sum, r) => sum + (r.values.points ?? 0), 0);
+        if (scored !== points) return [];
+      }
+    }
+    // A scoring leaderboard cannot establish the list of non-scorers.
+    return rank(results.filter((r) => r.score > 0));
+  }
+  return rank(results);
+}
+
+function rank(results: StatGroup[]) {
   results.sort((a, b) => b.score - a.score);
   results.forEach((g, i) => (g.rank = i && results[i - 1].score === g.score ? results[i - 1].rank : i + 1));
   return results;
@@ -151,6 +183,15 @@ export function nslAnswer(d: Directory, plan: Plan): StatAnswer | Help {
   if (plan.compare) groups.sort((a, b) => people.indexOf(a.id) - people.indexOf(b.id));
   const scope =
     regularTotals && !plan.scope.includes('Regular season') ? plan.scope + ' · Regular season' : plan.scope;
+  const shown = groups.slice(0, plan.limit);
+  const calculated =
+    !regularTotals &&
+    shown.some((g) => {
+      const line = roster
+        .find((p) => p.id === g.id)
+        ?.nsl?.reports.find(([game]) => game === g.series[0].game);
+      return metrics.some((k) => usesCalculatedValue(k, line?.[4]));
+    });
   return {
     type: 'stats',
     subject: 'player',
@@ -160,13 +201,15 @@ export function nslAnswer(d: Directory, plan: Plan): StatAnswer | Help {
     scope,
     regularTotals,
     heading: description(metric, mode),
-    groups: groups.slice(0, plan.limit),
+    groups: shown,
     count: groups.length,
     single: !regularTotals,
     compare: plan.compare,
     ties: groups.filter((g) => g.rank === 1).length,
     note: regularTotals
       ? 'Rounds 1–14 only. A Super Shot counts as one goal and two points. Some replacement players have no published season totals.'
-      : 'These are selected figures from match reports. One-point goals exclude Super Shots.',
+      : (calculated
+          ? 'Includes figures calculated exactly from match reports and published totals. '
+          : 'Selected figures from match reports. ') + 'One-point goals exclude Super Shots.',
   };
 }
