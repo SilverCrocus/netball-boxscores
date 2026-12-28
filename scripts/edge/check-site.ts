@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type Browser, type Locator } from 'playwright';
 
 // Public journeys only. Anonymous browser contexts, no credentials, no writes to
@@ -209,6 +210,10 @@ async function check(browser: Browser, mobile: boolean) {
     await click(button('Remind me'));
     await page.waitForURL((u) => u.pathname === '/auth/signin');
     await verify('navigation, lineup, calendar and signed-out reminder');
+    console.log(label + ' question requests: ' + requests.filter((p) => p === '/api/stats/query').length);
+  } catch (error) {
+    if (errors.length) console.error(label + ' browser errors', errors);
+    throw error;
   } finally {
     await context.close();
   }
@@ -217,6 +222,12 @@ async function main() {
   const browser = await chromium.launch({ channel: process.env.CP_BROWSER_CHANNEL, headless: true });
   try {
     await check(browser, false);
+    // Production allows 30 questions per minute per address. A separate
+    // browser context shares the address, including reloads and history.
+    if (!local) {
+      console.log('Allowing the public query limit to reset before the phone checks.');
+      await delay(61_000);
+    }
     await check(browser, true);
   } finally {
     await browser.close();
