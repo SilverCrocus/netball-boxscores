@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bibs, blankTimes, replayCourt, type Stint } from '../../src/lib/sport/court';
 import { fields } from '../../src/lib/sport/data';
+import { reviewedVacancy } from '../../src/lib/sport/nz-lineups';
 import type { ProviderMatch, ProviderTimeline, ReportIndex } from '../../src/lib/sport/provider';
 import type { StartingBibs } from '../edge/court-archive';
 import type { Game } from '../edge/lineup-model';
@@ -40,6 +41,15 @@ export interface Fixture {
 const netIndex = 2 + fields.indexOf('netPoints');
 const json = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8'));
 export const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+// The rotation distance assumes 420 actual player-minutes on each side.
+// Do not count an empty bib as a player or an inferred change as ground truth.
+// Older cached reports predate the site's lineupReview annotation.
+export function sevenThroughout(game: ProviderMatch, report: ProviderTimeline) {
+  if (report.lineupReview || reviewedVacancy(game, report.changes))
+    return { ok: false, reason: 'lineup' } as const;
+  return replayCourt(game, report);
+}
 
 function starters(game: ProviderMatch, report: ProviderTimeline): Pair | undefined {
   if (report.starters?.length !== 14) return;
@@ -100,12 +110,18 @@ export function contextualize({ game, replay }: Game, report: ProviderTimeline):
   return result;
 }
 
-export function inspect(year: number, regular: boolean, { game, timeline: t, reason }: History): Fixture {
+export function inspect(
+  year: number,
+  regular: boolean,
+  { game, timeline: t, reason }: History,
+  mode: 'ssn' | 'rotations' = 'ssn',
+): Fixture {
   assert(
     game.status === 'COMPLETED' && new Date(game.start).getUTCFullYear() === year && game.home !== game.away,
   );
   const record: Fixture = { year, regular, game, reason, periods: t?.lengths ?? [], digest: hash([game, t]) };
   if (!t) {
+    if (mode === 'rotations' && reason) return record;
     assert(
       reason === 'Unexpected number of periods' && game.period != null && game.period < 4,
       'Incomplete archive',
@@ -122,7 +138,7 @@ export function inspect(year: number, regular: boolean, { game, timeline: t, rea
   }
   record.margin = t.quarters.slice(0, 4).reduce((s, [, h, a]) => s + h - a, 0);
   record.starters = starters(game, t);
-  const result = replayCourt(game, t);
+  const result = mode === 'rotations' ? sevenThroughout(game, t) : replayCourt(game, t);
   if (!result.ok) return { ...record, reason: result.reason };
   assert(record.starters);
   const checked = { game, replay: result.replay };
@@ -133,6 +149,7 @@ export function inspect(year: number, regular: boolean, { game, timeline: t, rea
     const p = row[1];
     if (p == null) continue;
     named.add(p);
+    if (mode === 'rotations') continue;
     const total = t.periods.flatMap((q) => q.filter((line) => line[1] === p).map((line) => line[netIndex]));
     assert(row[netIndex] != null && total.every((n) => n != null));
     assert(
@@ -140,14 +157,15 @@ export function inspect(year: number, regular: boolean, { game, timeline: t, rea
       'Quarter Net Points do not reconcile',
     );
   }
-  for (const q of t.periods.slice(0, 4))
-    for (const row of q) {
-      const p = row[1];
-      if (p == null) continue;
-      const x = row[netIndex];
-      assert(x != null && Number.isFinite(x), 'Missing regulation Net Points');
-      net.set(p, (net.get(p) ?? 0) + x);
-    }
+  if (mode === 'ssn')
+    for (const q of t.periods.slice(0, 4))
+      for (const row of q) {
+        const p = row[1];
+        if (p == null) continue;
+        const x = row[netIndex];
+        assert(x != null && Number.isFinite(x), 'Missing regulation Net Points');
+        net.set(p, (net.get(p) ?? 0) + x);
+      }
   const players: Game['replay']['players'] = {};
   const stints = result.replay.stints.filter((s) => s.period <= 4);
   for (const s of stints) {
@@ -156,7 +174,7 @@ export function inspect(year: number, regular: boolean, { game, timeline: t, rea
         const row = players[p] ?? (players[p] = [0, ...blankTimes()]);
         row[0] += (side === 'home' ? 1 : -1) * (s.homePoints - s.awayPoints);
         row[i + 1] += s.seconds;
-        assert(net.has(p), 'On-court player missing from period stats');
+        if (mode === 'ssn') assert(net.has(p), 'On-court player missing from period stats');
       }
   }
   assert.equal(
@@ -166,7 +184,7 @@ export function inspect(year: number, regular: boolean, { game, timeline: t, rea
   // The replay in a fit is regulation only. Retain contextualized overtime separately for profile evidence.
   // The 2017 feed has a zero placeholder for every player in every quarter.
   const netAvailable = [...net.values()].some((n) => n !== 0);
-  assert.equal(netAvailable, year >= 2018, 'Recheck Net Points availability');
+  assert.equal(netAvailable, mode === 'ssn' && year >= 2018, 'Recheck Net Points availability');
   return {
     ...record,
     reason: null,

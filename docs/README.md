@@ -12,7 +12,7 @@ and verification. The earlier Render service was suspended at handoff.
 - [Architecture](architecture.md) covers the current runtime, domain model, data flow,
   route groups, security boundaries, and sources of truth.
 - [CentrePass Performance](player-performance.md) covers verified court time, player ratings, plus-minus and validation.
-- [CentrePass Impact research](impact.md) covers the private 2017–26 study, replacement assumptions and tests on missed games.
+- [CentrePass Impact research](impact.md) covers the 2017–26 study, player evidence, rotation checks in two leagues and the public search explanation.
 - [Performance](performance.md) covers implemented performance work, accepted and
   pending evidence, automated monitoring, budgets, and the next decision gates.
 - [Project README](../README.md) covers local setup, safe development defaults, and

@@ -482,7 +482,7 @@ export function planQuestion(question: string, d: Directory, current: Edition, h
       matchIds: (next.length ? next : fixtures).slice(0, 4).map((m) => m.id),
     };
   }
-  const impact = impactQuestion(q, question);
+  const impact = impactQuestion(q, question, d, current);
   if (impact) return impact;
   if (
     /\b(?:in|over|across) (?:the )?(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:games|matches|tests)\b/.test(

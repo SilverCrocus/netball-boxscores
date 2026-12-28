@@ -71,9 +71,11 @@ export function rotations(training: Checked[]) {
           if (!seen.has(id)) {
             u.games++;
             u.peak = Math.max(u.peak, sumTimes(match.replay.players[id].slice(1)) / duration);
-            const net = match.net.get(id);
-            assert(net != null && Number.isFinite(net));
-            u.net += net;
+            if (match.netAvailable) {
+              const net = match.net.get(id);
+              assert(net != null && Number.isFinite(net));
+              u.net += net;
+            }
             seen.add(id);
           }
           u.seconds += seconds;
@@ -125,7 +127,9 @@ export function substitutes(
   );
   const weights: Difference = new Map();
   const evidence = new Set<Seven>();
-  const requests: { option: Seven; incoming: number[]; absent: number[]; fraction: number }[] = [];
+  const requests: { lineup: Seven; option: Seven; incoming: number[]; absent: number[]; fraction: number }[] =
+    [];
+  const allocated = new Map<Seven, number>();
   const demand: Difference = new Map();
   let required = 0,
     covered = 0;
@@ -153,10 +157,10 @@ export function substitutes(
       const incoming = option.ids.filter((p) => !lineup.ids.includes(p));
       assert(incoming.length === absent.length);
       for (const p of incoming) add(demand, p, fraction);
-      requests.push({ option, incoming, absent, fraction });
+      requests.push({ lineup, option, incoming, absent, fraction });
     }
   }
-  for (const { option, incoming, absent, fraction } of requests) {
+  for (const { lineup, option, incoming, absent, fraction } of requests) {
     // In the workload sensitivity each incoming player can reach, at most,
     // their largest observed share of a prior regulation match. Scale a
     // simultaneous replacement together, never split a seven across slots.
@@ -167,6 +171,7 @@ export function substitutes(
     const share = fraction * (cap ? Math.min(1, ...incoming.map(capacity)) : 1);
     if (share < 1e-12) continue;
     evidence.add(option);
+    allocated.set(lineup, (allocated.get(lineup) ?? 0) + share);
     for (const p of absent) add(weights, p, share);
     for (const p of incoming) add(weights, p, -share);
     covered += share * team.seconds * absent.length;
@@ -183,6 +188,7 @@ export function substitutes(
   const close = sumTimes(observed.map((s) => s.close));
   return {
     weights,
+    allocated,
     required,
     covered,
     coverage: required ? covered / required : null,

@@ -23,9 +23,10 @@ export function predicted(f: Forecast, spec: Spec, scenario: Scenario, model: Mo
 // season, keeping all games from the same round together, including doubleheaders.
 export function pairedRange(rows: { year: number; round: number; delta: number }[], draws = 10000) {
   if (!rows.length) return null;
-  const rounds = rows.some((r) => r.round === 4 || r.round === 15)
-    ? [4, 15]
-    : Array.from({ length: 10 }, (_, i) => i + 5);
+  const includeExtra = rows.some((r) => r.round === 4 || r.round === 15);
+  const includeStandard = rows.some((r) => r.round >= 5 && r.round <= 14);
+  const standard = Array.from({ length: 10 }, (_, i) => i + 5);
+  const rounds = includeExtra ? (includeStandard ? [4, ...standard, 15] : [4, 15]) : standard;
   assert(rows.every((r) => rounds.includes(r.round)));
   const blocks = [...new Set(rows.map((r) => r.year))].map((year) =>
     rounds.map((round) => {

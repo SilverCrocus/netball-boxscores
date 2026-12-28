@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ask, maskQuestion, validateHint } from './ask';
 import { Sports } from './store';
 import { attachReports, publications } from './reports';
+import { impactEvidence } from '../lib/sport/impact-evidence';
 import type { Bindings } from './runtime';
 import { type Directory, type Edition, type Fixture } from '../lib/sport/data';
 import { buildRows, rankRows, selectableMetrics } from '../lib/sport/metrics';
@@ -96,6 +97,54 @@ describe('Court time, performance and team scoring', () => {
     if (answer.type !== 'help') throw Error(answer.type);
     expect(answer.options[0]).toBe('Alice Teague-Neeld CentrePass Performance in 2026');
     expect((await query(answer.options[0])).answer).toMatchObject({ type: 'ratings', metric: 'performance' });
+  });
+  it('withholds stored clocks when a verified game or its coverage is withdrawn', () => {
+    const q = 'latanya wilson impact 2026';
+    const m = d.matches.find((x) => x.edition === ssn.id && x.game === 129491101)!;
+    expect(impactEvidence(d, ssn, q)).toContain('41:05');
+    const without = d.matches.filter((x) => x !== m);
+    expect(impactEvidence({ ...d, matches: without }, ssn, q)).toBeUndefined();
+    expect(
+      impactEvidence(
+        { ...d, matches: [...without, { ...m, caps: { ...m.caps, SCORE_FLOW: 'PARTIAL' } }] },
+        ssn,
+        q,
+      ),
+    ).toBeUndefined();
+  });
+  it.each([
+    ['Latanya Wilson Impact in SSN 2026', '41:05', '40:53', 'None of that time'],
+    ['Latanya Wilson Impact in SSN 2025', '2:58', '0:44', 'one game'],
+    ['Jamie-Lee Price’s Impact in 2026', 'every regulation second', '13 verified', 'no time off court'],
+    [
+      'How much would the team lose if Jamie-Lee Price was out?',
+      'every regulation second',
+      '13 verified',
+      'no time off court',
+    ],
+    ['Grace Nweke replacement value 2026', '5:57', '3:16', '8.59 points'],
+  ])('gives only the time and forecast evidence for %s', async (question, ...parts) => {
+    const { answer, source } = await query(question);
+    expect(source).toBe('rules');
+    if (answer.type !== 'help') throw Error(answer.type);
+    expect(answer.message).toContain('Insufficient evidence');
+    for (const part of parts) expect(answer.message).toContain(part);
+    expect(answer.message).not.toMatch(/estimated loss|projected loss|estimated impact|\+\d/iu);
+  });
+  it.each([
+    'Latanya Wilson Impact in the 2026 grand final',
+    'Latanya Wilson impact at the 2026 Commonwealth Games',
+    'Latanya Wilson career impact',
+    'Latanya Wilson and Jamie-Lee Price impact in 2026',
+    'Latanya Wilson Impact in 2026 international tests',
+    'Latanya Wilson Impact in 2027',
+    'Latanya Wilson impact against the Swifts in 2026',
+    'Latanya Wilson impact in 2025 and 2026',
+  ])('keeps SSN regular-season clocks out of %s', async (question) => {
+    const { answer } = await query(question);
+    if (answer.type !== 'help') throw Error(answer.type);
+    expect(answer.message).toContain('51 Super Netball games');
+    expect(answer.message).not.toMatch(/verified SSN|41:05|2:58/);
   });
   it('keeps a single scoring performance separate from the season rating', async () => {
     const answer = await stat('Highest scoring performance in 2026');

@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { impactTest } from '../lib/sport/impact-evidence';
 import { editionTitle, isResult } from '../lib/sport/data';
 import { priorMinutes, ratingMinimum } from '../lib/sport/performance';
 import { useSite } from './context';
@@ -201,6 +202,11 @@ export function PerformanceMethod({ question = false }: { question?: boolean }) 
         We renamed the individual rating from CentrePass Impact to CentrePass Performance. The scores are
         unchanged. We’re testing a separate measure of team impact. How much would a club’s scoring margin
         change if a teammate covered the player’s minutes?
+      </p>
+      <p>
+        {impactTest} We used earlier results to forecast games in rounds 5–14 of 2023–26 and checked who
+        missed each game afterwards. We’ll keep individual Impact scores private until the model reliably
+        improves those forecasts.
       </p>
       <dl className="definitions">
         <div>

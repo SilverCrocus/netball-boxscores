@@ -1,0 +1,2274 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>CentrePass Impact | Evidence by player</title>
+    <style>
+      :root {
+        --ink: #0d1c32;
+        --navy: #0b192f;
+        --line: #d7e0ea;
+        --paper: #f2f5f8;
+        --muted: #50617a;
+        --mint: #b9fc52;
+        --blue: #164ec6;
+        --sky: #84b7fb;
+        --green: #00694f;
+        --orange: #a94319;
+        --warn: #fff0dc;
+        --radius: 18px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 16px;
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.52 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      strong,
+      b {
+        line-height: 1.15;
+      }
+      h1,
+      h2,
+      h3 {
+        letter-spacing: -0.034em;
+      }
+      h1 {
+        font-size: clamp(34px, 4.6vw, 60px);
+        letter-spacing: -0.055em;
+      }
+      h2 {
+        font-size: 25px;
+      }
+      h3 {
+        font-size: 19px;
+      }
+      p + p {
+        margin-top: 10px;
+      }
+      p {
+        max-width: 77ch;
+      }
+      a {
+        color: var(--blue);
+        text-underline-offset: 3px;
+      }
+      a:hover {
+        opacity: 0.75;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #fff;
+        min-height: 42px;
+        max-width: 100%;
+        padding: 8px 12px;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid #407bf8;
+        outline-offset: 3px;
+      }
+      .wrap {
+        width: min(1168px, 100% - 64px);
+        margin: auto;
+      }
+      header {
+        background: var(--navy);
+        color: white;
+      }
+      .nav,
+      .flex,
+      .head,
+      .tabs,
+      .tags,
+      .legend,
+      .quick,
+      .toolbar,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .nav,
+      .head {
+        justify-content: space-between;
+      }
+      .nav {
+        min-height: 74px;
+      }
+      .brand {
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: -0.05em;
+        gap: 9px;
+        color: white;
+        text-decoration: none;
+      }
+      .brand svg {
+        width: 30px;
+        color: var(--mint);
+      }
+      .brand span {
+        color: #c6d2e4;
+        border-left: 1px solid #37465c;
+        padding-left: 15px;
+        margin-left: 5px;
+        font-weight: 550;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+      .tab {
+        color: #c6d1e3;
+        min-height: 42px;
+        border: 0;
+        background: none;
+        font-weight: 600;
+        padding: 9px 14px;
+      }
+      .tab[aria-pressed='true'] {
+        background: var(--mint);
+        color: var(--navy);
+      }
+      .tab:hover:not([aria-pressed='true']) {
+        background: #23354f;
+        color: white;
+      }
+      main {
+        padding: 26px 0 42px;
+        min-height: 75vh;
+      }
+      .section {
+        margin-top: 20px;
+      }
+      .card,
+      .hero {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 26px;
+        min-width: 0;
+      }
+      .hero {
+        position: relative;
+        background: var(--navy);
+        color: white;
+        border: 0;
+        padding: 32px;
+        overflow: hidden;
+      }
+      .hero:after {
+        content: '';
+        position: absolute;
+        right: -112px;
+        top: -176px;
+        width: 360px;
+        height: 360px;
+        border: 1px solid #334665;
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 36px var(--navy),
+          0 0 0 37px #354968;
+        pointer-events: none;
+      }
+      .hero > * {
+        position: relative;
+        z-index: 1;
+      }
+      .hero h1 {
+        margin: 7px 0;
+      }
+      .hero p {
+        color: #d0dced;
+        font-size: 16px;
+      }
+      .hero .eyebrow {
+        color: var(--mint);
+      }
+      .eyebrow,
+      th,
+      label,
+      .smallcap {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-weight: 750;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .tags {
+        gap: 8px;
+      }
+      .pill {
+        font-size: 13px;
+        font-weight: 650;
+        display: inline-flex;
+        align-items: center;
+        background: #e4edff;
+        color: var(--blue);
+        border-radius: 30px;
+        padding: 5px 11px;
+      }
+      .pill.warn {
+        background: var(--warn);
+        color: #8a360f;
+      }
+      .pill.ok {
+        background: #d9f9ed;
+        color: var(--green);
+      }
+      .toolbar {
+        gap: 12px;
+        align-items: flex-end;
+      }
+      .toolbar label {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        flex: 0 0 auto;
+      }
+      .toolbar label.wide {
+        flex: 1 1 220px;
+        min-width: 0;
+      }
+      .toolbar input,
+      .toolbar select {
+        font-size: 15px;
+        letter-spacing: 0;
+        text-transform: none;
+        font-weight: 550;
+        color: var(--ink);
+        height: 44px;
+        min-width: 0;
+      }
+      .search {
+        position: relative;
+        flex: 1 1 290px;
+        min-width: 200px;
+      }
+      .search input {
+        display: block;
+        width: 100%;
+        margin-top: 5px;
+      }
+      #hits {
+        position: absolute;
+        z-index: 4;
+        top: 100%;
+        left: 0;
+        width: max(100%, 275px);
+        max-height: 340px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        box-shadow: 0 8px 36px #12223c22;
+        background: #fff;
+        padding: 6px;
+      }
+      #hits button {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        width: 100%;
+        border: 0;
+        padding: 10px;
+        gap: 3px;
+      }
+      #hits button:hover,
+      #hits button:focus,
+      .chip:hover {
+        background: #e9f1fd;
+      }
+      .quick {
+        gap: 7px;
+        margin: 14px 0 20px;
+      }
+      .chip {
+        font-weight: 600;
+        font-size: 13px;
+        padding: 6px 11px;
+        min-height: 34px;
+        border-radius: 24px;
+        background: none;
+      }
+      .chip[aria-pressed='true'] {
+        color: var(--blue);
+        border-color: #8eb1ec;
+        background: #e7efff;
+      }
+      .muted,
+      .foot,
+      small {
+        color: var(--muted);
+      }
+      .foot,
+      small {
+        font-size: 13px;
+      }
+      .lead {
+        font-size: 17px;
+        line-height: 1.48;
+      }
+      .subhead {
+        margin: 9px 0 15px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        padding-top: 21px;
+        margin-top: 22px;
+        border-top: 1px solid #394860;
+      }
+      .metrics b {
+        display: block;
+        color: white;
+        font-size: clamp(24px, 3vw, 37px);
+        letter-spacing: -0.05em;
+      }
+      .metrics span {
+        color: #bfcee2;
+        font-size: 13px;
+      }
+      .metrics .hi b {
+        color: var(--mint);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 20px;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 20px;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-width: 0;
+      }
+      .block {
+        border-top: 1px solid var(--line);
+        padding-top: 17px;
+      }
+      .tint,
+      .note {
+        background: #edf4ff;
+        color: #143e82;
+        padding: 15px 17px;
+        border-radius: 12px;
+        font-size: 14px;
+      }
+      .note {
+        background: #f3f6fa;
+        color: #344965;
+      }
+      .track {
+        display: flex;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #eef2f6;
+        height: 20px;
+        gap: 0;
+        margin: 4px 0;
+      }
+      .track > * {
+        height: 100%;
+      }
+      .track .used,
+      .used {
+        background: var(--blue);
+      }
+      .track .inferred,
+      .inferred {
+        background: repeating-linear-gradient(120deg, #c3dcff 0px, #c3dcff 4px, #88b8fb 4px, #88b8fb 7px);
+      }
+      .unknown {
+        background: #e2a659;
+      }
+      .other {
+        background: #dde4ee;
+      }
+      .legend {
+        gap: 9px 17px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .dot {
+        height: 12px;
+        width: 12px;
+        display: inline-block;
+        vertical-align: -1px;
+        border-radius: 3px;
+        margin-right: 6px;
+      }
+      .breakdown {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .breakdown b {
+        text-align: right;
+      }
+      .breakdown + .breakdown {
+        margin-top: 9px;
+      }
+      .breakdown.total {
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .good {
+        color: var(--green);
+      }
+      .bad {
+        color: var(--orange);
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .pad {
+        padding-top: 10px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      td,
+      th {
+        padding: 11px 9px;
+        border-bottom: 1px solid #e1e7ee;
+        text-align: right;
+      }
+      th {
+        font-size: 10.5px;
+        white-space: nowrap;
+        background: #f5f8fb;
+      }
+      td:first-child,
+      th:first-child,
+      .left {
+        text-align: left;
+      }
+      td:first-child {
+        font-weight: 600;
+      }
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+      tbody tr:hover {
+        background: #f6f9fc;
+      }
+      .scroll {
+        overflow: auto;
+        max-width: 100%;
+        border-radius: 8px;
+      }
+      .scroll.tall {
+        max-height: 540px;
+      }
+      .tall th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+      .steps {
+        list-style: none;
+        padding: 0;
+        counter-reset: steps;
+      }
+      .steps li {
+        position: relative;
+        padding: 0 0 20px 44px;
+        counter-increment: steps;
+      }
+      .steps li:last-child {
+        padding-bottom: 0;
+      }
+      .steps li:before {
+        position: absolute;
+        left: 0;
+        top: 0;
+        content: counter(steps);
+        font-weight: 700;
+        font-size: 14px;
+        background: #e9eff9;
+        color: var(--blue);
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+      }
+      .steps p {
+        margin-top: 5px;
+        color: var(--muted);
+      }
+      details {
+        min-width: 0;
+      }
+      details[open] summary {
+        margin-bottom: 14px;
+      }
+      summary {
+        font-weight: 650;
+        color: var(--blue);
+        font-size: 15px;
+      }
+      details.card > summary {
+        font-size: 18px;
+        color: var(--ink);
+      }
+      .under {
+        border: none;
+        text-align: left;
+        padding: 0;
+        font-weight: 650;
+        color: var(--blue);
+        min-height: unset;
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        line-height: 1.4;
+      }
+      .bar {
+        height: 7px;
+        display: block;
+        margin: 5px auto 0;
+        background: #dce6f3;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .bar i {
+        height: 100%;
+        display: block;
+        background: var(--blue);
+      }
+      .callout {
+        font-size: 28px;
+        font-weight: 720;
+        letter-spacing: -0.035em;
+        line-height: 1.22;
+      }
+      footer {
+        padding: 20px 0 32px;
+        border-top: 1px solid var(--line);
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 900px) {
+        .grid,
+        .split {
+          grid-template-columns: 1fr;
+        }
+        .wrap {
+          width: calc(100% - 40px);
+        }
+        .card,
+        .hero {
+          padding: 21px;
+        }
+        .brand span {
+          display: none;
+        }
+        .tabs {
+          gap: 4px;
+        }
+        .tab {
+          font-size: 14px;
+          padding: 7px 10px;
+        }
+      }
+      @media (max-width: 680px) {
+        .nav {
+          padding: 16px 0;
+          gap: 13px;
+        }
+        .tabs {
+          width: 100%;
+          display: grid;
+          grid-template-columns: 1fr 1fr 1fr;
+        }
+        .tab {
+          min-height: 40px;
+          padding: 6px 3px;
+        }
+        .brand span {
+          display: inline;
+        }
+        .wrap {
+          width: calc(100% - 26px);
+        }
+        main {
+          padding-top: 16px;
+        }
+        .toolbar {
+          gap: 7px;
+        }
+        .toolbar label.wide {
+          flex: 1 1 135px;
+        }
+        .toolbar .search {
+          flex-basis: 100%;
+        }
+        .toolbar select,
+        .toolbar input {
+          font-size: 16px;
+          padding: 7px 9px;
+        }
+        .toolbar input {
+          margin-top: 3px;
+        }
+        .quick {
+          margin: 12px 0;
+        }
+        .quick .foot {
+          width: 100%;
+        }
+        .chip {
+          font-size: 12px;
+          padding: 5px 9px;
+        }
+        .hero:after {
+          display: none;
+        }
+        .metrics {
+          grid-template-columns: 1fr 1fr;
+          gap: 16px 6px;
+        }
+        .card,
+        .hero {
+          padding: 18px 16px;
+        }
+        .section {
+          margin-top: 14px;
+        }
+        .split,
+        .grid {
+          gap: 14px;
+        }
+        .hero p,
+        .lead {
+          font-size: 15px;
+        }
+        .metrics b {
+          font-size: 28px;
+        }
+        .metrics span {
+          font-size: 12px;
+        }
+        .steps li {
+          padding-left: 36px;
+        }
+        .steps li:before {
+          width: 25px;
+          height: 25px;
+        }
+        .callout {
+          font-size: 23px;
+        }
+        h2 {
+          font-size: 22px;
+        }
+        td,
+        th {
+          padding: 9px 7px;
+          font-size: 13px;
+        }
+        th {
+          font-size: 10px;
+        }
+        .block {
+          padding-top: 14px;
+        }
+        .foot {
+          font-size: 13px;
+        }
+        .stack {
+          gap: 13px;
+        }
+      }
+      @media print {
+        .nav,
+        .toolbar,
+        .quick,
+        footer,
+        .tabs,
+        button {
+          display: none !important;
+        }
+        .grid,
+        .split {
+          display: block;
+        }
+        .card,
+        .hero {
+          margin-top: 14px;
+          break-inside: avoid;
+          color: #000;
+          border: 1px solid #dae0e8;
+        }
+        .hero *,
+        .metrics b,
+        .hero .eyebrow,
+        .hero p,
+        .metrics span,
+        .metrics .hi b {
+          color: #000 !important;
+        }
+        .scroll {
+          max-height: none !important;
+          overflow: visible;
+        }
+        body {
+          background: white;
+          font-size: 11pt;
+        }
+        .wrap {
+          width: 100%;
+        }
+        .hero:after {
+          display: none;
+        }
+      }
+      .rounds {
+        display: grid;
+        grid-template-columns: repeat(14, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .rounds button {
+        border: none;
+        background: #f1f5fa;
+        padding: 7px 4px 5px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        min-width: 0;
+      }
+      .rounds button:hover {
+        background: #e4ecf8;
+      }
+      .rounds button.active {
+        outline: 2px solid var(--blue);
+        color: var(--ink);
+        font-weight: 750;
+      }
+      .post {
+        height: 71px;
+        display: flex;
+        justify-content: flex-end;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        margin: 5px auto 7px;
+        max-width: 38px;
+        border-bottom: 2px solid #ccd5e1;
+      }
+      .post i {
+        display: block;
+        border-radius: 2px;
+      }
+      .post .closed {
+        height: 100%;
+        background: repeating-linear-gradient(125deg, #e4e9ef 0, #e4e9ef 3px, #c0cddf 3px, #c0cddf 5px);
+      }
+      .near {
+        background: var(--blue);
+      }
+      .far {
+        background: #719bc5;
+      }
+      .big {
+        background: #d68b34;
+      }
+      #roundDetail h3 {
+        margin: 0 0 9px;
+      }
+      #roundDetail .scroll {
+        margin-top: 12px;
+      }
+      .roundTag {
+        display: block;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+      @media (max-width: 680px) {
+        .rounds {
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          gap: 7px 4px;
+        }
+        .rounds button {
+          font-size: 10.5px;
+          padding: 5px 1px;
+        }
+        .post {
+          height: 48px;
+          max-width: 24px;
+        }
+        .toolbar label.wide {
+          flex: 1 1 180px;
+        }
+        .toolbar label:nth-child(3) {
+          flex-basis: 100%;
+        }
+        .quick {
+          overflow-x: auto;
+          flex-wrap: nowrap;
+          padding: 3px 2px 7px;
+        }
+        .quick .foot {
+          display: none;
+        }
+        .quick .chip {
+          white-space: nowrap;
+        }
+        .toolbar .search {
+          flex-basis: 100%;
+        }
+        .hero h1 {
+          font-size: 35px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="https://www.centrepass.io/" target="_blank" rel="noopener">
+          <svg
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="24" cy="24" r="21.5" stroke-width="4.5" />
+            <path
+              d="M24 26C25 19 20 11 13 6M24 26C31 28 39 27 45 22M24 26C17 30 14 36 14 42M3 23Q9 14 19 12M5 34Q9 24 23 19M21 3Q32 10 34 26M33 5Q40 13 41 24M15 36Q27 44 39 39M19 30Q31 37 43 32"
+              stroke-width="3"
+            /></svg
+          >CentrePass<span>Impact research</span></a
+        >
+        <nav class="tabs" aria-label="Evidence views">
+          <button data-tab="player" class="tab">Player check</button
+          ><button data-tab="league" class="tab">All players</button
+          ><button data-tab="validation" class="tab">Model tests</button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div id="controls">
+        <div class="toolbar">
+          <label>Season<select id="season"></select></label>
+          <label class="wide">Club<select id="club"></select></label>
+          <label class="wide">Player<select id="player"></select></label>
+          <div class="search">
+            <label for="search">Across all seasons</label
+            ><input
+              placeholder="Find a player…"
+              id="search"
+              type="search"
+              autocomplete="off"
+              aria-controls="hits"
+            />
+            <div id="hits" hidden></div>
+          </div>
+        </div>
+        <div class="quick" id="quick"></div>
+      </div>
+      <div id="view"></div>
+      <div role="status" class="sr" id="announce"></div>
+    </main>
+    <footer class="wrap foot">
+      CentrePass · Private research · Regular-season profiles use four quarters. Match results and
+      substitution logs come from
+      <a href="https://mc.championdata.com/data/competitions.json" target="_blank" rel="noopener"
+        >Champion Data</a
+      >. Source links need an internet connection.
+    </footer>
+    <script id="study" type="application/json">
+      <!--EVIDENCE-->
+    </script>
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const { profile, summary, archive, tests, names, clubs, absorption } = JSON.parse(
+        $('study').textContent,
+      );
+      const V = summary.validation,
+        Y = summary.years;
+      const E = (s) =>
+        String(s).replace(
+          /[<>&"'']/g,
+          (k) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[k],
+        );
+      const num = (v, n = 1) => (v == null ? '—' : Number(v).toFixed(n).replace('-', '−'));
+      const signed = (n, d = 2) => (n == null ? '—' : (n > 0 ? '+' : '') + num(n, d));
+      const pc = (n) => num(100 * n, 1) + '%';
+      const range = (r, n = 2) => (!r ? '—' : signed(r[0], n) + ' to ' + signed(r[1], n));
+      const clock = (s) => (s == null ? '—' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
+      const who = (y, id) => E(names[y]?.[id] || 'Player ' + id);
+      const clubName = (c) => E(clubs[c] || 'Club ' + c);
+      const role = ['GS', 'GA', 'WA', 'C', 'WD', 'GD', 'GK'];
+      const link = (url, s) => '<a target="_blank" rel="noopener" href="' + E(url) + '">' + s + '</a>';
+      const source = (id, s) => link(archive.find((g) => g.match === id).source, s);
+      const options = (list, format) =>
+        list.map((x) => '<option value="' + x + '">' + format(x) + '</option>').join('');
+      const key = (x) => [x.year, x.club, x.id].join('-');
+      const profiles = new Map(profile.map((x) => [key(x), x]));
+      const pick = (x, name, style = 'under') =>
+        '<button class="' + style + '" data-profile="' + key(x) + '">' + name + '</button>';
+      const star = (id, y) => profile.find((p) => p.id === id && p.year === y);
+      const table = (headers, rows, tall = false) =>
+        '<div class="scroll' +
+        (tall ? ' tall' : '') +
+        '" tabindex="0"><table><thead><tr>' +
+        headers.map((h) => '<th scope="col">' + h + '</th>').join('') +
+        '</tr></thead><tbody>' +
+        rows.map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></div>';
+      const metrics = (entries) =>
+        '<div class="metrics">' +
+        entries
+          .map(
+            ([val, label, hi]) =>
+              '<div class="' + (hi ? 'hi' : '') + '"><b>' + val + '</b><span>' + label + '</span></div>',
+          )
+          .join('') +
+        '</div>';
+      const tile = (title, msg) => '<li><strong>' + title + '</strong><p>' + msg + '</p></li>';
+      const pair = (title, v, total = false) =>
+        '<div class="breakdown' +
+        (total ? ' total' : '') +
+        '"><span>' +
+        title +
+        '</span><b>' +
+        v +
+        '</b></div>';
+      const card = (title, content, extra = '') =>
+        '<section class="card stack ' + extra + '"><h2>' + title + '</h2>' + content + '</section>';
+      const expand = (title, body, style = '') =>
+        '<details class="' + style + '"><summary>' + title + '</summary>' + body + '</details>';
+      const fold = (title, body) => expand(title, body, 'card section');
+      const verdict = {
+        outside: 'Outside the regular group',
+        unidentified: 'Cannot separate the lineup',
+        incomplete: 'Unassigned minutes',
+        close_missing: 'No independent close comparison',
+        fragile: 'Depends on a fixture',
+        unstable: 'Direction is uncertain',
+        supported: 'Passed player checks',
+      };
+      const yes = (v) => (v ? '<strong class="good">Yes</strong>' : '<strong class="bad">No</strong>');
+      const exists = (v) => (v ? 'Yes' : 'No');
+      const reasonNames = {
+        outside_cohort: 'The player did not reach three verified appearances and half the club’s time.',
+        never_off: 'No verified regulation time on the bench.',
+        never_off_close: 'No bench time while the margin was five or fewer.',
+        no_switch_close: 'No game includes both on and off time within five points.',
+        anonymous_minutes: 'At least part of this rotation has no named replacement.',
+        confounded: 'The player and the proposed cover cannot be separated using all regulation shifts.',
+        confounded_close: 'Some lineup changes move together during close play.',
+        depends_on_fixture: 'At least one comparison disappears when a single match is removed.',
+        direct_reversal:
+          'The unshrunk lineup difference reaches or crosses zero when refitting without one match.',
+        direct_disagrees:
+          'The raw lineup comparison and the model with player history point in opposite directions.',
+        omission_reversal: 'Leaving out a match changes which side of zero the model favours.',
+        history_reversal: 'Removing individual history and past workload information flips the direction.',
+        missing_draws: 'The model could not price more than 2.5% of the resamples.',
+        range_crosses_zero:
+          'The middle 95% of the usable refits reaches or crosses zero, or there were no usable refits.',
+      };
+      const pill = (x) =>
+        '<span class="pill ' + (x.established ? 'ok' : 'warn') + '">' + verdict[x.level] + '</span>';
+      let current = star(1019205, 2026) || profile[0],
+        tab = 'player',
+        filter = 'regular',
+        sort = 'name';
+      function controls() {
+        $('season').innerHTML = options(
+          Y.map((y) => y.year),
+          String,
+        );
+        $('season').value = current.year;
+        const inSeason = profile.filter((p) => p.year === current.year);
+        const ids = [...new Set(inSeason.map((p) => p.club))].sort((a, b) =>
+          clubName(a).localeCompare(clubName(b)),
+        );
+        $('club').innerHTML = options(ids, clubName);
+        $('club').value = current.club;
+        const matching = inSeason
+          .filter((p) => p.club === current.club)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        $('player').innerHTML = options(
+          matching.map(key),
+          (k) => E(profiles.get(k).name) + ' · ' + profiles.get(k).role,
+        );
+        $('player').value = key(current);
+        $('quick').innerHTML =
+          '<span class="foot">Compare cases</span>' +
+          [
+            star(1019205, 2026),
+            star(80701, 2026),
+            star(1019205, 2025),
+            ...profile.filter((x) => x.established),
+          ]
+            .filter(Boolean)
+            .map((x) => pick(x, E(x.name) + ' ’' + String(x.year).slice(2), 'chip'))
+            .join('');
+        for (const b of document.querySelectorAll('.chip'))
+          b.setAttribute('aria-pressed', String(b.dataset.profile === key(current)));
+      }
+      function headline(p) {
+        const c = p.checks,
+          f = p.details.filter((d) => d.clock),
+          above = f.reduce((s, d) => s + d.clock.ahead, 0),
+          behind = f.reduce((s, d) => s + d.clock.behind, 0);
+        if (!c.regular)
+          return (
+            'The regular-player test requires three appearances and half the club’s regulation time. This player appeared in ' +
+            p.games +
+            ' and played ' +
+            pc(p.share) +
+            ' of verified seconds.'
+          );
+        if (!c.off)
+          return (
+            'Every verified second was played with ' +
+            E(p.name) +
+            ' on court. The data cannot tell how this team would perform during a spell without her.'
+          );
+        if (!c.closeOff)
+          return (
+            'The team played ' +
+            clock(c.off) +
+            ' without ' +
+            E(p.name) +
+            '. Every second came with the margin above five.' +
+            (above || behind
+              ? ' For ' +
+                clock(Math.max(above, behind)) +
+                ' the team was ' +
+                (above >= behind ? 'ahead' : 'behind') +
+                ' by 16 or more.'
+              : '')
+          );
+        if (!c.full)
+          return 'There is bench time, but other players change together. Different values for the missing player and her cover fit the same game records.';
+        if (!c.close)
+          return 'The full games allow this comparison. When the margin is five or fewer, the available changes cannot separate her contribution from the rest of the lineup.';
+        if (c.gap > 1e-8)
+          return (
+            'No known teammate can take the final ' +
+            num(c.gap * 60, 2) +
+            ' minutes under the role and workload limits. Their value depends on a historical reserve estimate.'
+          );
+        if (c.critical.length)
+          return (
+            'Remove just one of ' +
+            c.critical.length +
+            ' key matches and at least one lineup comparison is lost. The result depends on those particular combinations.'
+          );
+        if (p.established)
+          return 'The comparison survived all the individual checks. The model still needs to predict real absences more accurately before we can publish a rating.';
+        return reasonNames[p.status[0]] || 'The historical data leave several plausible outcomes.';
+      }
+      function resultHeader(p) {
+        const c = p.checks;
+        return (
+          '<section class="hero"><div class="head"><div class="eyebrow">Super Netball · ' +
+          p.year +
+          ' regular season</div><span class="pill ' +
+          (p.established ? 'ok' : 'warn') +
+          '">' +
+          (p.established
+            ? 'Player checks passed · score withheld'
+            : !c.regular
+              ? 'Outside comparison group'
+              : 'Insufficient evidence') +
+          '</span></div><h1>' +
+          E(p.name) +
+          '</h1><p>' +
+          clubName(p.club) +
+          ' · ' +
+          p.role +
+          ' · ' +
+          p.games +
+          ' appearances in ' +
+          p.verified +
+          ' verified team games</p>' +
+          metrics([
+            [pc(p.share), 'Of team time played'],
+            [clock(c.off), 'Off court · min:sec'],
+            [clock(c.closeOff), 'Off within five · min:sec', true],
+            [c.withAndWithout, 'Games with both states¹'],
+          ]) +
+          '</section>'
+        );
+      }
+      function playerVerdict(p) {
+        const c = p.checks,
+          off = clock(c.off),
+          critical = c.critical;
+        const league = Y.find((y) => y.year === p.year);
+        const criticalGames = critical
+          .slice(0, 3)
+          .map((id) => {
+            const g = archive.find((g) => g.match === id);
+            return source(id, 'R' + g.round + ' · ' + clubName(g.home) + ' v ' + clubName(g.away));
+          })
+          .join(', ');
+        const more = c.regular
+          ? '<div class="block"><strong>What happens if a game is removed?</strong><p class="muted pad">' +
+            (critical.length
+              ? 'The comparison fails in ' +
+                critical.length +
+                ' separate deletions. ' +
+                criticalGames +
+                (critical.length > 3 ? ' and ' + (critical.length - 3) + ' more.' : '')
+              : 'The model checked each verified league game in turn. ' +
+                (c.full && c.close
+                  ? 'The two comparisons survived every deletion.'
+                  : 'At least one comparison was already impossible before removing a game.')) +
+            '</p></div>'
+          : '';
+        return card(
+          'What the matches tell us',
+          pill(p).replace('<span', '<div><span').replace('</span>', '</span></div>') +
+            '<p class="lead">' +
+            headline(p) +
+            '</p>' +
+            '<div>' +
+            pair('All regulation shifts separate the mix', yes(c.full)) +
+            pair('Close shifts separate the mix', yes(c.close)) +
+            pair('Regulars with both in ' + p.year, league.directBoth + ' of ' + league.regular) +
+            '</div>' +
+            more +
+            '<div class="foot">¹ A game counts when the player is both on and off court while the margin is five points or fewer. Every timing check uses the score before it changes.</div>',
+        );
+      }
+      function stability(p) {
+        const c = p.checks,
+          a = c.stress;
+        const facts = p.status.map((code) => '<li>' + reasonNames[code] + '</li>').join('');
+        return card(
+          'How much could the answer move?',
+          '<p class="muted">The model replays the season with a different sample of whole games, refits the player and bench and varies the conversion to scoreboard points.</p>' +
+            '<div class="note"><div class="eyebrow">Middle 95% of ' +
+            c.draws.toLocaleString('en-AU') +
+            ' usable refits</div><div class="callout pad">' +
+            (a ? range(a) + ' pts' : 'No usable range') +
+            '</div><p class="pad">' +
+            (p.status.includes('range_crosses_zero')
+              ? 'The results do not establish a direction.'
+              : 'The central range stays ' + (a && a[0] > 0 ? 'above' : 'below') + ' zero.') +
+            '</p></div>' +
+            '<p>A positive number means the club would lose points from its expected margin without this player. This range tests sensitivity to the sample. It is not a causal confidence interval.</p>' +
+            (facts
+              ? expand(
+                  'All reasons for caution (' + p.status.length + ')',
+                  '<ul class="stack">' + facts + '</ul>',
+                )
+              : '<p class="good"><b>All individual checks passed.</b></p>') +
+            '<div class="foot">Used ' +
+            c.draws +
+            ' of ' +
+            c.requested +
+            ' draws. Earlier seasons are fixed. The score test for all players remains open. <button class="under" data-open="validation">See real absences</button></div>',
+        );
+      }
+      function mix(p) {
+        const c = p.checks,
+          gap = c.gap;
+        const segments = [
+          ['used', p.observed, 'Prior sevens'],
+          ['inferred', p.inferred, 'Inferred'],
+          ['unknown', gap, 'Unnamed'],
+          ['other', Math.max(0, 1 - p.share), 'Usual bench time'],
+        ];
+        const bar =
+          '<div><div class="track" aria-hidden="true">' +
+          segments.map(([cls, f]) => '<i class="' + cls + '" style="width:' + f * 100 + '%"></i>').join('') +
+          '</div><div class="legend pad">' +
+          segments
+            .map(
+              ([cls, f, txt]) =>
+                '<span><i class="dot ' + cls + '"></i>' + txt + ' ' + num(f * 60, 2) + '</span>',
+            )
+            .join('') +
+          '</div></div>';
+        const rows = p.incoming.map((r) => [
+          who(p.year, r.id) + ' <small>' + r.role + '</small>',
+          num(r.prior * 60),
+          num(r.observed * 60, 2),
+          num((r.share - r.observed) * 60, 2),
+          '<b>' + num(r.share * 60, 2) + '</b>',
+          num(Math.max(r.peak, r.earlierPeak || 0) * 60),
+        ]);
+        if (gap > 1e-8) rows.push(['Unnamed reserve', '—', '—', '—', num(gap * 60, 2), '—']);
+        const example = p.scenarios?.[0];
+        const switchLog = example
+          ? expand(
+              'See one inferred seven',
+              '<p class="muted">The largest individual reallocation accounts for ' +
+                num(60 * example.share, 2) +
+                ' minutes per game. Everyone in the new seven has recorded time in the assigned bib. The sequence is hypothetical.</p><div class="pad">' +
+                table(
+                  ['Bib', 'Original', 'Proposed'],
+                  role.map((r, i) => [
+                    r,
+                    who(p.year, example.original[i]),
+                    example.original[i] === example.seven[i]
+                      ? 'Same'
+                      : '<b class="blue">' + who(p.year, example.seven[i]) + '</b>',
+                  ]),
+                ) +
+                '</div>',
+            )
+          : '';
+        const ref = p.computed.unknown
+          .map((x, i) =>
+            x > 1e-8
+              ? role[i] + ' ' + num(x * 60, 2) + ' min from a pool of ' + p.computed.reserveCounts[i]
+              : null,
+          )
+          .filter(Boolean)
+          .join(' · ');
+        return card(
+          'Who would cover ' + num(p.share * 60, 2) + ' minutes?',
+          '<p>All times below are projections for a 60-minute game. The first part uses sevens this club has already fielded. The next part allows new combinations using known positions and prior workloads.</p>' +
+            bar +
+            (p.share >= 0.9
+              ? '<p class="note"><b>Little time off court.</b> Only ' +
+                V.ssn.rare.games +
+                ' of the ' +
+                V.ssn.stats.games +
+                ' Australian tests involved a missing player who normally played 90% or more. The revised plan beat the simple rule in ' +
+                V.ssn.rare.improved +
+                ' of them. Treat these minutes as a scenario. <button class="under" data-open="validation">Check the evidence</button></p>'
+              : '') +
+            table(['Teammate', 'Usual', 'Prior sevens', 'Inferred', 'Extra', 'Peak'], rows) +
+            '<p class="foot">A teammate can change bib to open a place for someone else. Each player appears once per seven and stays within her highest observed workload. Peak includes the two preceding seasons.' +
+            (ref ? ' Unnamed minutes use a reserve benchmark. ' + ref + '.' : '') +
+            '</p>' +
+            switchLog,
+        );
+      }
+      function components(p) {
+        const d = p.computed;
+        const named = !!p.incoming.length;
+        return card(
+          'Player and bench, separately',
+          '<p>These are research calculations in points per typical game. They show what drives the estimate. They have not passed the prediction test.</p>' +
+            '<div>' +
+            pair('Player at usual workload', signed(d.player)) +
+            pair('Named teammates taking extra minutes', signed(d.bench)) +
+            pair('Historical reserve for uncovered minutes', signed(d.reference)) +
+            pair('Player minus both forms of cover', signed(d.raw), true) +
+            '</div>' +
+            '<p class="note">' +
+            (Math.abs(d.playerFromScore) < 1e-7
+              ? 'The scoreboard gives no separate correction for this player. Her individual estimate comes from recorded statistics and the model’s assumptions.'
+              : 'The player term contains ' +
+                signed(d.playerFromEvents) +
+                ' from adjusted individual statistics and ' +
+                signed(d.playerFromScore) +
+                ' from the within-game scoreboard correction.') +
+            '</p>' +
+            expand(
+              'Inspect the assumptions',
+              '<div class="stack"><p>First adjust individual Net Points for time at each position, club and opponent. Then compare both sevens within the same match, controlling for the starting lead and the fourth quarter. Small samples lean more on previous seasons. Players who stay together can still be impossible to separate.</p><div>' +
+                pair('Omit own and opposing club terms¹', signed(d.noClubTerms)) +
+                pair('Ignore player and role history²', signed(d.withoutHistory)) +
+                pair('Leave out one game and refit', range(p.checks.omittedBounds)) +
+                '</div>' +
+                '<p class="foot">¹ Changes the current-season event model only. ² Keeps the historical reserve pool for any unmatched time. Each alternative tests the effect of a different assumption.</p>' +
+                (named
+                  ? table(
+                      ['Teammate', 'Rate / 60', 'Extra min', 'Contribution'],
+                      p.incoming.map((r) => [
+                        who(p.year, r.id),
+                        signed(r.rate),
+                        num(60 * r.share, 2),
+                        signed(r.rate * r.share),
+                      ]),
+                    )
+                  : '') +
+                '</div>',
+            ) +
+            '<div class="foot">A negative replacement term increases the projected loss. Model rates are relative to a role baseline. A negative value does not mean a player costs her club that many actual goals.</div>',
+        );
+      }
+      function certificate(p) {
+        const a = p.allTime,
+          b = p.competitive,
+          c = p.checks;
+        const desc = p.incoming.length
+          ? 'the proposed named mix, rescaled to a full hour'
+          : 'a fixed reference because there is no named cover';
+        const w = b.witness || a.witness;
+        const full = !b.witness;
+        const exact =
+          w &&
+          w.terms.length === 1 &&
+          w.terms[0][0] === p.club + '/' + p.id &&
+          Math.abs(w.terms[0][1] - 1) < 1e-8;
+        const table1 = table(
+          ['Play included', 'Separates mix', 'Off court', 'Information¹'],
+          [
+            ['Within five', yes(c.close), clock(c.closeOff), num(b.effectiveMinutes, 2)],
+            [
+              'Within ten',
+              yes(p.broader.ten.identifiable),
+              clock(p.broader.ten.timing.off),
+              num(p.broader.ten.effectiveMinutes, 2),
+            ],
+            ['All regulation', yes(c.full), clock(c.off), num(a.effectiveMinutes, 2)],
+            [
+              'Within five, incl. finals',
+              yes(p.broader.post.identifiable),
+              clock(p.broader.post.timing.off),
+              num(p.broader.post.effectiveMinutes, 2),
+            ],
+            [
+              'Regulation incl. finals',
+              yes(p.broader.postAll.identifiable),
+              clock(p.broader.postAll.timing.off),
+              num(p.broader.postAll.effectiveMinutes, 2),
+            ],
+            [
+              'Three seasons², within five',
+              yes(p.broader.three.identifiable),
+              '—',
+              num(p.broader.three.effectiveMinutes, 2),
+            ],
+            [
+              'Three seasons², all',
+              yes(p.broader.threeAll.identifiable),
+              '—',
+              num(p.broader.threeAll.effectiveMinutes, 2),
+            ],
+          ],
+        );
+        let proof = '';
+        if (w) {
+          const max = Math.max(...w.terms.map((t) => Math.abs(t[1])));
+          const label = (k) => (k.includes('/') ? who(p.year, k.split('/')[1]) : E(k));
+          proof = exact
+            ? '<p><strong>Try changing the player’s value.</strong> Add one point per hour to ' +
+              E(p.name) +
+              ' and subtract the corresponding point from the team’s baseline in each game where she is always on in this sample. Every predicted scoring margin stays the same. The player’s estimated advantage over the substitutes moves by one point per hour.</p>'
+            : '<p><strong>There is more than one possible answer.</strong> The table below changes the player and lineup effects together. The estimated advantage moves by one point per hour, while the fitted within-game differences stay unchanged.</p>';
+          proof +=
+            '<div class="tint">Checked against all ' +
+            (full ? p.intervals.all : p.intervals.close) +
+            ' league lineup intervals ' +
+            (full ? 'in regulation' : 'with close play') +
+            '. Largest absolute change in any centred prediction was ' +
+            (w.maxError < 1e-10 ? 'below 0.0000000001' : w.maxError.toExponential(2)) +
+            ' points per hour.</div>' +
+            expand(
+              'View the alternative coefficients',
+              table(
+                ['Effect', 'Change per hour'],
+                w.terms.map(([id, v]) => [label(id), signed(v, 6)]),
+                true,
+              ) +
+                '<p class="foot pad">These are differences between two mathematical solutions, not estimates of player strength. The largest coefficient change is ' +
+                num(max, 2) +
+                '. ' +
+                (max > 10
+                  ? 'A very large change demonstrates a technical ambiguity. The practical size may be small.'
+                  : 'The same calculation works with a smaller or opposite change.') +
+                '</p>',
+            );
+        } else
+          proof =
+            '<p>The observed changes can separate this exact mixture in both tests. That means the lineup comparison has one mathematical answer under the model. It can still depend on a single match or be too noisy.</p>';
+        const raw = c.directBounds
+          ? '<p><b>Without shrinking toward player statistics</b>, the all-time comparison ranges from ' +
+            range(c.directBounds, 1) +
+            ' points per hour over the full fit and the one-match deletions that still have a solution. Short shifts can make these numbers extreme.</p>'
+          : '';
+        const alt = p.simplified;
+        const trim = alt
+          ? '<p><b>Remove projected entrants under one minute.</b> Keeping ' +
+            num(60 * alt.retained, 2) +
+            ' named minutes, the all-time answer is ' +
+            (alt.full ? 'separable' : 'still entangled') +
+            ' and the close answer is ' +
+            (alt.close ? 'separable' : 'still entangled') +
+            '. ' +
+            (alt.critical.length
+              ? 'Removing any one of ' +
+                alt.critical.length +
+                ' fixtures breaks an otherwise separable comparison.'
+              : 'No additional comparison fails when one fixture is removed.') +
+            '</p>'
+          : '';
+        const blocked = c.critical.length
+          ? '<p><b>Critical games</b> &nbsp;' +
+            c.critical
+              .map(
+                (id) =>
+                  source(id, String(id)) +
+                  ' (' +
+                  [a.critical.includes(id) ? 'all' : '', b.critical.includes(id) ? 'close' : '']
+                    .filter(Boolean)
+                    .join(' and ') +
+                  ')',
+              )
+              .join(', ') +
+            '</p>'
+          : '';
+        return (
+          '<section class="card stack section"><h2>Can the lineups separate the player from the team?</h2><p>Hold the game, score situation and other players in the model. Compare one hour of ' +
+          E(p.name) +
+          ' against ' +
+          desc +
+          '. These checks use no assumptions about player quality.</p><div class="grid"><div class="stack">' +
+          table1 +
+          '<p class="foot">¹ Equivalent minutes of information after accounting for other players, match and lead. These are different from actual bench minutes. ² Pools ' +
+          (p.year - 2) +
+          '–' +
+          p.year +
+          ' regular seasons under the stronger assumption that ability stays fixed even across clubs.</p></div><div class="stack">' +
+          proof +
+          trim +
+          blocked +
+          raw +
+          '</div></div></section>'
+        );
+      }
+      function matchProof(p) {
+        const rows = p.details.map((d) => {
+          const log = d.clock,
+            side = d.home ? 'H' : 'A';
+          return [
+            source(d.id, 'R' + d.round),
+            clubName(d.opponent) + ' · ' + side,
+            signed(d.margin, 0),
+            clock(log?.on),
+            clock(log?.off),
+            clock(log?.offClose),
+            clock(log?.ahead),
+            log ? 'Verified' : '<span class="bad">' + E(d.error) + '</span>',
+          ];
+        });
+        const extra = p.details
+          .filter((d) => d.continuous)
+          .map((d) => {
+            const v = d.continuous;
+            return (
+              '<p class="note"><b>Round ' +
+              d.round +
+              ' individual check.</b> The official sheet records 15 minutes each quarter and 60 overall. Started at ' +
+              E(v.start) +
+              (v.moves.length
+                ? ', with ' +
+                  v.moves
+                    .map(([q, s, b]) => 'a switch to ' + E(b) + ' at ' + clock(s) + ' in Q' + q)
+                    .join(', ')
+                : ' and made no bib changes') +
+              '. No bench change is recorded. The full replay failed, so none of these seconds enter the model.</p>'
+            );
+          });
+        const n = p.details.length - p.verified;
+        return card(
+          'Match records',
+          '<p>Durations are in minutes and seconds. Follow a round link to the source record. Margin is the club’s score minus its opponent’s at the end of regulation.</p>' +
+            table(
+              ['Round', 'Opponent', 'Margin', 'On', 'Off', 'Off within 5', 'Off ahead 16+', 'Replay'],
+              rows,
+            ) +
+            extra.join('') +
+            '<p class="foot">' +
+            (n
+              ? n +
+                ' of ' +
+                p.details.length +
+                ' matches excluded. A dash means unknown. A shooter error means the recorded shooter and the on-court bibs disagree. A lineup or minutes error means the recorded substitutions and team sheet could not be reconciled.'
+              : 'Every regular-season team match passed replay.') +
+            '</p>',
+          'section',
+        );
+      }
+      function priorGames(p) {
+        const history = profile.filter((d) => d.id === p.id).sort((a, b) => b.year - a.year);
+        const single = tests.filter(
+          (t) => t.count === 1 && Number(t.people.split('/')[1]) === p.id && t.set !== 'development',
+        );
+        const records = table(
+          ['Season', 'Club', 'Played', 'Off', 'Off within 5', 'Both checks', 'Verdict'],
+          history.map((d) => [
+            pick(d, String(d.year)),
+            clubName(d.club),
+            pc(d.share),
+            clock(d.checks.off),
+            clock(d.checks.closeOff),
+            exists(d.structural),
+            verdict[d.level],
+          ]),
+        );
+        return card(
+          'Other seasons and real absences',
+          records +
+            '<p>' +
+            (single.length
+              ? 'This player was the only missing regular in ' +
+                single.length +
+                ' of the post-2022 checks. The forecast is the home margin.'
+              : 'No game in the post-2022 single-absence tests isolated this player. That is a limit on what we can verify directly.') +
+            '</p>' +
+            (single.length
+              ? table(
+                  ['Game', 'Group', 'Clubs', 'Revised', 'Actual'],
+                  single.map((t) => [
+                    source(t.match, t.season + ' · ' + (t.block === 15 ? 'Finals' : 'R' + t.block)),
+                    t.set,
+                    signed(t.clubs),
+                    signed(t.revised),
+                    signed(t.actual, 0),
+                  ]),
+                )
+              : '') +
+            '<button class="under" data-open="validation">Inspect the prediction tests →</button>',
+          'section',
+        );
+      }
+      function matchDetail(p, d) {
+        const c = d.clock;
+        const title = '<h3>' + source(d.id, 'Round ' + d.round + ' · ' + clubName(d.opponent)) + '</h3>';
+        if (!c)
+          return (
+            title +
+            '<p>Excluded because of a ' +
+            E(d.error) +
+            ' conflict.' +
+            (d.continuous ? ' The player’s own sheet records a full game.' : ' No usable lineup time.') +
+            '</p>'
+          );
+        const desc = c.off
+          ? clock(c.off) + ' off court. ' + clock(c.offClose) + ' of that was within five points.'
+          : 'The player stayed on for every verified regulation second.';
+        return (
+          title +
+          '<p>' +
+          desc +
+          '</p>' +
+          (!d.spells?.length
+            ? ''
+            : table(
+                ['Quarter', 'Clock elapsed', 'Duration', 'Team margin', 'Within 5'],
+                d.spells.map((s) => [
+                  'Q' + s.period,
+                  clock(s.start) + ' – ' + clock(s.end),
+                  clock(s.end - s.start),
+                  s.min === s.max ? signed(s.min, 0) : signed(s.min, 0) + ' to ' + signed(s.max, 0),
+                  clock(s.close),
+                ]),
+              ))
+        );
+      }
+      function chart(p) {
+        const largest = p.details.reduce((a, b) => ((b.clock?.off ?? -1) > (a.clock?.off ?? -1) ? b : a));
+        const bars = p.details
+          .map((d) => {
+            const c = d.clock;
+            const bar = (s, k) =>
+              s ? '<i class="' + k + '" style="height:' + Math.min(100, s / 36) + '%"></i>' : '';
+            const style = c
+              ? bar(c.offClose, 'near') +
+                bar(c.off - c.offClose - c.ahead - c.behind, 'far') +
+                bar(c.ahead + c.behind, 'big')
+              : '<i class="closed"></i>';
+            const active = d.id === largest.id;
+            return (
+              '<button data-round="' +
+              d.id +
+              '" class="' +
+              (active ? 'active' : '') +
+              '" aria-pressed="' +
+              active +
+              '" aria-label="Round ' +
+              d.round +
+              ', ' +
+              (c ? clock(c.off) + ' off court' : 'excluded') +
+              '"><b class="roundTag">R' +
+              d.round +
+              '</b><span aria-hidden="true" class="post">' +
+              style +
+              '</span>' +
+              clock(c?.off) +
+              '</button>'
+            );
+          })
+          .join('');
+        return card(
+          'When was ' + E(p.name) + ' off court?',
+          '<p>Choose a round to see every spell on the bench. Each column represents 60 minutes. The clock reads minutes and seconds.</p><div class="rounds">' +
+            bars +
+            '</div>' +
+            '<div class="legend"><span><i class="dot near"></i>Within 5</span><span><i class="dot far"></i>6 to 15 apart</span><span><i class="dot big"></i>16+ apart</span><span>— Excluded</span></div>' +
+            '<div id="roundDetail" aria-live="polite" class="block">' +
+            matchDetail(p, largest) +
+            '</div>',
+          'section',
+        );
+      }
+      function playerPage(p) {
+        return (
+          resultHeader(p) +
+          '<div class="grid section">' +
+          playerVerdict(p) +
+          stability(p) +
+          '</div>' +
+          chart(p) +
+          certificate(p) +
+          '<div class="grid section">' +
+          mix(p) +
+          components(p) +
+          '</div>' +
+          matchProof(p) +
+          priorGames(p)
+        );
+      }
+      function leaguePage() {
+        const opts = {
+          regular: 'Regular players',
+          all: 'All appearances',
+          unidentified: 'No full-game separation',
+          nobench: 'No close bench time',
+          stable: 'Survive all deletions',
+          supported: 'Passed player checks',
+        };
+        const orders = {
+          name: 'Name',
+          time: 'Most time played',
+          off: 'Least close bench time',
+          club: 'Club',
+        };
+        const a = summary.counts;
+        return (
+          '<section class="hero"><div class="eyebrow">Super Netball · 2020–26</div><h1>How much can we separate?</h1><p>Each row is one player with one club in a regular season. The checks get stricter from left to right. They show where the answer relies on assumptions.</p>' +
+          metrics([
+            [a.regular, 'Regular player records'],
+            [a.directBoth, 'Both lineup tests pass'],
+            [a.stable, 'Survive every deletion'],
+            [a.passes, 'Pass all player checks', true],
+          ]) +
+          '</section>' +
+          '<section class="card section stack"><h2>Explore the evidence</h2><div class="toolbar">' +
+          '<label>Season<select id="leagueYear"><option value="0">All seasons</option>' +
+          options(
+            Y.map((x) => x.year),
+            String,
+          ) +
+          '</select></label>' +
+          '<label>Club<select id="leagueClub"><option value="0">All clubs</option>' +
+          options(
+            Object.keys(clubs).sort((a, b) => clubName(a).localeCompare(clubName(b))),
+            clubName,
+          ) +
+          '</select></label>' +
+          '<label class="wide">Group<select id="leagueFilter">' +
+          options(Object.keys(opts), (k) => opts[k]) +
+          '</select></label>' +
+          '<label>Sort by<select id="leagueSort">' +
+          options(Object.keys(orders), (k) => orders[k]) +
+          '</select></label></div>' +
+          '<div id="leagueRows"></div><p class="foot">A regular player appeared at least three times and played at least half the verified team seconds. Every name opens her full evidence. A positive player check alone cannot validate the model.</p></section>' +
+          card(
+            'Each stage by season',
+            table(
+              ['Year', 'All', 'Regulars', 'Separable¹', 'Close too', 'Survived²', 'Passed³'],
+              Y.map((y) => [y.year, y.profiles, y.regular, y.identifiable, y.directBoth, y.stable, y.passes]),
+            ) +
+              '<p class="foot">¹ Separable from the proposed cover using every verified regulation shift. ² Still separable in both tests after removing each match in turn. ³ Also has complete named cover and stable direction across the remaining checks.</p>',
+            'section',
+          ) +
+          card(
+            'Are the checks too strict?',
+            '<p>The conclusion depends on the question. With the full mix, ' +
+              a.stable +
+              ' regulars survive every deletion. When we drop reserves projected for less than a minute, that number rises to ' +
+              a.stableCore +
+              '. A tiny projected role can matter to mathematical uniqueness even if it hardly changes the forecast.</p><p>Of the ' +
+              (a.regular - a.close) +
+              ' records with no separate comparison within five points, ' +
+              a.widerRecovery +
+              ' become separable within ten. Pooling three seasons recovers ' +
+              a.historyRecovery +
+              ' at the original threshold, at the cost of assuming unchanged skill across seasons and clubs. These checks overlap.</p>',
+            'section',
+          )
+        );
+      }
+      function leagueRows() {
+        const y = +$('leagueYear').value,
+          c = +$('leagueClub').value;
+        filter = $('leagueFilter').value;
+        sort = $('leagueSort').value;
+        const rows = profile.filter(
+          (x) =>
+            (!y || x.year === y) &&
+            (!c || x.club === c) &&
+            (filter === 'all' ||
+              (x.checks.regular &&
+                (filter === 'regular' ||
+                  (filter === 'unidentified' && !x.checks.full) ||
+                  (filter === 'nobench' && !x.checks.closeOff) ||
+                  (filter === 'stable' && x.structural && !x.checks.critical.length) ||
+                  (filter === 'supported' && x.established)))),
+        );
+        rows.sort(
+          (a, b) =>
+            (sort === 'time'
+              ? b.share - a.share
+              : sort === 'club'
+                ? clubName(a.club).localeCompare(clubName(b.club))
+                : sort === 'off'
+                  ? a.checks.closeOff - b.checks.closeOff
+                  : 0) ||
+            a.name.localeCompare(b.name) ||
+            b.year - a.year,
+        );
+        $('leagueRows').innerHTML =
+          '<p class="muted subhead" role="status">' +
+          rows.length +
+          ' matching player records</p>' +
+          (!rows.length
+            ? '<p class="note">Try another season, club or group.</p>'
+            : table(
+                ['Player', 'Year', 'Club', 'Time', 'Off within 5', 'Both tests', 'Finding'],
+                rows.map((x) => [
+                  pick(x, E(x.name)),
+                  x.year,
+                  clubName(x.club),
+                  pc(x.share),
+                  clock(x.checks.closeOff),
+                  yes(x.structural),
+                  verdict[x.level],
+                ]),
+                true,
+              ));
+      }
+      function errors() {
+        const t = V.main;
+        const rows = [
+          ['Club and home only', 'clubs'],
+          ['Earlier workload model', 'original'],
+          ['Earlier player term', 'oldPlayer'],
+          ['Revised player alone', 'player'],
+          ['Revised with prior sevens only', 'observed'],
+          ['Adjusted events alone', 'events'],
+          ['Revised with replacements', 'revised'],
+        ];
+        const table1 = table(
+          ['Forecast', 'Avg error', 'Revised minus row', '95% paired range'],
+          rows.map(([label, k]) => [
+            label,
+            num(t.mae[k], 3),
+            k === 'revised' ? '—' : signed(t.comparison[k].delta, 3),
+            k === 'revised' ? '—' : range(t.comparison[k].range, 3),
+          ]),
+        );
+        const table2 = table(
+          ['Group', 'Games', 'Clubs', 'Revised', 'Change', '95% paired range'],
+          [
+            ['Main comparison', t],
+            ...V.years.map((x) => [x.year, x.result]),
+            ['First absence, off list', V.unlisted],
+            ['Usually played 90%+', V.highShare],
+            ['R4 and finals', V.extra],
+            ['Other verified outcomes', V.recovered],
+            ['Expanded single absences', V.pooledSingles],
+            ['Multiple absences', V.multi],
+          ]
+            .filter((a) => a[1])
+            .map(([name, x]) => [
+              name,
+              x.games,
+              num(x.mae.clubs, 2),
+              num(x.mae.revised, 2),
+              signed(x.comparison.clubs.delta),
+              range(x.comparison.clubs.range),
+            ]),
+        );
+        return card(
+          'Does it predict the score?',
+          '<p>The main test covers one missing regular across both teams in rounds 5 to 14, 2023–26. Each team forecast was frozen before the round. The missing identities were determined after the game. Lower absolute error is better.</p>' +
+            table1 +
+            '<p class="note">The adjustment helped in ' +
+            t.comparison.clubs.improved +
+            ' games and hurt in ' +
+            t.comparison.clubs.worse +
+            '. It got the direction of the departure from the club forecast right ' +
+            t.direction.right +
+            ' times out of ' +
+            t.direction.calls +
+            '. When it expected the depleted club to do worse, that happened in ' +
+            t.direction.correctWorse +
+            ' of ' +
+            t.direction.expectedWorse +
+            ' games.</p>' +
+            '<h3>Do the extra games change the answer?</h3>' +
+            table2 +
+            '<p class="foot">The expanded sample combines the main cases, round four, finals and three otherwise rejected games whose participation and score passed separate checks. The smaller subgroups overlap. Several absences together are a separate test. Even a gain there cannot tell which player made the difference.</p>',
+          'section',
+        );
+      }
+      function unusual() {
+        const c = V.lateShots;
+        if (!c || !c.cases.length) return '';
+        const cases = c.cases;
+        const average = (k) => num(cases.reduce((sum, g) => sum + g.errors[k], 0) / cases.length, 2);
+        const better = cases.filter((g) => g.errors.revised < g.errors.spare).length;
+        return card(
+          'A harder test for near full-time players',
+          '<p>' +
+            c.audit.length +
+            ' New Zealand games failed the shot clock check. We tested player minutes separately, requiring four quarters, seven bibs on each side, consistent changes and matching individual minutes. ' +
+            cases.length +
+            ' extra games had one missing regular after round four. They enter no training set or primary result.</p>' +
+            table(
+              ['Match', 'Absent ID', 'Usual share', 'Spare error', 'Revised error'],
+              cases.map((g) => [
+                source(g.id, g.year + ' R' + g.round),
+                g.p,
+                pc(g.required),
+                num(g.errors.spare, 2),
+                num(g.errors.revised, 2),
+              ]),
+            ) +
+            '<p class="note">The new method beat the simpler one in ' +
+            better +
+            ' of ' +
+            cases.length +
+            '. Its average team allocation error was ' +
+            average('revised') +
+            ' minutes against ' +
+            average('spare') +
+            '. This is direct evidence of mistakes at high workloads. All three cases come from one season, so the size of the difference is uncertain.</p>',
+          'section',
+        );
+      }
+      function minutes() {
+        const leagues = [
+          ['Australia', V.ssn],
+          ['New Zealand', V.anz],
+        ].filter((row) => row[1]);
+        const compare = (key, label) =>
+          leagues.map(([k, m]) => [k + ' · ' + label, m[key]]).filter((row) => row[1]);
+        const list = [
+          ...compare('primary', 'prior sevens'),
+          ...compare('spare', 'spare capacity'),
+          ...compare('rare', '90%+ vs spare'),
+          ...compare('zero', 'no prior seven'),
+          ...compare('masked', 'masked vs spare'),
+          ...compare('maskedRare', '90%+ masked'),
+        ];
+        return card(
+          'Who takes the minutes?',
+          '<p>Measure how many of the team’s 420 player-minutes would need moving to reproduce the actual rotation. Assigning previously unnamed minutes can only help against the old plan. The stronger check also gives the baseline all missing names and spreads their minutes by spare capacity.</p>' +
+            table(
+              ['Comparison', 'Games', 'Baseline', 'Revised', 'Improved', '95% change'],
+              list.map(([k, t]) => [
+                k,
+                t.games,
+                num(t.reference, 2),
+                num(t.revised, 2),
+                t.improved,
+                t.games < 4 ? 'Too few' : range(t.interval, 2),
+              ]),
+            ) +
+            '<div class="tint">In the Australian test, ' +
+            num(V.ssn.stats.matched, 0) +
+            ' of ' +
+            num(V.ssn.stats.required, 0) +
+            ' displaced minutes matched extra time actually played by the predicted recipients. The earlier plan matched ' +
+            num(V.ssn.stats.priorMatched, 0) +
+            '. That measures overlap, not the coaching reason behind a change.</div>' +
+            '<p>For the masked check, remove every earlier spell in which the missing player sat out. Rebuild the roster, roles and peaks, then predict who plays in her absence. This creates a harder test of the method. It adds no new matches.</p>' +
+            '<p class="foot">The 90% group played at least nine tenths of the available time before the absence. “No prior seven” means no previously used alternative could receive time under the workload cap. ' +
+            (V.anz
+              ? 'New Zealand’s ANZ Premiership is an independent check of the minutes algorithm. It supplies no scoring information to the Australian model.'
+              : 'No independent rotation archive loaded.') +
+            '</p>',
+          'section',
+        );
+      }
+      function awards() {
+        const r = summary.recognition;
+        const rows = [
+          ['Minutes alone', r.time],
+          ['Player term', r.player],
+          ['Player minus cover', r.impact],
+          ['Omit club terms¹', r.unadjusted],
+        ];
+        const yr = r.impact.seasons.map((s, i) => [
+          s.year,
+          s.available,
+          ...rows.map(([k, m]) => num(m.seasons[i].hits, 0)),
+        ]);
+        return card(
+          'Does it recognise strong players?',
+          '<p>Compare each season’s experimental top ten with Netball Australia’s seven starters and three reserves. These labels were held out of the formula. We had already seen the awards, so this is a retrospective sense check.</p>' +
+            table(
+              ['Measure', 'Matches out of ' + r.slots, 'Higher than teammates', 'Similar time²'],
+              rows.map(([k, m]) => [
+                k,
+                num(m.hits, 0),
+                pc(m.teammates.rate),
+                m.similarTime.wins + ' / ' + m.similarTime.pairs,
+              ]),
+            ) +
+            '<p class="foot">¹ Omits this season’s club and opponent terms from the Net Points regression. ² How often a selected player ranks above an unselected regular on the same team within ten percentage points of playing time. Pairs repeat people. Ties split equally.</p>' +
+            expand(
+              'Season detail and sources',
+              table(['Year', 'Eligible picks', 'Minutes', 'Player', 'With cover', 'Omit clubs'], yr) +
+                '<p class="foot pad">A total of ' +
+                r.impact.eligible +
+                ' of ' +
+                r.slots +
+                ' selections met the regular-player rule. See Netball Australia’s ' +
+                link('https://netball.com.au/history/australian-netball-awards', 'awards history') +
+                ' and ' +
+                link('https://netball.com.au/news/horjus-crowned-liz-ellis-diamond', '2026 selections') +
+                '.</p>',
+            ) +
+            '<p>Awards recognise performance. They cannot tell us how the team would have scored if a specific teammate took the same minutes.</p>',
+          'section',
+        );
+      }
+      function caseDetail(id) {
+        const t = tests.find((t) => t.match === id),
+          p = t.people.split('/').map(Number);
+        const rows = absorption[id].slice().sort((a, b) => b.revised - b.prior - (a.revised - a.prior));
+        const seenName = (x) => (names[t.season]?.[x.id] ? who(t.season, x.id) : 'Player ' + x.id);
+        return (
+          '<div class="note"><b>' +
+          clubName(p[0]) +
+          ' without ' +
+          E(t.names) +
+          '</b><p class="pad">' +
+          source(id, clubName(t.home) + ' v ' + clubName(t.away)) +
+          ' · ' +
+          t.season +
+          ' R' +
+          t.block +
+          '</p><p>The team needed ' +
+          num(t.minutes_needed, 1) +
+          ' minutes of cover. Its earlier sevens covered ' +
+          num(t.prior_plan, 1) +
+          ' minutes under the workload cap. The new plan inferred ' +
+          num(t.role_plan, 1) +
+          ' more and left ' +
+          num(t.unassigned, 1) +
+          ' unnamed.</p></div>' +
+          table(
+            ['Player', 'Usual', 'Spare rule', 'Revised', 'Played', 'Change¹'],
+            rows.map((x) => [
+              seenName(x),
+              num(x.prior * 60),
+              num(x.spare * 60),
+              num(x.revised * 60),
+              num(x.actual * 60),
+              signed((x.actual - x.prior) * 60, 1),
+            ]),
+          ) +
+          '<p class="foot">¹ Actual change from usual minutes. Each side is scaled to 60 minutes. A teammate with no earlier verified court time is outside the prediction pool. Unnamed time is separate.</p>' +
+          '<div>' +
+          pair('Spare capacity error', num(t.spare_error, 2) + ' min') +
+          pair('Revised error', num(t.new_error, 2) + ' min') +
+          pair('Home margin, club forecast', signed(t.clubs)) +
+          pair('Home margin, revised', signed(t.revised)) +
+          pair('Home margin, actual', signed(t.actual_home_margin, 0), true) +
+          '</div>'
+        );
+      }
+      function caseStudy() {
+        const singles = tests
+          .filter((t) => t.set === 'recent' && t.count === 1)
+          .sort((a, b) => a.prior_plan - b.prior_plan || a.match - b.match);
+        const select =
+          '<label for="case">One missing regular · least prior cover first</label><select id="case">' +
+          options(
+            singles.map((t) => t.match),
+            (i) => {
+              const x = singles.find((t) => t.match === i);
+              return E(x.names) + ' · ' + x.season + ' R' + x.block;
+            },
+          ) +
+          '</select>';
+        return card(
+          'Compare the plan with a real absence',
+          select +
+            '<div class="stack" id="caseView" aria-live="polite">' +
+            caseDetail(singles[0].match) +
+            '</div>',
+          'section',
+        );
+      }
+      function modelPage() {
+        const a = V.main,
+          c = a.comparison.clubs,
+          s = summary;
+        const rows = tests
+          .filter((x) => x.set !== 'development' && x.count === 1)
+          .sort((a, b) => b.season - a.season || a.block - b.block)
+          .map((x) => [
+            source(x.match, x.season + ' · ' + (x.block === 15 ? 'Finals' : 'R' + x.block)),
+            E(x.names),
+            x.set,
+            signed(x.clubs),
+            signed(x.revised),
+            signed(x.actual_home_margin, 0),
+            signed(x.error_change),
+          ]);
+        return (
+          '<section class="hero"><div class="eyebrow">Testing against real absences · 2023–26</div><h1>Better on minutes. Unproven on points.</h1><p>Can a player’s value above her team’s available cover improve the expected margin? The revised formula has not cleared that test.</p>' +
+          metrics([
+            [a.games, 'Single absences'],
+            [num(a.mae.clubs, 2), 'Club error · points'],
+            [num(a.mae.revised, 2), 'Revised error · points'],
+            [signed(c.delta, 2), 'Change in error', true],
+          ]) +
+          '</section>' +
+          card(
+            'What would count as proof?',
+            '<ol class="steps">' +
+              tile(
+                'Beat the team baseline by 0.25 points per game.',
+                'The planned improvement was 0.25 or more. The observed change in error was ' +
+                  signed(c.delta, 3) +
+                  ' points. Negative is better.',
+              ) +
+              tile(
+                'Show a consistent advantage over both alternatives.',
+                'The 95% range for the change was ' +
+                  range(c.range, 2) +
+                  ' against clubs and ' +
+                  range(a.comparison.player.range, 2) +
+                  ' against the player term alone. Both include zero.',
+              ) +
+              tile(
+                'Repeat on an unseen season.',
+                'The formula was calibrated on ' +
+                  V.training +
+                  ' games from 2020–22. The 2023–26 results had already been examined while developing previous versions. A genuinely new season is still needed.',
+              ) +
+              '</ol>',
+            'section',
+          ) +
+          minutes() +
+          unusual() +
+          caseStudy() +
+          errors() +
+          fold(
+            'See all ' + rows.length + ' single-absence forecasts',
+            '<p class="muted">Positive margins favour the home team. Negative changes in error favour the revised model. These are conditional forecasts, using the identities of players who ended up missing the game.</p><div class="pad">' +
+              table(['Game', 'Missing player', 'Group', 'Clubs', 'Revised', 'Actual', 'Change'], rows, true) +
+              '</div>',
+          ) +
+          awards() +
+          card(
+            'What went into the test?',
+            '<p>Only ' +
+              s.ssn.verified +
+              ' of ' +
+              s.ssn.total +
+              ' Australian replays in 2017–26 passed the clock, scoring, lineup and minutes checks. ' +
+              s.recovered +
+              ' failed replays passed a narrower participation and score check. Their shifts never entered a fit.' +
+              (s.anz.total
+                ? ' In New Zealand, ' +
+                  s.anz.verified +
+                  ' of ' +
+                  s.anz.total +
+                  ' completed regular games passed.'
+                : '') +
+              '</p>' +
+              '<p>The team baseline uses previous results, home court and opponent. A regular must have played three games and half the team’s verified seconds. Training uses only previous regular rounds that started more than three hours before the first game of the target round.</p>' +
+              '<p>The formula prices a missing player’s usual minutes, then subtracts what the expected cover contributes. Its Net Points conversion of ' +
+              num(V.scale.revised, 3) +
+              ' varied from ' +
+              num(V.coefficient[0], 3) +
+              ' to ' +
+              num(V.coefficient[1], 3) +
+              ' in the middle 95% of ' +
+              V.draws.toLocaleString('en-AU') +
+              ' resamples of the development rounds. ' +
+              V.zero +
+              ' refits hit the lower bound of zero.</p>' +
+              '<p>Uncertainty ranges for forecast errors resample whole rounds within a season 10,000 times, keeping each pair of predictions together. These ranges do not capture every source of uncertainty, including model selection and repeated players. A game without a player could reflect a coaching decision. The data cannot randomise those decisions.</p>',
+            'section',
+          )
+        );
+      }
+      function render(move = true) {
+        for (const t of document.querySelectorAll('[data-tab]'))
+          t.setAttribute('aria-pressed', String(tab === t.dataset.tab));
+        $('controls').hidden = tab !== 'player';
+        $('hits').hidden = true;
+        $('search').value = '';
+        if (tab === 'player') {
+          controls();
+          $('view').innerHTML = playerPage(current);
+        } else if (tab === 'league') {
+          $('view').innerHTML = leaguePage();
+          $('leagueYear').value = filter === 'supported' ? 0 : current.year;
+          $('leagueFilter').value = filter;
+          $('leagueSort').value = sort;
+          for (const id of ['leagueYear', 'leagueClub', 'leagueFilter', 'leagueSort'])
+            $(id).onchange = leagueRows;
+          leagueRows();
+        } else {
+          $('view').innerHTML = modelPage();
+          $('case').onchange = () => ($('caseView').innerHTML = caseDetail(+$('case').value));
+        }
+        $('announce').textContent = document.querySelector('h1').textContent;
+        document.title = $('announce').textContent + ' | CentrePass Impact';
+        if (move) window.scrollTo(0, 0);
+      }
+      function show(x) {
+        if (!x) return;
+        tab = 'player';
+        current = x;
+        render();
+      }
+      $('season').onchange = () => {
+        const players = profile.filter((d) => d.year === +$('season').value);
+        show(
+          players.find((d) => d.id === current.id) ||
+            players.find((d) => d.club === current.club && d.checks.regular) ||
+            players[0],
+        );
+      };
+      $('club').onchange = () => {
+        const list = profile.filter((d) => d.year === current.year && d.club === +$('club').value);
+        show(list.find((d) => d.checks.regular) || list[0]);
+      };
+      $('player').onchange = () => show(profiles.get($('player').value));
+      const clean = (s) =>
+        s
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '');
+      $('search').oninput = () => {
+        const query = $('search').value.trim().split(/\s+/).map(clean).filter(Boolean);
+        $('hits').hidden = !query.length;
+        if (!query.length) return;
+        const list = profile
+          .filter((p) => query.every((k) => clean([p.name, p.year, clubs[p.club]].join(' ')).includes(k)))
+          .sort((a, b) => b.year - a.year || a.name.localeCompare(b.name))
+          .slice(0, 50);
+        $('hits').innerHTML = list.length
+          ? list
+              .map((p) =>
+                pick(
+                  p,
+                  '<b>' + E(p.name) + ' · ' + p.year + '</b><small>' + clubName(p.club) + '</small>',
+                  'option',
+                ),
+              )
+              .join('')
+          : '<p class="note">No matching appearances in 2020–26.</p>';
+      };
+      $('search').onkeydown = (e) => {
+        const first = $('hits').querySelector('button');
+        if ($('hits').hidden) return;
+        if (e.key === 'Enter') first?.click();
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          first?.focus();
+        }
+      };
+      $('hits').onkeydown = (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (e.key === 'ArrowDown') e.target.nextElementSibling?.focus();
+          else (e.target.previousElementSibling || $('search')).focus();
+        }
+      };
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !$('hits').hidden) {
+          $('hits').hidden = true;
+          $('search').focus();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!e.target.closest('.search')) $('hits').hidden = true;
+        if (!b) return;
+        if (b.dataset.round) {
+          for (const bar of document.querySelectorAll('[data-round]')) {
+            bar.classList.toggle('active', bar === b);
+            bar.setAttribute('aria-pressed', String(bar === b));
+          }
+          $('roundDetail').innerHTML = matchDetail(
+            current,
+            current.details.find((d) => d.id === +b.dataset.round),
+          );
+        } else if (b.dataset.profile) show(profiles.get(b.dataset.profile));
+        else if (b.dataset.tab || b.dataset.open) {
+          tab = b.dataset.tab || b.dataset.open;
+          render();
+        }
+      });
+      render(false);
+    </script>
+  </body>
+</html>

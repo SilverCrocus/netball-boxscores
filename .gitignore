@@ -72,3 +72,5 @@ next-env.d.ts
 # Offline Super Netball research only
 /.artifacts/ssn-history/
 /.artifacts/impact-study/
+/.artifacts/impact-evidence/
+/.artifacts/anz-rotations/

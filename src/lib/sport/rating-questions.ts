@@ -12,6 +12,7 @@ import {
 } from './performance';
 import { buildRows } from './metrics';
 import type { Help } from './questions';
+import { impactEvidence, impactTest } from './impact-evidence';
 
 export function ratingIntent(q: string): RatingKey | undefined {
   if (
@@ -73,18 +74,26 @@ export function noRating(title: string, message: string, options = ideas): Help 
 }
 
 // Do not let a question about a replacement fall through to a player stat or AI hint.
-export function impactQuestion(q: string, original: string): Help | undefined {
+export function impactQuestion(
+  q: string,
+  original: string,
+  d: Directory,
+  current: Edition,
+): Help | undefined {
   if (
-    !/\b(?:impact|wins? (?:added|above replacement)|(?:value|points?|goals?) (?:over|above) replacement|replacement (?:value|rating)|(?:would|could|might) .+ without|(?:would|could) .+ (?:replaced|taken off|didn t play))\b/.test(
+    !/\b(?:impact|wins? (?:added|above replacement)|(?:value|points?|goals?) (?:over|above) replacement|replacement (?:value|rating)|(?:would|could|might) .+ (?:without|replaced|taken off|didn t play|was out|were out|missed the game|was missing))\b/.test(
       q,
     )
   )
     return;
   const renamed = original.replace(/\b(?:cent(?:re|er) ?pass|cp) impact\b/gi, 'CentrePass Performance');
   const example = renamed !== original && !/impact/i.test(renamed) ? renamed : ideas[0];
+  const evidence = impactEvidence(d, current, q);
   return noRating(
     'CentrePass Impact is in testing',
-    'We’re testing how much a club’s scoring margin would change if a teammate covered a player’s minutes. The individual rating previously called Impact is now CentrePass Performance. Its scores are unchanged.',
+    'Insufficient evidence to estimate the change in scoring margin without a player. ' +
+      (evidence ?? impactTest) +
+      ' The individual rating is now CentrePass Performance.',
     [example, 'How does CentrePass Performance work?', 'Best adjusted plus-minus in SSN 2026'],
   );
 }

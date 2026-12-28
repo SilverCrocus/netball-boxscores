@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileCourt, type StartingBibs } from './court-archive';
+import { publishedClocks } from './impact-clocks';
 import { trainLineups, type Game } from './lineup-model';
-import { actions, actionWeights, performanceBoard, priorMinutes, ratingMinimum } from '../../src/lib/sport/performance';
+import {
+  actions,
+  actionWeights,
+  performanceBoard,
+  priorMinutes,
+  ratingMinimum,
+} from '../../src/lib/sport/performance';
 import { dot, solve, square } from '../../src/lib/sport/fit';
 import { blankTimes, sumTimes } from '../../src/lib/sport/court';
 import { sourceFields, type Directory } from '../../src/lib/sport/data';
@@ -13,6 +20,11 @@ import { buildRows } from '../../src/lib/sport/metrics';
 // Offline, deterministic calibration. Model inputs are the published sports
 // archive and its verified starting bibs. Requires no database or API key.
 const starts: StartingBibs = JSON.parse(readFileSync('data/results/starting-bibs.json', 'utf8'));
+assert.deepEqual(
+  publishedClocks(publications, starts),
+  JSON.parse(readFileSync('data/results/impact-clocks.json', 'utf8')),
+  'Rebuild the public clocks with npm run impact:clocks',
+);
 const reports: Record<number, ProviderTimeline> = {};
 const seasons = new Map<number, Game[]>();
 const release: Directory = attachReports(

@@ -46,7 +46,7 @@ async function save(key: string, data: unknown) {
   await writeFile(file + '.tmp', JSON.stringify(data) + '\n', { mode: 0o600 });
   await rename(file + '.tmp', file);
 }
-async function get<T>(file: string): Promise<T> {
+export async function getResearchReport<T>(file: string): Promise<T> {
   for (let retry = 0; ; retry++) {
     await pause([1000, 4000, 14000][retry]);
     try {
@@ -64,7 +64,7 @@ async function get<T>(file: string): Promise<T> {
 }
 export async function harvest() {
   await mkdir(historyDir, { recursive: true, mode: 0o700 });
-  const catalogue = await get<{
+  const catalogue = await getResearchReport<{
     competitionDetails: { competition: { id: number; name: string; season: number }[] };
   }>('competitions');
   for (const [year, regular, final] of editions) {
@@ -79,7 +79,7 @@ export async function harvest() {
         )
       )
         throw Error('Review competition ' + feed);
-      const draw = (await get<CDFixtureResponse>(feed + '/fixture')).fixture.match;
+      const draw = (await getResearchReport<CDFixtureResponse>(feed + '/fixture')).fixture.match;
       if (draw.length !== (feed === regular ? 56 : 4))
         throw Error('Review draw ' + feed + ' count ' + draw.length);
       for (const row of draw) {
@@ -111,7 +111,7 @@ export async function harvest() {
         }
         continue;
       }
-      const data = await get<ProviderData>(game.feed + '/' + game.id);
+      const data = await getResearchReport<ProviderData>(game.feed + '/' + game.id);
       let timeline: ProviderTimeline | null = null;
       let reason: string | null = null;
       try {
