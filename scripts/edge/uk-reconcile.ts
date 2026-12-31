@@ -47,7 +47,7 @@ function removeCalculations(row: Row) {
 function runningTotals(games: Game[], players: Participant[]) {
   const between = (
     id: string,
-    key: 'twos' | 'intercepts' | 'feeds',
+    key: 'twos' | 'intercepts' | 'feeds' | 'oneAttempts',
     start: number,
     end: number,
     delta: number,
@@ -84,6 +84,9 @@ function runningTotals(games: Game[], players: Participant[]) {
   // NSL's halfway review (round 7) and round 5 preview.
   const wallace = 'samantha-wallace-joseph';
   between(wallace, 'twos', 1, 2, 19);
+  // Sky Sports' round 3 broadcast at 8:24 gives 63/68 from one point
+  // through two rounds. The first report accounts for 34/36.
+  between(wallace, 'oneAttempts', 1, 2, 68);
   between(wallace, 'twos', 3, 4, 37 - 19);
   between(wallace, 'twos', 5, 7, 65 - 37);
   between(wallace, 'twos', 8, 9, 83 - 65);
@@ -101,12 +104,28 @@ function runningTotals(games: Game[], players: Participant[]) {
   const firstTwo = 52 - singles[0]! - singles[1]!;
   between(mccall, 'twos', 1, 2, firstTwo);
   between(mccall, 'twos', 3, 4, 32 - firstTwo);
+  // NSL's 15 April review gives 50 at halfway. Off the Court provides
+  // the split for rounds 5 and 6, leaving one unknown in round 7.
+  between(mccall, 'twos', 5, 7, 50 - 32);
 
   // World Netball after rounds 5 and 9, Centre Pass Media after round 6
   // and the league's own halfway figures after round 7.
   between('suzie-liverseidge', 'feeds', 6, 6, 194 - 161);
   between('suzie-liverseidge', 'feeds', 7, 7, 213 - 194);
   between('hannah-joseph', 'feeds', 8, 9, 276 - 210);
+
+  // Sky's round 12 commentary identifies Inger's fifth Super Shot of
+  // the season. Her 13 positive match lines use all 13 appearances.
+  const inger = 'georgina-fisher';
+  const stint = players.find((p) => p[0] === inger)?.[3];
+  const scored = games.filter((g) => g.round && g.players.some((p) => p[0] === inger && p[2]));
+  assert(stint && stint[0] === 'LMA' && stint.length > 1 && scored.length === stint[1]);
+  const after = scored.filter((g) => g.round! > 12);
+  assert.deepEqual(
+    after.map((g) => g.round),
+    [14],
+  );
+  between(inger, 'twos', 14, 14, stint[4]! - 5);
 
   // Centre Pass Media's final preview records Fawns on 181 singles and
   // 53 Super Shots after Thunder's only play-off game to that point.
@@ -116,6 +135,12 @@ function runningTotals(games: Game[], players: Participant[]) {
   assert(season && season[0] === 'AOT' && season.length > 1 && semi);
   assert.equal(season[2]! + semi[2]!, 181);
   set(semi, 'twos', 53 - season[4]!);
+
+  // Off the Court's Grand Final review at 23:07 and 23:45 gives Kelly
+  // 16 points. With eight league-recorded singles, she made four twos.
+  const kelly = games.find((g) => g.final === 'grand')?.players.find((p) => p[0] === 'sophie-kelly');
+  assert(kelly && kelly[1] === 'LPU' && kelly[2] === 8);
+  set(kelly, 'twos', (16 - kelly[2]) / 2);
 }
 
 function reconcileClub(games: Game[], players: Participant[], team: Club, key: Count) {
@@ -150,6 +175,11 @@ function reconcileClub(games: Game[], players: Participant[], team: Club, key: C
       if (row[1] === team && v != null) deduct(g, pool.has(row[0]) ? row[0] : other, v);
     }
   const find = (g: Game, id: string) => g.players.find((p) => p[0] === id && p[1] === team);
+  const sheets = new Set(
+    matches.filter((g) => g.players.filter((p) => p[1] === team && p[4]?.selection).length === 10),
+  );
+  const hasFigure = (row?: Row) =>
+    row && (row[2] || row[3] || Object.values(row[4] ?? {}).some((v) => typeof v === 'number' && v > 0));
   // The report names the four leaders across both teams. An omitted
   // player can tie fourth place. A group of replacements has no such cap.
   const ceiling = new Map(
@@ -164,13 +194,12 @@ function reconcileClub(games: Game[], players: Participant[], team: Club, key: C
     if (id === other) return Math.min(balance, left);
     const row = find(g, id);
     if (!balance || !left || (row && get(row, key) != null)) return 0;
-    if (!row) {
+    if (sheets.has(g) && !row?.[4]?.selection) return 0;
+    if (!hasFigure(row)) {
       // Never infer a non-appearance from absence on a leaderboard. Use
-      // only a verified appearance limit and positive match figures.
-      const played = matches.filter((m) => {
-        const p = find(m, id);
-        return p && (p[2] || p[3] || Object.values(p[4] ?? {}).some((v) => typeof v === 'number' && v > 0));
-      });
+      // only a verified appearance limit and positive match figures. A
+      // bench listing alone does not count against the appearance limit.
+      const played = matches.filter((m) => hasFigure(find(m, id)));
       const spare = appearances.get(id)! - played.length;
       assert(spare >= 0);
       if (!spare) return 0;
@@ -214,6 +243,16 @@ function reconcileClub(games: Game[], players: Participant[], team: Club, key: C
       if (limit === needed) for (const [g, max] of candidates) assign(g, id, max);
     }
   } while (sum(amounts.values()) < previous);
+
+  // A scorer may have used up a whole season's makes in one range
+  // even when the rest of the team's split is still unknown.
+  if (key === 'twos' || key === 'singles') {
+    const otherRange = key === 'twos' ? 'singles' : 'twos';
+    for (const g of matches)
+      for (const row of g.players)
+        if (row[1] === team && pool.get(row[0]) === 0 && get(row, otherRange) && get(row, key) == null)
+          set(row, key, 0);
+  }
 }
 
 // A zero is useful only for a confirmed scorer and only if that team's
@@ -240,7 +279,8 @@ function shooting(g: Game, team: Club) {
     for (const r of rows) {
       if (made === scored && get(r, other) && get(r, key) == null) set(r, key, 0);
       const hits = get(r, key);
-      if (hits && missed === misses && get(r, attempts) == null && !(key === 'twos' && r[4]?.twoMisses))
+      if (key === 'twos' && hits != null && r[4]?.twoMisses != null) set(r, attempts, hits + r[4].twoMisses);
+      else if (hits != null && (hits > 0 || get(r, other)) && missed === misses && get(r, attempts) == null)
         set(r, attempts, hits);
     }
   }
@@ -250,10 +290,26 @@ export function reconcileUKArchive(source: { players: Participant[]; games: Game
   const games = structuredClone(source.games);
   for (const game of games) game.players = game.players.filter(removeCalculations);
   runningTotals(games, source.players);
-  for (const team of new Set(games.map((g) => g.home))) {
-    for (const key of ['singles', 'twos', 'rebounds', 'singleMisses'] as const)
-      reconcileClub(games, source.players, team, key);
+  const teams = new Set(games.map((g) => g.home));
+  for (const team of teams) reconcileClub(games, source.players, team, 'singles');
+  // Sky confirmed no misses by Neil through round 2. Once her singles
+  // are known, account for both games before reconciling other misses.
+  for (const g of games) {
+    const neil = g.players.find((p) => p[0] === 'berri-neil');
+    if (g.round && g.round <= 2 && neil && neil[2] != null) set(neil, 'oneAttempts', neil[2]);
   }
+  // A positive rebound can establish a player's last appearance and
+  // rule them out of another game's unallocated Super Shots (and vice versa).
+  // Each pass can only fill previously unknown values.
+  const count = () =>
+    games.reduce((n, g) => n + g.players.reduce((s, p) => s + (p[4]?.calculated?.length ?? 0), 0), 0);
+  let previous;
+  do {
+    previous = count();
+    for (const team of teams)
+      for (const key of ['singles', 'rebounds', 'twos', 'singleMisses'] as const)
+        reconcileClub(games, source.players, team, key);
+  } while (count() > previous);
   for (const g of games) for (const t of [g.home, g.away]) shooting(g, t);
   return games;
 }

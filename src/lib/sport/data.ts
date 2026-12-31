@@ -1,6 +1,6 @@
 import type { LineupReview } from './nz-lineups';
 import type { Shootout } from './leagues';
-import type { LeaguePlayer, MatchPlayer } from './nsl';
+import type { LeaguePlayer, MatchPlayer, NSLVideo } from './nsl';
 import type { FixtureLifecycleStatus } from '../edition-capabilities';
 import { formatMatchStage } from '../match-label';
 
@@ -205,6 +205,7 @@ export type Selection = [team: string, player: string, position: string];
 export type Timeline = {
   lineupReview?: LineupReview;
   nslPlayers?: MatchPlayer[];
+  nslVideos?: NSLVideo[];
   // Cumulative scores at selected breaks when a complete period table is unavailable.
   intervals?: Quarter[];
   sources?: string[];
