@@ -101,12 +101,18 @@
     "vitest": "4.1.12"
   },
   "overrides": {
+    "@cloudflare/vite-plugin": {
+      "ws": "8.23.4"
+    },
     "@prisma/config": {
       "deepmerge-ts": "8.0.0",
       "effect": "3.22.6"
     },
     "body-parser": "2.4.0",
     "cookie": "0.7.2",
+    "miniflare": {
+      "ws": "8.23.4"
+    },
     "postcss": "8.5.35",
     "sharp": "0.35.6",
     "uuid": "11.1.1"
