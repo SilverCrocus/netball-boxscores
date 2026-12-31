@@ -11,7 +11,14 @@ const seed = document.getElementById('score-data');
 if (seed) {
   const data = JSON.parse(seed.textContent!) as Directory;
   seed.remove();
-  hydrateRoot(root, <App initial={data} path={location.pathname + location.search} />);
+  hydrateRoot(
+    root,
+    <App
+      initial={data}
+      path={location.pathname + location.search}
+      googleEnabled={root.hasAttribute('data-google')}
+    />,
+  );
 } else {
   const ui = createRoot(root);
   fetch('/api/directory')

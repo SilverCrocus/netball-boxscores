@@ -30,6 +30,8 @@ Open [127.0.0.1:4174](http://127.0.0.1:4174). Retain the generated `CP_LOCAL_DAT
 
 An empty install can browse six editions and 130 fixtures from the checked-in reports. The two editions linked to published database records require local sports data. The production readiness probe intentionally reports degraded until it can read published matches and analytics rows. Keep background polling disabled for development. Remote AI is disabled in Vite. The rules engine works offline.
 
+Email and password work without Google credentials. To test [Google sign-in](docs/runbooks/cloudflare.md#google-sign-in), register `http://127.0.0.1:4174/api/auth/callback/google` on a development Google OAuth web client. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the ignored `.dev.vars` file and restart Vite. If you already have a local database, rerun the local provisioning check and apply steps above to install the Google account function.
+
 ## Test and release
 
 | Command | Purpose |

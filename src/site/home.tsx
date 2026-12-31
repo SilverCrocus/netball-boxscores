@@ -15,9 +15,11 @@ import {
   leagueCountry,
   leagueRules,
   nz2026,
+  uk2026,
   UK_SUPER_LEAGUE,
   winnerOf,
 } from '../lib/sport/leagues';
+import { leagueRanking, nslStandings } from '../lib/sport/nsl';
 import { champion, deciderLabel } from '../lib/sport/standings';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { AskBar, CompetitionBar } from './navigation';
@@ -54,7 +56,7 @@ export function StandingsTable({
   const games = d.matches
     .filter((m) => m.edition === e.id && !m.final && (!knockout || m.phase === 'POOL'))
     .filter(isResult);
-  const showBonus = nz2026(e) && !compact;
+  const showBonus = (nz2026(e) || uk2026(e)) && !compact;
   const showDraws = (!compact && !showBonus) || rows.some((s) => s.draws > 0);
   return (
     <div className={'standings-scroll' + (compact ? ' mini-table' : '')}>
@@ -88,7 +90,13 @@ export function StandingsTable({
         <tbody>
           {rows.map((s) => {
             const team = club(s.team);
-            const top = nz2026(e) ? 3 : e.series === 'suncorp-super-netball' ? 4 : knockout ? 2 : 1;
+            const top = nz2026(e)
+              ? 3
+              : uk2026(e) || e.series === 'suncorp-super-netball'
+                ? 4
+                : knockout
+                  ? 2
+                  : 1;
             return (
               <tr key={s.team} className={s.rank <= top ? 'qualified' : ''}>
                 <td>{s.rank}</td>
@@ -189,9 +197,19 @@ export function Ladder({ compact = false }: { compact?: boolean }) {
             </a>
           }
         >
-          {e.series === UK_SUPER_LEAGUE
-            ? 'Browse all 14 rounds. Times are local to the venue. We flag any start times that differ between listings.'
-            : leagueRules(e) || 'The ladder will appear after the first results.'}
+          {e.series === UK_SUPER_LEAGUE ? (
+            <>
+              Browse all 14 rounds. Times are local to the venue. We flag any start times that differ between
+              listings.
+              {d.editions.filter(uk2026).map((season) => (
+                <a key={season.id} href={editionPath(season)} className="text-link archive-link">
+                  2026 results and player stats
+                </a>
+              ))}
+            </>
+          ) : (
+            leagueRules(e) || 'The ladder will appear after the first results.'
+          )}
         </Empty>
       )}
       {compact && pools.length > 1 && (
@@ -212,7 +230,7 @@ export function Ladder({ compact = false }: { compact?: boolean }) {
             : e.kind === 'TOURNAMENT'
               ? 'The top two in each pool advance to the semi-finals. A win is worth two points and a draw one.'
               : leagueRules(e)}{' '}
-          Form reads from oldest to newest.
+          Form reads from oldest to newest. {uk2026(e) && <a href={nslStandings}>NSL standings</a>}
         </p>
       )}
       {decider && (
@@ -271,13 +289,18 @@ export function StandingsPage() {
 }
 function Leaders() {
   const { d, e, person, club, link } = useSite();
-  const { lines, stats, loading, error, retry } = useLines();
+  const uk = uk2026(e);
+  const { lines, stats, loading, error, retry } = useLines(!uk);
   if (!stats) return null;
-  const rows = buildRows(d, [e.id], lines, 'player');
+  const rows = uk ? [] : buildRows(d, [e.id], lines, 'player');
+  const roster = uk ? d.players.filter((p) => p.edition === e.id) : [];
+  const metrics: Metric[] = uk
+    ? ['goals', 'feeds', 'intercepts', 'twos']
+    : ['goals', 'assists', 'intercepts', nz2026(e) ? 'twos' : 'netPoints'];
   return (
     <section className="leaders">
       <SectionTitle href={link('rankings')} action="All rankings">
-        Player leaders
+        {uk ? 'Regular-season leaders' : 'Player leaders'}
       </SectionTitle>
       {loading ? (
         <Loading name="player leaders" />
@@ -285,8 +308,14 @@ function Leaders() {
         <Retry error={error} retry={retry} />
       ) : (
         <div className="leader-grid">
-          {(['goals', 'assists', 'intercepts', nz2026(e) ? 'twos' : 'netPoints'] as Metric[]).map((k) => {
-            const list = rankRows(rows, k).slice(0, 3);
+          {metrics.map((k) => {
+            const list = uk
+              ? leagueRanking(roster, k)
+                  .slice(0, 3)
+                  .map(({ player, games, rank, result }) => ({ id: player.id, games, rank, result }))
+              : rankRows(rows, k)
+                  .slice(0, 3)
+                  .map((r) => ({ ...r, games: r.rows.length }));
             if (!list.length) return null;
             const first = person(list[0].id)!;
             return (
@@ -300,7 +329,7 @@ function Leaders() {
                     <strong>{show(list[0].result)}</strong>
                     <b>{first.name}</b>
                     <small>
-                      {shortTeam(club(first.team))} · {list[0].rows.length} matches
+                      {shortTeam(club(first.team))} · {list[0].games} matches
                     </small>
                   </div>
                   <Avatar p={first} size={80} />
@@ -385,7 +414,9 @@ export function Home() {
           </a>
           {user?.teams
             .filter((id) => d.entries.some((x) => x.team === id && x.edition === e.id))
-            .map((id) => <ClubLink key={id} team={club(id)} short />)}
+            .map((id) => (
+              <ClubLink key={id} team={club(id)} short />
+            ))}
         </div>
       )}
       <div className="home-grid">

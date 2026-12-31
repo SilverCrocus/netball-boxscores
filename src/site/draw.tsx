@@ -15,6 +15,7 @@ import {
   nz2026,
   nzNext,
   UK_SUPER_LEAGUE,
+  uk2026,
   winnerOf,
 } from '../lib/sport/leagues';
 import { matchUrl } from '../lib/sport/routes';
@@ -401,13 +402,15 @@ export function CompetitionsPage() {
                   {participants.length} teams · {games.length} matches
                 </p>
                 <p>
-                  {covered
-                    ? 'Scores, team and player stats'
-                    : started
-                      ? 'Scores, standings and squads'
-                      : e.series === UK_SUPER_LEAGUE && games.some((m) => m.status === 'COMPLETED')
-                        ? 'Fixtures and reported scores'
-                        : 'Fixtures and venues'}
+                  {uk2026(e)
+                    ? 'Team box scores, match leaders and player season stats'
+                    : covered
+                      ? 'Scores, team and player stats'
+                      : started
+                        ? 'Scores, standings and squads'
+                        : e.series === UK_SUPER_LEAGUE && games.some((m) => m.status === 'COMPLETED')
+                          ? 'Fixtures and reported scores'
+                          : 'Fixtures and venues'}
                 </p>
               </a>
               <div className="entry-links">

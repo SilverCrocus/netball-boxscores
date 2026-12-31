@@ -8,6 +8,7 @@ import { catalogue, type CatalogueState } from './catalogue';
 import { attachSuperLeague, type UKGame } from './super-league';
 import ukDraw from '../../data/results/nsl-2027.json';
 import { ukResults } from './uk-results';
+import { attachUKArchive, ukLines, ukReport } from './uk-archive';
 import { UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { SeasonReports } from './season';
 
@@ -36,6 +37,7 @@ export class Sports extends Backend {
       const games = await ukResults(this, ukDraw as UKGame[], start);
       attachSuperLeague(d, games, start);
     }
+    attachUKArchive(d);
     // Only a fixed, reconciled draw is determined completely by the database
     // snapshot and Worker version. Near match day, refresh must run every time.
     if (
@@ -82,6 +84,7 @@ export class Sports extends Backend {
   async lines(e: Edition, quarter?: number): Promise<WireLine[]> {
     const d = await this.data();
     const games = d.matches.filter((m) => m.edition === e.id && isResult(m));
+    if (e.id === 'nsl-2026') return quarter ? [] : games.flatMap(ukLines);
     if (quarter && ![1, 2, 3, 4, 5, 6].includes(quarter)) return [];
     const checked = games.filter((m) => m.verified);
     let result: WireLine[] = [];
@@ -133,6 +136,7 @@ export class Sports extends Backend {
   }
   async detail(m: Fixture): Promise<Timeline> {
     const d = await this.data();
+    if (m.edition === 'nsl-2026') return ukReport(d, m);
     const e = d.editions.find((e) => e.id === m.edition)!;
     if (m.game && m.verified) {
       const info = m.liveSource

@@ -12,7 +12,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { featuredLeagues, NZ_PREMIERSHIP, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
+import { featuredLeagues, NZ_PREMIERSHIP, uk2026, UK_SUPER_LEAGUE } from '../lib/sport/leagues';
 import { editionTitle, type Edition } from '../lib/sport/data';
 import { changeCompetition, directorySearch, type Page } from '../lib/sport/routes';
 import { Badge, Dialog, EditionMark, Empty } from './common';
@@ -265,6 +265,7 @@ export function questions(e: Edition, latest?: string) {
   if (e.kind === 'TOURNAMENT') return ['Who won gold?', 'Australia results', 'Biggest win'];
   if (e.kind === 'SERIES') return ['Most goals', 'Who won the series?', 'Most intercepts'];
   if (e.series === NZ_PREMIERSHIP) return ['Most goals', 'Mystics results', 'Most intercepts'];
+  if (uk2026(e)) return ['Most goals', 'London Pulse results', 'Most intercepts'];
   if (e.series === UK_SUPER_LEAGUE) return ['When is round 1?', 'Pulse fixtures', 'Thunder fixtures'];
   if (latest === 'upcoming') return ['When is round 1?', 'Vixens fixtures', 'Most goals in 2026'];
   return ['Most goals this season', 'Grace Nweke stats', 'Most intercepts'];

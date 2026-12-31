@@ -1,4 +1,4 @@
-import { nz2026, winnerOf, UK_SUPER_LEAGUE } from './leagues';
+import { nz2026, uk2026, winnerOf, UK_SUPER_LEAGUE } from './leagues';
 import { pointsForResult } from '../edition-rules';
 import { isResult, type Directory, type Edition, type Standing } from './data';
 
@@ -6,8 +6,9 @@ export function calculateStandings(d: Directory, edition: Edition): Standing[] {
   const teams = d.entries.filter((x) => x.edition === edition.id);
   const games = d.matches.filter((m) => m.edition === edition.id && !m.final).filter(isResult);
   if (!games.length) return [];
-  // The UK fixture export has no verified standings/bonus rules.
-  if (edition.series === UK_SUPER_LEAGUE) return [];
+  // The prospective UK draw only has provisional broadcaster scores.
+  const uk = uk2026(edition);
+  if (edition.series === UK_SUPER_LEAGUE && !uk) return [];
   const nz = nz2026(edition);
   const league = edition.kind === 'LEAGUE';
   const table = teams.map(({ team }) => {
@@ -27,9 +28,9 @@ export function calculateStandings(d: Directory, edition: Edition): Standing[] {
       if (winner === team) wins++;
       else if (!winner) draws++;
       else losses++;
-      if (nz) {
+      if (nz || uk) {
         if (winner === team) points += 3;
-        else if (a > f && a - f <= 5) bonus++;
+        else if (a > f && (a - f <= 5 || (uk && m.extraTime))) bonus++;
       } else if (!league) {
         if (winner === team) points++;
       } else if (m.shootout && m.shootout !== 'pending') {
@@ -49,7 +50,7 @@ export function calculateStandings(d: Directory, edition: Edition): Standing[] {
       ga,
       pct: ga ? (100 * gf) / ga : 0,
       points: points + bonus,
-      ...(nz ? { bonus } : {}),
+      ...(nz || uk ? { bonus } : {}),
       rank: 0,
     };
   });

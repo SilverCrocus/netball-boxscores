@@ -15,6 +15,19 @@ export const clubs = {
 } as const;
 export type Club = keyof typeof clubs;
 
+export function registerClubs(d: Directory, edition: string) {
+  const teams = new Map<Club, string>();
+  for (const code of Object.keys(clubs) as Club[]) {
+    const [name, slug, color, ...aliases] = clubs[code];
+    const prior = d.teams.find((t) => t.slug === slug);
+    const id = prior?.id ?? 'nsl-' + slug;
+    if (!prior) d.teams.push({ id, slug, name, abbreviation: code, color, aliases });
+    d.entries.push({ team: id, edition });
+    teams.set(code, id);
+  }
+  return teams;
+}
+
 export const drawSource =
   'https://www.skysports.com/netball/news/13594826/netball-super-league-fixtures-set-for-2027-season-with-netball-super-cup-heading-to-nottinghams-motorpoint-arena';
 
@@ -44,15 +57,7 @@ export function attachSuperLeague(d: Directory, games: UKGame[], now = Date.now(
     source: drawSource,
   };
   d.editions.push(e);
-  const teams = new Map<Club, string>();
-  for (const code of Object.keys(clubs) as Club[]) {
-    const [name, slug, color, ...aliases] = clubs[code];
-    const prior = d.teams.find((t) => t.slug === slug);
-    const id = prior?.id ?? 'nsl-' + slug;
-    if (!prior) d.teams.push({ id, slug, name, abbreviation: code, color, aliases });
-    d.entries.push({ team: id, edition: e.id });
-    teams.set(code, id);
-  }
+  const teams = registerClubs(d, e.id);
   for (const g of games) {
     // An ordered pairing occurs once per regular season. Date changes and
     // venue corrections must preserve bookmarks and match URLs.

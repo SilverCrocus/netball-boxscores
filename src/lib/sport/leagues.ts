@@ -18,7 +18,7 @@ const names = [
   [NZ_PREMIERSHIP, /\b(?:anzp?(?: premiership)?|(?:nz|new zealand) (?:netball )?(?:premiership|leagues?))\b/],
   [
     UK_SUPER_LEAGUE,
-    /\b(?:nsl|(?:(?:uk|british|united kingdom|english) (?:netball )?(?:super )?|netball super )leagues?)\b/,
+    /\b(?:nsl|(?:(?:uk|british|united kingdom|english) (?:netball )?(?:super )?|netball super )leagues?|uk|united kingdom|british)\b/,
   ],
   [
     SUPER_NETBALL,
@@ -63,9 +63,12 @@ export function featuredLeagues(editions: Edition[]) {
 }
 
 export const nz2026 = (e: Edition) => e.series === NZ_PREMIERSHIP && e.season === 2026;
+export const uk2026 = (e: Edition) => e.series === UK_SUPER_LEAGUE && e.season === 2026;
 export const hcf2027 = (e: Edition) => e.series === SUPER_NETBALL && e.season === 2027;
 
 export function leagueRules(e: Edition) {
+  if (uk2026(e))
+    return 'Three points for a win. A loss by five points or fewer or in extra time earns one bonus point. The top four qualify for finals.';
   if (nz2026(e))
     return 'Three points for a win and one bonus point for a loss by five goals or fewer. The top three qualify for finals.';
   if (hcf2027(e))

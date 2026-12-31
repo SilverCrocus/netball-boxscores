@@ -3,6 +3,7 @@ import { App } from '../site/app';
 import { canonical } from '../lib/sport/data';
 import { route } from '../lib/sport/routes';
 import type { Sports } from './store';
+import { googleEnabled } from './google';
 
 const escapeHtml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -37,9 +38,12 @@ export async function page(api: Sports) {
     '<meta property="og:image" content="' +
     canonical +
     '/centrepass/ask.webp"/>' +
-    (v.page === '' ? '<link rel="preload" as="image" fetchpriority="high" href="/centrepass/ask.webp"/>' : '') +
+    (v.page === ''
+      ? '<link rel="preload" as="image" fetchpriority="high" href="/centrepass/ask.webp"/>'
+      : '') +
     (noIndex ? '<meta name="robots" content="noindex"/>' : '');
-  const html = renderToString(<App initial={d} path={url.pathname + url.search} />);
+  const google = googleEnabled(api);
+  const html = renderToString(<App initial={d} path={url.pathname + url.search} googleEnabled={google} />);
   const data = JSON.stringify(d)
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')
@@ -49,7 +53,10 @@ export async function page(api: Sports) {
     .replace(
       '<div id="app"></div>',
       () =>
-        '<div id="app">' + html + '</div><script type="application/json" id="score-data">' + data + '</script>',
+        `<div id="app"${google ? ' data-google' : ''}>${html}</div>` +
+        '<script type="application/json" id="score-data">' +
+        data +
+        '</script>',
     );
   return new Response(document, {
     status: v.page === 'not-found' ? 404 : 200,

@@ -15,6 +15,14 @@ begin
   on conflict(email) do nothing;
 end $fn$;
 
+-- Called only by the definer functions below. Never grant this to the Worker.
+create or replace function centrepass_web.start_session(account_id text, handle text)
+returns void language sql set search_path='' as $fn$
+  delete from public."Session" where "userId"=account_id and expires<now() and "sessionToken" like 'cp2:%';
+  insert into public."Session"(id,"userId","sessionToken",expires)
+    values(gen_random_uuid()::text,account_id,'cp2:'||handle,now()+interval '30 days');
+$fn$;
+
 create or replace function centrepass_web.login(email_address text, pass text, handle text)
 returns boolean language plpgsql security definer set search_path='' as $fn$
 declare account_id text; digest text; actual text;
@@ -25,9 +33,46 @@ begin
   if left(digest,4)='$2b$' then digest := '$2a$'||substr(digest,5); end if;
   actual := extensions.crypt(pass,coalesce(digest,extensions.gen_salt('bf',12)));
   if digest is null or actual is distinct from digest then return false; end if;
-  delete from public."Session" where "userId"=account_id and expires<now() and "sessionToken" like 'cp2:%';
-  insert into public."Session"(id,"userId","sessionToken",expires)
-    values(gen_random_uuid()::text,account_id,'cp2:'||handle,now()+interval '30 days');
+  perform centrepass_web.start_session(account_id,handle);
+  return true;
+end $fn$;
+
+-- The Worker validates Google's ID token first. A matching email alone never
+-- grants access to a password account, even if Google verified the address.
+create or replace function centrepass_web.google_login(subject_id text, email_address text, handle text, connect boolean)
+returns boolean language plpgsql security definer set search_path='' as $fn$
+declare account_id text;
+begin
+  if handle is null or handle !~ '^[a-f0-9]{64}$' or connect is null
+     or subject_id is null or subject_id !~ '^[!-~]{1,255}$'
+     or email_address is null or email_address<>lower(trim(email_address)) or length(email_address)>254
+     or email_address !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$' then
+    raise exception 'Invalid Google sign-in' using errcode='22023';
+  end if;
+  if connect then
+    -- Only the signed-in owner can add a method. Lock the user to serialize
+    -- competing link attempts, and never move an existing Google identity.
+    select u.id into account_id from public."Session" s join public."User" u on u.id=s."userId"
+      where s."sessionToken"='cp2:'||handle and s.expires>now() and lower(u.email)=email_address
+        and u."passwordHash" is not null for update of u,s;
+    if account_id is null or exists(select from public."Account" where "userId"=account_id and provider='google')
+      then return false; end if;
+    insert into public."Account"(id,"userId",type,provider,"providerAccountId")
+      values(gen_random_uuid()::text,account_id,'oauth','google',subject_id) on conflict do nothing;
+    return found;
+  end if;
+
+  select "userId" into account_id from public."Account"
+    where provider='google' and "providerAccountId"=subject_id;
+  if account_id is null then
+    if exists(select from public."User" where lower(email)=email_address) then return false; end if;
+    insert into public."User"(id,email) values(gen_random_uuid()::text,email_address)
+      on conflict(email) do nothing returning id into account_id;
+    if account_id is null then return false; end if;
+    insert into public."Account"(id,"userId",type,provider,"providerAccountId")
+      values(gen_random_uuid()::text,account_id,'oauth','google',subject_id);
+  end if;
+  perform centrepass_web.start_session(account_id,handle);
   return true;
 end $fn$;
 
@@ -85,6 +130,7 @@ begin
     else raise exception 'Unknown action' using errcode='22023'; end if;
   end if;
   return (select json_build_object('id',u.id,'name',u.name,'email',u.email,
+    'googleLinked',exists(select from public."Account" where "userId"=u.id and provider='google'),
     'teams',array(select distinct t."teamId" from public."UserTeam" t
         join public."EditionEntry" x on x."teamId"=t."teamId" and x.status='ACTIVE'
         join centrepass_web.editions e on e.id=x."competitionId" where t."userId"=uid

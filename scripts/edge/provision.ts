@@ -11,6 +11,7 @@ const endpoints = [
   'timeline(text)',
   'register(text,text,text)',
   'login(text,text,text)',
+  'google_login(text,text,text,boolean)',
   'account(text,text,text,boolean)',
   'take_inference()',
 ];
@@ -123,6 +124,15 @@ async function provision() {
       [role],
     );
     if (unsafe.rowCount) throw new Error('Unexpected table permission.');
+    const {
+      rows: [grants],
+    } = await client.query(
+      `
+      select has_function_privilege($1::name,'centrepass_web.google_login(text,text,text,boolean)','EXECUTE') as google,
+             has_function_privilege($1::name,'centrepass_web.start_session(text,text)','EXECUTE') as helper`,
+      [role],
+    );
+    if (!grants.google || grants.helper) throw new Error('Unexpected account function permissions.');
     // Production roles created by Supabase's postgres may not be SET ROLE targets.
     // Exercise every public read under the owner, then verify login grants separately.
     if (local) await client.query('set local role centrepass_edge');

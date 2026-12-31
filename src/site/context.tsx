@@ -16,6 +16,7 @@ export type SiteState = {
   open: (panel: OpenPanel) => void;
   user: Account | null;
   ready: boolean;
+  googleEnabled: boolean;
   logIn: (user: Account | null) => void;
   save: (type: Preference, id: string) => void;
   message: (text: string) => void;

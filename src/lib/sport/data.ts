@@ -1,5 +1,6 @@
 import type { LineupReview } from './nz-lineups';
 import type { Shootout } from './leagues';
+import type { LeaguePlayer, MatchPlayer } from './nsl';
 import type { FixtureLifecycleStatus } from '../edition-capabilities';
 import { formatMatchStage } from '../match-label';
 
@@ -35,6 +36,9 @@ export type Player = Entry & {
   position: string;
   // A single player can have more than one team in the same season.
   otherTeams?: string[];
+  // Regular-season aggregates and individual match reports have different
+  // scopes. Neither is a complete series of player appearances.
+  nsl?: LeaguePlayer;
   // Season estimate in scoreboard points per 60. Available only after a
   // complete, reconciled model fit for this specific edition.
   adjusted?: number;
@@ -90,6 +94,7 @@ export type Fixture = {
   verified?: boolean;
   liveSource?: boolean;
   shootout?: Shootout | 'pending';
+  extraTime?: boolean;
   timeUnderReview?: boolean;
   source?: string;
 };
@@ -102,6 +107,7 @@ export type Directory = {
   standings: Standing[];
 };
 export type Account = {
+  googleLinked: boolean;
   id: string;
   email: string;
   name: string | null;
@@ -199,6 +205,10 @@ export type MatchEvent = [
 export type Selection = [team: string, player: string, position: string];
 export type Timeline = {
   lineupReview?: LineupReview;
+  nslPlayers?: MatchPlayer[];
+  // Cumulative scores at selected breaks when a complete period table is unavailable.
+  intervals?: Quarter[];
+  sources?: string[];
   lines?: WireLine[];
   starters?: Selection[];
   lengths?: number[];

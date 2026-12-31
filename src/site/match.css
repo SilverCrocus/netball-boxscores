@@ -1049,3 +1049,92 @@
 .squad-info {
   margin: 0 0 15px;
 }
+
+.league-report {
+  align-items: start;
+}
+.league-log {
+  width: 100%;
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.league-log :is(th, td) {
+  padding: 11px 5px;
+  border-bottom: 1px solid var(--stroke);
+  text-align: right;
+}
+.league-log th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.league-log:not(.league-sheet) td {
+  white-space: nowrap;
+}
+.league-log thead th {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.league-log thead .identity {
+  color: var(--ink);
+  font-size: 16px;
+}
+.league-log .identity span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.league-points > div {
+  display: flex;
+  margin-top: 14px;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+}
+.league-points > div > span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  .league-log,
+  .league-points {
+    font-size: 14px;
+  }
+  .league-log thead th {
+    font-size: 13px;
+  }
+}
+.league-report .stack {
+  align-content: start;
+}
+.league-sheet :is(td, th):first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.league-sheet :is(td, th):last-child {
+  text-align: right;
+  padding-right: 0;
+}
+.league-sheet th:nth-child(2) {
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.league-sheet td {
+  width: 42%;
+  font-weight: 700;
+}
+.league-sheet td a:hover {
+  text-decoration: underline;
+}
+.league-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 12px;
+}
+.league-report .league-log thead th:not(:first-child) {
+  min-width: 42px;
+}
+.league-report .toolbar {
+  margin-top: 14px;
+}
