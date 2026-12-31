@@ -1,6 +1,7 @@
 type SecurityHeader = Readonly<{ key: string; value: string }>;
 
 const PHOTO_ORIGINS = [
+  'https://netball.com.au',
   'https://www.thesportsdb.com',
   'https://r2.thesportsdb.com',
   'https://upload.wikimedia.org',

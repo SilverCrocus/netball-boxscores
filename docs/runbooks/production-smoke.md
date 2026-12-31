@@ -1,5 +1,7 @@
 # CentrePass production smoke and browser QA
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 The automated smoke is public, unauthenticated and read-only. It never submits
 an Ask CentrePass question, signs in, creates a user, imports data, or changes
 publication state. It verifies the Ask page plus the readiness probe for its

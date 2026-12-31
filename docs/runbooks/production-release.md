@@ -1,5 +1,7 @@
 # CentrePass production release runbook
 
+> **Earlier Node and Render service.** Use [the Cloudflare runbook](cloudflare.md) for the live site. The instructions below cover the previous service and its recovery checks.
+
 This runbook is the release control plane for CentrePass. It does **not** grant
 approval to mutate production. A named human approver must issue an explicit
 `GO` after the preflight evidence is complete and before any of these actions:

@@ -78,7 +78,7 @@ export function PlayerAdvancedMetrics({
                 <p className="font-label text-xs font-bold uppercase tracking-[0.2em] text-lime-300">
                   CentrePass model · not an official award
                 </p>
-                <h3 className="mt-2 font-headline text-2xl font-black">CentrePass Impact</h3>
+                <h3 className="mt-2 font-headline text-2xl font-black">CentrePass Performance</h3>
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">
                   Position-aware per-60 contributions, standardized against this edition&apos;s {impact.positionGroup.toLocaleLowerCase()} population and pulled toward average for small samples.
                 </p>
@@ -115,7 +115,7 @@ export function PlayerAdvancedMetrics({
             <article className="rounded-2xl border border-amber-400/30 bg-amber-50 p-6 dark:bg-amber-950/20">
               <p className="font-label text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Official source metric</p>
               <p className="mt-2 font-headline text-3xl font-black text-primary">{metricValue(analytics.officialNetPoints)}</p>
-              <p className="mt-1 text-sm text-on-surface-variant">Official Net Points per game. This is separate from CentrePass Impact.</p>
+              <p className="mt-1 text-sm text-on-surface-variant">Official Net Points per game. This is separate from CentrePass Performance.</p>
             </article>
           )}
         </div>

@@ -69,7 +69,13 @@ jobs:
           ANALYTICS_FEATURES_ENABLED: "true"
           ASK_CENTREPASS_ENABLED: "true"
 
-      - name: Build production application
+      - name: Validate CentrePass Impact against the published archive
+        run: npm run impact:validate
+
+      - name: Build Cloudflare Worker and browser assets
+        run: npm run build:cloudflare
+
+      - name: Build fallback application
         run: npm run build
 
       - name: Smoke custom production server

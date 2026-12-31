@@ -5,6 +5,11 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    // The Workers front end is a Vite/React app with its own History router.
+    files: ["src/site/**/*.tsx"],
+    rules: {"@next/next/no-html-link-for-pages":"off"},
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -13,6 +18,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "graphify-out/**",
+    ".cloudflare/**",
+    "dist/**",
   ]),
   {
     files: ["**/*.test.ts", "**/*.test.tsx", "scripts/**/*.ts"],

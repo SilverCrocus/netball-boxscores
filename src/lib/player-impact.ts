@@ -1,3 +1,5 @@
+// Legacy Next.js and database-only reports. The Cloudflare site uses
+// src/lib/sport/performance.ts, which requires verified on-court intervals.
 import type { AnalyticsCoverageState, AnalyticsFact } from '@/lib/analytics';
 
 export const CENTREPASS_IMPACT_VERSION = 'centrepass-impact.v1';

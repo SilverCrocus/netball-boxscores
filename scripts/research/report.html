@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CentrePass Impact · Who covers the minutes?</title>
+    <style>
+      :root {
+        --ink: #111c31;
+        --muted: #48586e;
+        --line: #dae1ea;
+        --page: #f3f6fa;
+        --accent: #164fce;
+        --navy: #0c1931;
+        --mint: #bcfa54;
+        --positive: #006b52;
+        --negative: #ac412f;
+        --neutral: #dce4ef;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 18px;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font:
+          16px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          Inter,
+          'Segoe UI',
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 3px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid #2874fc;
+        outline-offset: 4px;
+      }
+      .wrap {
+        max-width: 1110px;
+        margin: auto;
+        width: calc(100% - 64px);
+      }
+      header {
+        background: var(--navy);
+        color: white;
+        padding: 0 0 40px;
+      }
+      nav,
+      .section-head,
+      .row,
+      .byline,
+      .load {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      nav {
+        padding: 20px 0;
+        border-bottom: 1px solid #ffffff38;
+        flex-wrap: wrap;
+      }
+      nav a {
+        color: white;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      nav a:hover {
+        text-decoration: underline;
+      }
+      nav div {
+        display: flex;
+        gap: 25px;
+        align-items: center;
+      }
+      .brand {
+        font-size: 24px;
+        letter-spacing: -1.2px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 900;
+        font-style: italic;
+      }
+      .tag,
+      .overline {
+        letter-spacing: 1.6px;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+      .tag {
+        color: var(--mint);
+        line-height: 1.6;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(40px, 5.4vw, 68px);
+        letter-spacing: -0.056em;
+        line-height: 1.02;
+        margin: 16px 0 18px;
+        max-width: 760px;
+      }
+      h2 {
+        font-size: clamp(26px, 3.4vw, 38px);
+        letter-spacing: -0.045em;
+        line-height: 1.12;
+      }
+      h3 {
+        font-size: 20px;
+        letter-spacing: -0.03em;
+        line-height: 1.25;
+      }
+      .lead {
+        font-size: 19px;
+        line-height: 1.5;
+        color: #e0e7f5;
+        max-width: 715px;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 2.2fr 1fr;
+        gap: 40px;
+        padding-top: 36px;
+        align-items: end;
+      }
+      .counts {
+        border-left: 1px solid #ffffff45;
+        display: grid;
+        gap: 15px;
+        padding: 2px 0 4px 30px;
+        color: #d3deed;
+        font-size: 14px;
+      }
+      .counts b {
+        display: block;
+        color: white;
+        letter-spacing: -0.04em;
+        font-size: 36px;
+        line-height: 1.15;
+      }
+      .counts div:first-child b {
+        color: var(--mint);
+      }
+      main {
+        padding-bottom: 15px;
+      }
+      section {
+        margin-top: 40px;
+        scroll-margin: 14px;
+      }
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: white;
+        padding: 30px;
+        margin-top: 18px;
+      }
+      .overline {
+        color: var(--accent);
+        display: block;
+        margin-bottom: 8px;
+      }
+      .muted,
+      .note,
+      figcaption,
+      .meta {
+        color: var(--muted);
+      }
+      .note,
+      figcaption,
+      .meta {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .intro {
+        max-width: 825px;
+        color: var(--muted);
+        margin: 10px 0 0;
+      }
+      .chart-head,
+      .result {
+        display: grid;
+        grid-template-columns: 24% 14% 14% minmax(100px, 1fr) 8%;
+        align-items: center;
+        gap: 8px;
+      }
+      .chart-head {
+        padding: 0 14px 10px;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .chart-head span:not(:first-child),
+      .value {
+        text-align: right;
+      }
+      .chart-head .range-label {
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+        margin: 0 12px;
+      }
+      button.result {
+        padding: 14px;
+        background: white;
+        width: 100%;
+        border: none;
+        border-top: 1px solid var(--line);
+        text-align: left;
+        position: relative;
+      }
+      button.result:hover {
+        background: #f7faff;
+      }
+      button.result[aria-pressed='true'] {
+        background: #eef4ff;
+        border-radius: 10px;
+        box-shadow: inset 4px 0 var(--accent);
+      }
+      .label b {
+        display: block;
+        font-weight: 700;
+      }
+      .value {
+        font-size: 18px;
+        letter-spacing: -0.035em;
+      }
+      .change {
+        font-weight: 760;
+      }
+      .up {
+        color: var(--positive);
+      }
+      .down {
+        color: var(--negative);
+      }
+      .interval {
+        display: block;
+        position: relative;
+        height: 30px;
+        background: linear-gradient(90deg, #f1f6fa 1px, transparent 1px);
+        background-size: 20% 100%;
+        margin: 0 12px;
+      }
+      .interval:before {
+        position: absolute;
+        content: '';
+        height: 100%;
+        width: 1px;
+        top: 0;
+        background: #8898ac;
+        left: 60%;
+      }
+      .interval i {
+        position: absolute;
+        top: 13px;
+        height: 5px;
+        border-radius: 6px;
+        background: currentColor;
+        opacity: 0.45;
+      }
+      .interval em {
+        position: absolute;
+        height: 12px;
+        width: 12px;
+        top: 10px;
+        background: currentColor;
+        border-radius: 50%;
+        transform: translateX(-50%);
+      }
+      .insight {
+        margin: 16px 0 12px;
+        border-radius: 14px;
+        background: var(--navy);
+        color: white;
+        padding: 22px 24px;
+        display: grid;
+        grid-template-columns: 1fr 2.65fr;
+        gap: 20px;
+        align-items: center;
+      }
+      .insight strong {
+        color: var(--mint);
+        display: block;
+        font-size: 26px;
+        line-height: 1.18;
+        letter-spacing: -0.04em;
+      }
+      .insight p {
+        font-size: 15px;
+        color: #f5f7ff;
+      }
+      .twocol {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        margin-top: 20px;
+      }
+      .twocol h3,
+      .bodycopy h3 {
+        margin-bottom: 7px;
+      }
+      .twocol p,
+      .bodycopy p {
+        color: var(--muted);
+        font-size: 15px;
+      }
+      select {
+        border: 1px solid #8e9db3;
+        min-height: 44px;
+        border-radius: 10px;
+        padding: 0 32px 0 12px;
+        background: white;
+        min-width: 230px;
+        max-width: 100%;
+        font-weight: 650;
+      }
+      .picker {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .player-name {
+        font-size: 30px;
+        letter-spacing: -0.04em;
+      }
+      .profile {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 36px;
+      }
+      .profile aside {
+        border-left: 1px solid var(--line);
+        padding-left: 35px;
+      }
+      .score {
+        font-weight: 800;
+        font-size: 28px;
+        letter-spacing: -1px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 9px;
+        border-radius: 6px;
+        font-weight: 750;
+        font-size: 12px;
+        background: #fff0cf;
+        color: #7e4700;
+        margin: 13px 0 3px;
+      }
+      .badge.enough {
+        background: #e2f7ef;
+        color: #095a45;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        border-block: 1px solid var(--line);
+        padding: 18px 0;
+        margin: 18px 0 15px;
+      }
+      .kpis div {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      .kpis span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .kpis b {
+        font-size: clamp(22px, 2.4vw, 28px);
+        letter-spacing: -0.06em;
+      }
+      .load {
+        margin: 15px 0 5px;
+        font-size: 14px;
+      }
+      .bar {
+        display: block;
+        background: #ebeff5;
+        width: 100%;
+        height: 11px;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        background: #789de4;
+        height: 100%;
+        border-radius: 4px;
+      }
+      .bar i.dark {
+        background: #1352cb;
+      }
+      #cover-details {
+        margin-top: 18px;
+      }
+      #covers {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+      }
+      #covers li {
+        display: flex;
+        justify-content: space-between;
+        padding: 7px 0;
+        border-top: 1px solid var(--line);
+        gap: 10px;
+        font-size: 14px;
+      }
+      #covers li b {
+        white-space: nowrap;
+      }
+      .selectable {
+        background: white;
+        color: var(--accent);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-size: 13px;
+        font-weight: 650;
+        margin-top: 14px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: right;
+        white-space: nowrap;
+        font-size: 15px;
+      }
+      th,
+      td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      thead th {
+        font-size: 13px;
+        color: var(--muted);
+        background: var(--page);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      tr:last-child td,
+      tr:last-child th {
+        border: none;
+      }
+      td:last-child,
+      th:last-child {
+        padding-right: 15px;
+      }
+      tbody tr:hover {
+        background: #f3f7ff;
+      }
+      tr.feature {
+        background: #ebf3ff;
+      }
+      td .bar {
+        min-width: 80px;
+      }
+      .after {
+        margin-top: 15px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        padding: 14px 0;
+      }
+      summary {
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      details p {
+        font-size: 15px;
+        line-height: 1.6;
+        margin-top: 12px;
+        color: var(--muted);
+      }
+      footer {
+        padding: 24px 0 42px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      footer a {
+        display: inline-block;
+        margin-right: 12px;
+      }
+      footer p {
+        margin-top: 10px;
+      }
+      @media (max-width: 860px) {
+        .wrap {
+          width: calc(100% - 36px);
+        }
+        .panel {
+          padding: 21px;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        .counts {
+          display: flex;
+          border: 0;
+          padding: 0;
+          gap: 36px;
+        }
+        .profile {
+          gap: 24px;
+        }
+        .profile aside {
+          padding-left: 24px;
+        }
+        .range-label span {
+          display: none;
+        }
+        .chart-head,
+        .result {
+          grid-template-columns: 27% 14% 14% minmax(95px, 1fr) 10%;
+        }
+        .chart-head .range-label {
+          display: block;
+          text-align: center;
+        }
+        .value {
+          font-size: 16px;
+        }
+      }
+      @media (max-width: 700px) {
+        header {
+          padding-bottom: 27px;
+        }
+        nav {
+          padding: 14px 0;
+        }
+        nav div {
+          gap: 15px;
+        }
+        nav a {
+          font-size: 13px;
+        }
+        .hero {
+          padding-top: 27px;
+        }
+        .counts b {
+          font-size: 29px;
+        }
+        .lead {
+          font-size: 17px;
+        }
+        .counts {
+          gap: 24px;
+        }
+        .counts div {
+          font-size: 13px;
+        }
+        .section-head {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        select,
+        .picker {
+          width: 100%;
+        }
+        .kpis {
+          gap: 6px;
+        }
+        .profile,
+        .twocol,
+        .insight {
+          grid-template-columns: 1fr;
+        }
+        .profile aside {
+          border: none;
+          border-top: 1px solid var(--line);
+          padding: 20px 0 0;
+        }
+        .twocol {
+          gap: 18px;
+        }
+        .insight {
+          gap: 8px;
+          padding: 18px;
+        }
+        section {
+          margin-top: 28px;
+        }
+        .panel {
+          padding: 18px;
+          margin-top: 15px;
+          border-radius: 15px;
+        }
+        .chart-head,
+        .result {
+          grid-template-columns: minmax(90px, 1fr) 17% 17% 19%;
+          gap: 4px;
+        }
+        .chart-head {
+          font-size: 12px;
+          padding: 0 6px 7px;
+        }
+        .chart-head .range-label {
+          display: none;
+        }
+        button.result {
+          padding: 11px 6px 11px 9px;
+          font-size: 14px;
+        }
+        .value {
+          font-size: 15px;
+        }
+        .label .meta {
+          font-size: 12px;
+        }
+        .interval {
+          grid-area: 2/1/3/5;
+          height: 17px;
+          margin: 4px 5px 0;
+        }
+        .interval em {
+          top: 3px;
+          width: 11px;
+          height: 11px;
+        }
+        .interval i {
+          top: 6px;
+        }
+        .player-name {
+          font-size: 23px;
+        }
+        .score {
+          font-size: 22px;
+        }
+        .kpis span {
+          font-size: 12px;
+        }
+        .kpis b {
+          font-size: 23px;
+        }
+        .panel:has(table) {
+          padding: 16px 13px;
+        }
+        table {
+          font-size: 14px;
+        }
+        th,
+        td {
+          padding: 9px 8px;
+        }
+        .wide {
+          display: none;
+        }
+        th,
+        td,
+        td:last-child,
+        th:last-child {
+          white-space: normal;
+          padding: 8px 4px;
+          font-size: 13px;
+          line-height: 1.35;
+        }
+        table {
+          table-layout: fixed;
+        }
+        #archive table th:nth-child(2) {
+          width: 23%;
+        }
+        #archive table th:last-child {
+          width: 34%;
+        }
+        #archive table th:first-child {
+          width: 17%;
+        }
+        #wilson table th:first-child {
+          width: 22%;
+        }
+        #wilson table th:last-child {
+          width: 31%;
+        }
+        .wrap {
+          width: calc(100% - 24px);
+        }
+      }
+      @media (max-width: 375px) {
+        .panel {
+          padding: 12px;
+        }
+        .chart-head,
+        .result {
+          grid-template-columns: minmax(84px, 1fr) 16% 16% 20%;
+        }
+        .value {
+          font-size: 14px;
+        }
+        .label {
+          font-size: 13px;
+        }
+        th,
+        td,
+        td:last-child,
+        th:last-child {
+          font-size: 12px;
+          padding: 8px 2px;
+        }
+        .kpis b {
+          font-size: 20px;
+        }
+        .kpis span {
+          font-size: 11px;
+        }
+      }
+      @media print {
+        body {
+          font-size: 11pt;
+          background: white;
+        }
+        .wrap {
+          width: 100%;
+        }
+        nav div,
+        .picker,
+        .selectable {
+          display: none;
+        }
+        section,
+        .panel,
+        .profile,
+        .insight {
+          break-inside: avoid;
+        }
+        header,
+        .panel {
+          print-color-adjust: exact;
+        }
+        section {
+          margin-top: 18px;
+        }
+        .panel {
+          padding: 14px;
+        }
+        h1 {
+          font-size: 38px;
+        }
+        h2 {
+          font-size: 26px;
+        }
+        .hero {
+          gap: 16px;
+          padding-top: 14px;
+        }
+        header {
+          padding-bottom: 16px;
+        }
+        .wide {
+          display: table-cell;
+        }
+        footer {
+          padding: 8px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <nav aria-label="Study">
+          <a class="brand" href="https://www.centrepass.io/"
+            ><svg
+              viewBox="0 0 32 32"
+              width="29"
+              height="29"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              aria-hidden="true"
+            >
+              <circle cx="16" cy="16" r="14" />
+              <path d="M4 22Q10 11 25 8M9 28Q18 15 30 15M10 4Q15 9 16 11M19 3L23 9M13 23Q23 21 27 24" /></svg
+            >CentrePass</a
+          >
+          <div>
+            <a href="#results">Tests</a><a href="#player">Players</a><a href="#archive">Seasons</a
+            ><a href="#method">Method</a>
+          </div>
+        </nav>
+        <div class="hero">
+          <div>
+            <span class="tag">CentrePass Impact · Research edition</span>
+            <h1>Who covers<br />the minutes?</h1>
+            <p class="lead">
+              When one regular sat out, accounting for her replacement reduced forecast error by only
+              <span id="single-effect"></span> points per match. That’s too little evidence to rank players by
+              team impact.
+            </p>
+          </div>
+          <div class="counts">
+            <div><b id="verified"></b>verified matches</div>
+            <div><b id="years"></b>Super Netball seasons</div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="results">
+        <span class="overline">01 &nbsp; / &nbsp; 2023–2026</span>
+        <h2>Does knowing the replacement help?</h2>
+        <p class="intro">
+          We predicted each scoring margin from the clubs and home court, then tested how much knowing which
+          regulars missed the game helped. The numbers show average error in points. Lower is better.
+        </p>
+        <div class="panel">
+          <div class="chart-head" aria-hidden="true">
+            <span>Missing regulars</span><span>Clubs</span><span>Model</span
+            ><span class="range-label"><span>Better</span>95% range<span>Worse</span></span
+            ><span>Change</span>
+          </div>
+          <div id="tests" aria-label="Explore forecast errors"></div>
+          <div class="insight" aria-live="polite">
+            <strong id="takeaway"></strong>
+            <p id="detail"></p>
+          </div>
+          <p class="note">
+            Select a row to inspect it. Dots show the change in error. Bars cover the middle 95% of 10,000
+            resamples of whole rounds. A range crossing the zero line includes both improvement and worsening.
+            We calculated changes before rounding.
+          </p>
+        </div>
+        <div class="twocol">
+          <div>
+            <h3>The first test</h3>
+            <p id="original"></p>
+          </div>
+          <div>
+            <h3>What changed</h3>
+            <p id="followup"></p>
+          </div>
+        </div>
+      </section>
+      <section id="player">
+        <div class="section-head">
+          <div>
+            <span class="overline">02 &nbsp; / &nbsp; Player evidence</span>
+            <h2>How much did we actually see?</h2>
+          </div>
+          <label class="picker">2026 player<select id="choose"></select></label>
+        </div>
+        <div class="panel profile" aria-live="polite">
+          <div>
+            <div class="row">
+              <h3 class="player-name" id="name"></h3>
+              <span id="score" class="score"></span>
+            </div>
+            <div class="row meta"><span id="club"></span><span>Performance</span></div>
+            <div class="kpis">
+              <div><span>On court</span><b id="on"></b></div>
+              <div><span>Off court</span><b id="off"></b></div>
+              <div><span>Off within five</span><b id="close"></b></div>
+            </div>
+            <p class="note" id="sample"></p>
+            <div class="badge" id="support"></div>
+            <p class="note" id="checks"></p>
+            <button type="button" id="compare" class="selectable"></button>
+          </div>
+          <aside>
+            <h3>Who could step in?</h3>
+            <p class="note">
+              Share of regulation minutes covered by alternatives seen in the club’s verified games this
+              season.
+            </p>
+            <div id="policies"></div>
+            <p class="note" id="cover-details"></p>
+            <ul id="covers"></ul>
+          </aside>
+        </div>
+        <p class="intro" id="support-note"></p>
+      </section>
+      <section id="wilson">
+        <span class="overline">03 &nbsp; / &nbsp; Adelaide Thunderbirds</span>
+        <h2>Wilson rarely sat in a close game</h2>
+        <p class="intro" id="wilson-story"></p>
+        <div class="panel">
+          <div class="scroll" tabindex="0" role="region" aria-label="Latanya Wilson by season">
+            <table>
+              <thead>
+                <tr>
+                  <th>Season</th>
+                  <th class="wide">Primary bib</th>
+                  <th class="wide">Club games</th>
+                  <th>On court</th>
+                  <th>Off court</th>
+                  <th>Off within five</th>
+                  <th class="wide">Close share of time off</th>
+                </tr>
+              </thead>
+              <tbody id="rests"></tbody>
+            </table>
+          </div>
+          <p class="note after" id="w-note"></p>
+        </div>
+      </section>
+      <section id="archive">
+        <span class="overline">04 &nbsp; / &nbsp; Match archive</span>
+        <h2>Ten seasons, two rule eras</h2>
+        <p class="intro">
+          Rolling substitutions and the Super Shot arrived in 2020. We tested the earlier years separately. A
+          verified match must reconcile the score, shooters, positions and minutes.
+        </p>
+        <div class="panel">
+          <div class="scroll" tabindex="0" role="region" aria-label="Season coverage">
+            <table>
+              <thead>
+                <tr>
+                  <th>Season</th>
+                  <th>Verified</th>
+                  <th class="wide">Regular</th>
+                  <th class="wide">Finals</th>
+                  <th>Excluded</th>
+                  <th class="wide">Lineup spells</th>
+                  <th>Role in study</th>
+                </tr>
+              </thead>
+              <tbody id="years-table"></tbody>
+            </table>
+          </div>
+          <p class="note after" id="failures"></p>
+        </div>
+      </section>
+      <section id="method">
+        <span class="overline">05 &nbsp; / &nbsp; Review</span>
+        <h2>How the estimate works</h2>
+        <div class="panel bodycopy">
+          <details open>
+            <summary>What does a replacement mean here?</summary>
+            <p>
+              A regular appeared at least three times and played at least half the club’s verified regulation
+              time before the round. We ask what would change if that player’s minutes went to teammates.
+              Playing zero regulation minutes identifies a missed game afterwards. A coach’s choice, an injury
+              and an unavailable player can look alike in the data.
+            </p>
+            <p>
+              For each prior seven, keep the other players. First look for the same positions, then allow
+              position changes that the club has actually used. Split the minutes according to the time each
+              alternative played. In the workload model, no replacement exceeds their largest previous share
+              of a regulation match. Minutes without support keep the club forecast unchanged. They remain
+              unknown.
+            </p>
+          </details>
+          <details>
+            <summary>From court time to a change in margin</summary>
+            <p id="formula"></p>
+            <p>
+              Subtract the estimated loss for missing home players and add the loss for missing away players.
+              Score the result once per match. A positive estimated loss means the proposed replacement is
+              associated with a smaller margin. The calculation cannot establish causation.
+            </p>
+          </details>
+          <details>
+            <summary>What could mislead us?</summary>
+            <p id="limitations"></p>
+            <p>
+              Matches involving the same players recur. Results share training games. The resampling ranges
+              describe the sample and leave out uncertainty from choosing among formulas. Round four and
+              finals provided a separate, small check. The club-only model has no access to betting prices,
+              player availability reports or future results.
+            </p>
+          </details>
+          <details>
+            <summary>Why keep Performance and Impact separate?</summary>
+            <p>
+              CentrePass Performance measures recorded individual actions relative to position, with short
+              appearances pulled towards 50. The rename left every score unchanged. Team Impact asks what the
+              club could lose with a specific alternative. The tests below the team level remain too uncertain
+              to publish an Impact ranking, wins added or ladder changes.
+            </p>
+            <p id="switches"></p>
+            <p id="supported-test"></p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="https://www.centrepass.io/competitions/suncorp-super-netball/2026/rankings?stat=performance"
+        >Live Performance rankings</a
+      >
+      <a href="https://mc.championdata.com/data/competitions.json">Champion Data catalogue</a>
+      <a href="https://act.netball.com.au/news/suncorp-super-netball-rule-changes">Rolling substitutions</a>
+      <a href="https://vic.netball.com.au/news/deep-dive-progression-suncorp-super-shot">Super Shot rules</a>
+      <p>
+        CentrePass research · December 2026 · Reads the included data offline. This analysis makes no changes
+        to the public rankings.
+      </p>
+    </footer>
+    <script type="application/json" id="study">
+      <!--STUDY-->
+    </script>
+    <script>
+      'use strict';
+      const el = (id) => document.getElementById(id);
+      const set = (id, text) => {
+        el(id).textContent = text;
+      };
+      const make = (name, text, cls) => {
+        const node = document.createElement(name);
+        if (text != null) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      const n = (x) => Number(x).toFixed(2).replace('-', '−');
+      const signed = (x) => (x > 0 ? '+' : '') + n(x);
+      const pct = (x) => (x > 0 && x < 0.005 ? '<1' : x > 0.995 && x < 1 ? '99+' : Math.round(100 * x)) + '%';
+      const time = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      const total = (rows, key) => rows.reduce((s, d) => s + d[key], 0);
+      const { summary: S, people } = JSON.parse(el('study').textContent);
+      const { exploratory: X, initial: I, audit: A } = S;
+      const selected = X.fixed.combined.find((d) => d.model === 'cap');
+      set('verified', total(A, 'verified') + ' / ' + total(A, 'games'));
+      set('years', A.length);
+      set('single-effect', n(Math.abs(X.oneMissing.delta)));
+      const data = [
+        [
+          'One regular',
+          X.oneMissing,
+          'This is the closest test of an individual player’s value. The range includes zero, so the model could be better or worse than using the clubs alone.',
+        ],
+        [
+          'Two or more',
+          X.manyMissing,
+          'The biggest improvement comes when several players miss the same game. It is hard to separate the contribution of any one of them.',
+        ],
+        [
+          'All absences',
+          selected,
+          'Combining those groups hides how little improvement there was with a single regular out. Every match counts once.',
+        ],
+        [
+          'Extra check',
+          X.reserve,
+          'We set aside round four and finals. In this small group the club forecast did better. All the eligible games were single absences.',
+        ],
+      ];
+      function drawTests() {
+        const pos = (x) => Math.max(0, Math.min(100, 60 + (x * 100) / 3));
+        for (const [i, [label, d, description]] of data.entries()) {
+          const row = make('button', null, 'result'),
+            title = make('span', null, 'label'),
+            range = make('span', null, 'interval ' + (d.delta < 0 ? 'up' : 'down'));
+          row.type = 'button';
+          row.setAttribute('aria-pressed', 'false');
+          title.append(make('b', label), make('span', d.games + ' games', 'meta'));
+          for (const t of [title, make('span', n(d.baseline), 'value'), make('span', n(d.mae), 'value')])
+            row.append(t);
+          const line = make('i'),
+            dot = make('em');
+          const [lo, hi] = d.range;
+          line.style.left = pos(lo) + '%';
+          line.style.width = pos(hi) - pos(lo) + '%';
+          dot.style.left = pos(d.delta) + '%';
+          range.append(line, dot);
+          row.append(range, make('span', signed(d.delta), 'value change ' + (d.delta < 0 ? 'up' : 'down')));
+          row.setAttribute(
+            'aria-label',
+            label +
+              ', ' +
+              d.games +
+              ' games. Club error ' +
+              n(d.baseline) +
+              ', model error ' +
+              n(d.mae) +
+              ', change ' +
+              signed(d.delta) +
+              ' points.',
+          );
+          row.addEventListener('click', () => {
+            for (const other of el('tests').children)
+              other.setAttribute('aria-pressed', String(other === row));
+            set('takeaway', n(Math.abs(d.delta)) + ' points ' + (d.delta <= 0 ? 'better' : 'worse'));
+            set(
+              'detail',
+              description + ' The 95% range runs from ' + signed(lo) + ' to ' + signed(hi) + ' points.',
+            );
+          });
+          el('tests').append(row);
+          if (i === 0) row.click();
+        }
+      }
+      drawTests();
+      const first = I.trials.find((r) => r.stage === 'test').main;
+      set(
+        'original',
+        'We learned the link between the starting seven and the final margin in 2020–2022. In ' +
+          first.games +
+          ' games with a missing regular in 2023–2024, average error went from ' +
+          n(first.baseline) +
+          ' to ' +
+          n(first.mae) +
+          ' points. That missed our target of a 0.25-point improvement.',
+      );
+      set(
+        'followup',
+        'The chart shows an exploratory version fitted to actual absences in 2020–2022. It allows position switches and caps each backup’s workload. We had already examined later seasons, so it needs a fresh test.',
+      );
+      const teams = {
+        801: 'Thunderbirds',
+        804: 'Vixens',
+        806: 'Swifts',
+        807: 'Firebirds',
+        810: 'Fever',
+        8117: 'Lightning',
+        8118: 'GIANTS',
+        9698: 'Mavericks',
+      };
+      const players = people
+        .filter((p) => p.year === 2026)
+        .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+      const wilson = 1019205;
+      const supported = players.find((p) => p.regular && p.direct);
+      for (const p of players) el('choose').add(new Option(p.name + ' · ' + p.position, p.id));
+      function bar(value, dark) {
+        const track = make('span', null, 'bar'),
+          fill = make('i', null, dark ? 'dark' : '');
+        fill.style.width = value * 100 + '%';
+        track.append(fill);
+        track.setAttribute('aria-hidden', 'true');
+        return track;
+      }
+      function player(id) {
+        const p = players.find((q) => q.id === id);
+        el('choose').value = String(id);
+        set('name', p.name);
+        set('club', teams[p.club] + ' · ' + p.position);
+        set('score', p.performance == null ? '—' : n(p.performance));
+        set('on', time(p.on));
+        set('off', time(p.off));
+        set('close', time(p.closeOff));
+        set(
+          'sample',
+          'We verified ' +
+            p.games +
+            ' of ' +
+            p.scheduled +
+            ' club games. ' +
+            p.name +
+            ' played in ' +
+            p.played +
+            ' of them. Times show minutes and seconds. Close play means the margin was five points or less.',
+        );
+        const passes = p.direct && p.regular;
+        set(
+          'support',
+          !p.regular
+            ? 'Outside the regular group'
+            : passes
+              ? 'Meets the overlap checks'
+              : 'Limited comparison time',
+        );
+        el('support').classList.toggle('enough', passes);
+        set(
+          'checks',
+          'Comparable replacements played ' +
+            time(p.eligibleClose) +
+            ' in close play over ' +
+            p.eligibleGames +
+            ' ' +
+            (p.eligibleGames === 1 ? 'game' : 'games') +
+            '. ' +
+            (!p.regular
+              ? 'The study requires at least three appearances and half of the club’s verified regulation time.'
+              : passes
+                ? 'The formula still needs validation across the league.'
+                : 'An individual estimate would be too uncertain.'),
+        );
+        el('policies').replaceChildren();
+        for (const [label, value, dark] of [
+          ['Same six, same positions', p.exact, false],
+          ['Allow position switches', p.flexible, false],
+          ['Also limit backup minutes', p.capped, true],
+        ]) {
+          const line = make('div', null, 'load');
+          line.append(make('span', label), make('b', pct(value)));
+          el('policies').append(line, bar(value, dark));
+        }
+        const normal = (60 * p.regulation) / p.clubRegulation;
+        const covered = p.options.reduce((sum, o) => sum + o.minutes, 0);
+        set(
+          'cover-details',
+          'In a typical 60-minute game, the workload model can account for ' +
+            covered.toFixed(1) +
+            ' of ' +
+            normal.toFixed(1) +
+            ' minutes. The figures below are possible extra minutes for teammates.',
+        );
+        el('covers').replaceChildren();
+        for (const option of p.options.slice(0, 5)) {
+          const r = make('li');
+          r.append(
+            make('span', option.name),
+            make('b', (option.minutes < 0.05 ? '<0.1' : option.minutes.toFixed(1)) + ' min'),
+          );
+          el('covers').append(r);
+        }
+        if (p.options.length > 5)
+          el('covers').append(make('li', 'Plus ' + (p.options.length - 5) + ' further alternatives'));
+        if (!p.options.length)
+          el('covers').append(make('li', 'No compatible cover within the workload limit.'));
+        const other = id === wilson ? supported : players.find((q) => q.id === wilson);
+        set('compare', 'View ' + other.name);
+        el('compare').onclick = () => player(other.id);
+      }
+      el('choose').onchange = (e) => player(Number(e.currentTarget.value));
+      player(wilson);
+      set(
+        'support-note',
+        'Only ' +
+          S.supported +
+          ' of ' +
+          S.regulars +
+          ' regulars meet all three study thresholds. We require coverage for 70% of the player’s minutes and at least 60 minutes of comparable cover in close games across three or more matches. These are provisional safeguards.',
+      );
+      function table(id, values, featured = false) {
+        const r = make('tr', null, featured ? 'feature' : '');
+        for (const [i, item] of values.entries()) {
+          const [value, wide] = Array.isArray(item) ? item : [item, false];
+          const cell = make(i ? 'td' : 'th', null, wide ? 'wide' : '');
+          if (i === 0) cell.scope = 'row';
+          if (value instanceof HTMLElement) cell.append(value);
+          else cell.textContent = value;
+          r.append(cell);
+        }
+        el(id).append(r);
+      }
+      const w = people.filter((x) => x.id === wilson),
+        recent = w.filter((x) => x.year >= 2023),
+        last = w.at(-1);
+      set(
+        'wilson-story',
+        'From 2023 to 2026, Latanya Wilson spent ' +
+          time(total(recent, 'off')) +
+          ' off court in ' +
+          total(recent, 'games') +
+          ' verified Adelaide games. Only ' +
+          time(total(recent, 'closeOff')) +
+          ' came with the teams within five points. The earlier seasons provide more evidence, but her workload and positions changed.',
+      );
+      for (const r of w)
+        table(
+          'rests',
+          [
+            r.year,
+            [r.position, true],
+            [r.games + ' / ' + r.scheduled, true],
+            time(r.on),
+            time(r.off),
+            time(r.closeOff),
+            [bar(r.off ? r.closeOff / r.off : 0, true), true],
+          ],
+          r.year === 2026,
+        );
+      set(
+        'w-note',
+        'Times use minutes and seconds, including extra time. In 2026 Adelaide led by at least 16 points for ' +
+          time(last.wellAhead) +
+          ' of Wilson’s ' +
+          time(last.off) +
+          ' off court. The one excluded match lists 60 official minutes for Wilson, but its shooter record disagrees with the lineup. Her ' +
+          n(last.performance) +
+          ' Performance score remains first in the competition.',
+      );
+      for (const a of A) {
+        const phase =
+          a.year < 2020
+            ? 'Early rules'
+            : a.year <= 2022
+              ? 'Development'
+              : a.year <= 2024
+                ? 'Test'
+                : 'Recheck';
+        table('years-table', [
+          a.year,
+          a.verified + ' / ' + a.games,
+          [a.regular, true],
+          [a.finals, true],
+          a.games - a.verified,
+          [a.shifts, true],
+          phase,
+        ]);
+      }
+      set(
+        'failures',
+        'We excluded ' +
+          total(A, 'minutes') +
+          ' games for inconsistent minutes, ' +
+          total(A, 'shooter') +
+          ' for a shooter mismatch, ' +
+          total(A, 'lineup') +
+          ' for lineup problems and ' +
+          total(A, 'other') +
+          ' for too few periods. The 2017 feed has zeroes for every player’s Net Points, so it contributes only to checks that do not use that measure.',
+      );
+      set(
+        'formula',
+        'We compare each player’s regulation Net Points with the league rate for their mix of positions. We divide the difference by hours played plus four to temper short samples. For each supported slot, we subtract the replacement’s rate and weight the gap by the share of a typical game covered. The exploratory workload model multiplies this sum by ' +
+          selected.scale.toFixed(3) +
+          ', fitted to ' +
+          X.fixed.development[0].games +
+          ' games in 2020–2022.',
+      );
+      set(
+        'limitations',
+        'The backup list shows past lineup choices. We cannot confirm who was available at the time. Players on strong clubs can record better statistics because of teammates. We keep club strength fixed in each comparison and separately test scoring changes within matches. Even that leaves coaching choices, injuries and game state partly unresolved.',
+      );
+      const sub = S.substitutions.usable;
+      set(
+        'supported-test',
+        'In ' +
+          X.oneSupported.games +
+          ' of the ' +
+          X.oneMissing.games +
+          ' single absences, the player already met the overlap thresholds before the game. The average error changed by ' +
+          signed(X.oneSupported.delta) +
+          ' points. The 95% range of ' +
+          signed(X.oneSupported.range[0]) +
+          ' to ' +
+          signed(X.oneSupported.range[1]) +
+          ' still includes zero.',
+      );
+      set(
+        'switches',
+        'In a separate check we compared two minutes before and after a single change, keeping the other 13 players in place and staying within one scoring window. Of ' +
+          sub.total +
+          ' usable switches, ' +
+          sub.changed +
+          ' had a clear direction in both measures. The player with the higher prior position-adjusted Net Points rate had the better two-minute margin ' +
+          sub.consistent +
+          ' times. Coaches choose when to substitute, so these windows cannot establish a player’s effect on their own.',
+      );
+    </script>
+  </body>
+</html>

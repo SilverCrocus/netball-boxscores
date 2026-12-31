@@ -3,6 +3,12 @@
 This runbook covers the read-only production browser monitor for the CentrePass
 Live, Standings, Rankings, and Records navigation paths.
 
+The monitor reads the runtime and release from the health checks. With
+Cloudflare's React application, a pointer or keyboard transition should
+issue zero React Server Component (RSC) requests. The older Next.js service
+uses intent prefetching and retains its separate RSC checks. The same
+navigation and browser error budgets apply to both.
+
 ## Safety and scope
 
 The monitor:
@@ -30,9 +36,12 @@ The primary matrix uses one excluded warmup and 20 measured samples:
 
 | Profile | Interaction | Transitions |
 | --- | --- | --- |
-| Desktop 1440x900 | real pointer hover; every sample emits and settles intent traffic; the group completes and sizes at least one target response; click | Records → Rankings → canonical Standings → Live → Records |
-| Desktop 1440x900 | keyboard focus; every sample emits and settles intent traffic; the group completes and sizes at least one target response; Enter | Records → Rankings and Live → Records |
+| Desktop 1440x900 | Pointer hover and click | Records → Rankings → canonical Standings → Live → Records |
+| Desktop 1440x900 | Keyboard focus and Enter | Records → Rankings and Live → Records |
 | Mobile 390x844 | touch tap | Records → Rankings → canonical Standings → Live → Records |
+
+Only Next.js needs each pointer and keyboard sample to issue and settle
+intent traffic, with at least one completed and measured response per group.
 
 The monitor discovers the canonical published Standings URL from the visible
 Rankings navigation. `/live` may remain on the Live hub or redirect to a public
@@ -109,11 +118,13 @@ Install the pinned Chromium runtime once:
 npx playwright install chromium
 ```
 
-Run a short diagnostic sample against the current production release:
+Check out the intended release commit and run a short diagnostic sample.
+The deployed SHA can differ from the current main branch after a direct
+Worker upload. Pass the intended SHA explicitly on manual runs.
 
 ```sh
 npm run monitor:navigation -- \
-  --expected-release "$(git ls-remote origin refs/heads/main | cut -f1)" \
+  --expected-release "$(git rev-parse HEAD)" \
   --samples 1 \
   --output /tmp/centrepass-navigation-performance
 ```

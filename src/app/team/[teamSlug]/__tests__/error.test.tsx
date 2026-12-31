@@ -5,13 +5,13 @@ import TeamPageError from '../error';
 describe('TeamPageError', () => {
   it('avoids a nested main landmark and re-fetches the failed route on retry', () => {
     const reset = vi.fn();
-    const unstableRetry = vi.fn();
+    const retry = vi.fn();
 
     render(
       <TeamPageError
         error={new Error('database unavailable')}
         reset={reset}
-        unstable_retry={unstableRetry}
+        retry={retry}
       />,
     );
 
@@ -25,7 +25,7 @@ describe('TeamPageError', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(unstableRetry).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
     expect(reset).not.toHaveBeenCalled();
   });
 });

@@ -62,7 +62,7 @@ export function parseStatQuestion(input: string, context: ParserContext): ParseR
   if ((/\bbest\b/.test(question) || /\baverage\b/.test(question)) && metricMatches.length === 0) {
     return clarification('METRIC_MISSING', 'Which statistic should I use?', [
       { id: 'goals', label: 'Goals' }, { id: 'goal_assists', label: 'Goal assists' },
-      { id: 'intercepts', label: 'Intercepts' }, { id: 'centrepass_impact', label: 'CentrePass Impact' },
+      { id: 'intercepts', label: 'Intercepts' }, { id: 'centrepass_impact', label: 'CentrePass Performance' },
     ]);
   }
   if (metricMatches.length === 0 && intent !== 'COMPARISON') {

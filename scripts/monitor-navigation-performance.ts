@@ -464,12 +464,18 @@ async function verifyProductionPrerequisites(
   health: ProductionEndpointEvidence;
   readiness: ProductionEndpointEvidence;
   observedRelease: string;
+  runtime: 'cloudflare' | 'next';
 }> {
   const healthResult = await fetchJson(configuration.baseUrl, '/api/health');
   const readinessResult = await fetchJson(configuration.baseUrl, '/api/readiness');
   const healthBody = objectValue(healthResult.body);
   const readinessBody = objectValue(readinessResult.body);
   const release = objectValue(healthBody.release);
+  const runtime = healthBody.runtime === 'cloudflare' ? 'cloudflare' : 'next';
+  if (runtime === 'cloudflare' && (
+    readinessBody.runtime !== runtime
+    || objectValue(readinessBody.release).commit !== release.commit
+  )) throw new Error('Production runtime or release changed during prerequisites');
   const observedRelease = typeof release.commit === 'string'
     ? release.commit
     : '';
@@ -500,6 +506,7 @@ async function verifyProductionPrerequisites(
   }
 
   return {
+    runtime,
     health: healthResult.evidence,
     readiness: readinessResult.evidence,
     observedRelease,
@@ -584,6 +591,10 @@ async function findVisibleNavigationLink(
 ) {
   const startedAt = nodePerformance.now();
   while (nodePerformance.now() - startedAt < PAGE_TIMEOUT_MS) {
+    // A result table can add many anchors between the initial lookup and
+    // a click. A locator by href survives this change in document order.
+    const direct = page.locator(`a[href="/${destination}"]:visible`).first();
+    if (await direct.count()) return direct;
     const links = page.locator('a:visible');
     const count = await links.count();
     for (let index = 0; index < count; index += 1) {
@@ -595,7 +606,7 @@ async function findVisibleNavigationLink(
         resolved.origin === baseUrl.origin
         && isLogicalDestination(resolved.pathname, destination)
       ) {
-        return link;
+        return page.locator('a[href=' + JSON.stringify(href) + ']:visible').first();
       }
     }
     await page.waitForTimeout(100);
@@ -1168,7 +1179,7 @@ async function main(): Promise<void> {
   try {
     configuration = readConfiguration();
     const prerequisites = await verifyProductionPrerequisites(configuration);
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, channel: process.env.CP_BROWSER_CHANNEL });
     const canonicalStandingsPath = await discoverCanonicalStandingsPath(
       browser,
       configuration.baseUrl,
@@ -1216,6 +1227,7 @@ async function main(): Promise<void> {
     );
     const summaries = summarizeNavigationSamples(samples);
     const gates = evaluateNavigationPerformance({
+      runtime: prerequisites.runtime,
       summaries,
       configuredSamples: configuration.samples,
       idlePrefetch,
@@ -1226,6 +1238,7 @@ async function main(): Promise<void> {
     const passed = gates.every((gate) => gate.status !== 'fail');
     const report: NavigationPerformanceReport = {
       schema: NAVIGATION_PERFORMANCE_SCHEMA,
+      runtime: prerequisites.runtime,
       startedAt,
       completedAt: new Date().toISOString(),
       baseUrl: configuration.baseUrl.origin,

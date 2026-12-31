@@ -10,6 +10,10 @@ describe('formatMatchStage', () => {
     expect(formatMatchStage(2, 'SEMI', 'Pool A — 25 July', 'Pool Stage')).toBe('Pool A — 25 July');
   });
 
+  it('uses the finals code when the provider supplied a generic round label', () => {
+    expect(formatMatchStage(3, 'GRAND', 'Round 3')).toBe('Grand Final');
+  });
+
   it('falls back to the stage name when a tournament has no round label', () => {
     expect(formatMatchStage(null, null, null, 'Medal Matches')).toBe('Medal Matches');
   });

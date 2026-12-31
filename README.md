@@ -1,147 +1,56 @@
 # CentrePass
 
-CentrePass is a multi-competition netball results application for live scores,
-fixtures, results, standings, brackets, teams, players, rankings, records, and
-deterministic statistical questions.
+[CentrePass](https://www.centrepass.io) is a netball results and statistics site. Follow a competition, check how a match unfolded or [ask a question about the published reports](https://www.centrepass.io/explore#q=How%20many%20goals%20did%20Grace%20Nweke%20score%20in%20SSN%202026%3F).
 
-Production: [www.centrepass.io](https://www.centrepass.io)
+Cloudflare Workers serves the React application, APIs and static assets. Cloudflare also hosts DNS. Registration remains at Porkbun. Supabase PostgreSQL holds accounts and the governed sports data. The Worker reaches it through Hyperdrive. [Start with the docs](docs/README.md) or open the [Cloudflare runbook](docs/runbooks/cloudflare.md) for deployment and recovery.
 
-## Current stack
+## Start a local Worker
 
-- Next.js 16.2.11 App Router and React 19
-- Custom Express 5 server with Socket.IO 4
-- Node.js 24.14.1
-- Supabase PostgreSQL through Prisma 6.19.3
-- NextAuth 4
-- Tailwind CSS 4
-- Render Starter in Oregon
-- Vitest, Testing Library, production smoke checks, and Playwright monitoring
+Use Node.js 24 and a **new disposable PostgreSQL 17 cluster** listening only on loopback. The commands below assume an empty database named `centrepass_dev`, an owner named `postgres`, port 56409 and a local owner password you set. Change the port in both URLs together. Use URL encoding for the password. Keep all production secrets out of a development checkout.
 
-See [the architecture overview](docs/architecture.md) for the current domain,
-data flow, security boundaries, route groups, and sources of truth.
-
-## Local development
-
-Requirements:
-
-- Node.js 24
-- a disposable local PostgreSQL database
+Run once in the project root. The first step verifies the empty schema and creates the three minimal compatibility roles. The second rehearses the historical baseline and retained migrations. Provisioning installs the restricted application role and functions.
 
 ```sh
-cp .env.example .env
 npm ci
-npm run db:migrate:deploy
-npm run db:seed
+npx prisma generate
+export DATABASE_ENVIRONMENT=local
+export DATABASE_URL="postgresql://postgres:${LOCAL_POSTGRES_PASSWORD}@127.0.0.1:56409/centrepass_dev"
+export DIRECT_URL="$DATABASE_URL"
+export FRESH_MIGRATION_REHEARSAL=true
+export CP_LOCAL_DATABASE="postgresql://centrepass_edge:$(openssl rand -hex 24)@127.0.0.1:56409/centrepass_dev"
+npx tsx scripts/verify-fresh-prisma-migration-target.ts
+npx tsx scripts/rehearse-complete-prisma-migrations.ts
+npm run edge:provision -- --local --check
+npm run edge:provision -- --local --apply
+unset FRESH_MIGRATION_REHEARSAL DIRECT_URL DATABASE_URL
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Seeding is optional and
-must be used only with a disposable local database.
+Open [127.0.0.1:4174](http://127.0.0.1:4174). Retain the generated `CP_LOCAL_DATABASE` in your private local environment. For another session, export that **same** URL and run `npm run dev`. Provisioning preserves the login on repeat runs. A local cluster with trust authentication can omit this variable on the default port.
 
-Keep these safe defaults:
+An empty install can browse six editions and 130 fixtures from the checked-in reports. The two editions linked to published database records require local sports data. The production readiness probe intentionally reports degraded until it can read published matches and analytics rows. Keep background polling disabled for development. Remote AI is disabled in Vite. The rules engine works offline.
 
-```dotenv
-DATABASE_ENVIRONMENT=local
-WORKER_ENABLED=false
-ALLOW_SHARED_PRODUCTION_DB_WRITES=false
-ANALYTICS_FEATURES_ENABLED=false
-ASK_CENTREPASS_ENABLED=false
-```
-
-Never copy production or shared database credentials into a feature worktree.
-Give each worktree its own database, port, and matching `NEXTAUTH_URL`:
-
-```sh
-PORT=3101 NEXTAUTH_URL=http://localhost:3101 npm run dev
-```
-
-When a local database is temporarily unavailable, localhost can use the
-read-only hosted score API for supported public views:
-
-```dotenv
-CENTREPASS_PREVIEW_DATA_MODE=upstream
-CENTREPASS_UPSTREAM_ORIGIN=https://www.centrepass.io
-```
-
-This mode is ignored in production and is not a substitute for database-backed
-development or migration testing.
-
-## Everyday commands
+## Test and release
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the development server |
-| `npm run build` | Generate Prisma Client and build the production application |
-| `npm start` | Start the production server locally |
-| `npm run check` | Run lint, type checking, and the full test suite |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Run TypeScript without emitting files |
-| `npm test` | Run Vitest once |
-| `npm run smoke:server-startup` | Verify production server startup behavior |
-| `npm run smoke:production` | Run the governed, read-only production smoke suite |
-| `npm run monitor:navigation` | Measure public navigation in a sequential browser journey |
-| `npm run summarize:server-timing` | Summarize bounded server-timing JSONL evidence |
-| `npm run db:migrate:deploy` | Run the guarded Prisma migration deploy flow |
-| `npm run db:seed` | Seed a disposable local database |
-| `npm run db:studio` | Open Prisma Studio |
-| `npm run db:push` | Push schema only to a disposable local database |
+| `npm run check` | ESLint, TypeScript and Vitest |
+| `npm run build:cloudflare` | Build client assets and the Worker |
+| `npx cf deploy --prebuilt --dry-run` | Inspect prebuilt bindings and bundle size without publishing |
+| `npm run test:site` | Check anonymous desktop and phone journeys against local published 2026 data |
+| `npm run test:account` | Check synthetic accounts on the loopback Worker with local 2026 Super Netball data |
+| `npm run profile:d1` | Measure D1 reads for sample public facts locally |
+| `npm run results:refresh` | Rebuild the public archive on a review branch |
+| `npm run smoke:production` | Run public release probes with the [documented target and SHA](docs/runbooks/cloudflare.md) |
+| `npm run monitor:navigation` | Measure [public navigation](docs/runbooks/navigation-performance-monitoring.md) |
 
-Production smoke, import, publication, and database commands have additional
-target and evidence requirements. Follow the relevant runbook rather than
-running them from this table alone.
+No database migration runs during a Worker deployment. Use [the release instructions](docs/runbooks/cloudflare.md) for the application, [architecture](docs/architecture.md) for publication gates, and [performance](docs/performance.md) for budgets and database costs.
 
-## Live simulation
+## Code map
 
-The development-only simulator exercises the real ingestion, database, and
-Socket.IO pipeline without waiting for a live match.
-
-Use it only with a disposable database:
-
-```dotenv
-DATABASE_ENVIRONMENT=local
-SIMULATION_MODE=true
-WORKER_ENABLED=true
-ALLOW_SHARED_PRODUCTION_DB_WRITES=false
-```
-
-Start the server and open
-[http://localhost:3000/admin/sim](http://localhost:3000/admin/sim). Production
-and staging are rejected, and normal development remains write-free in the
-background because the worker is disabled by default.
-
-## Data and query boundaries
-
-- Champion Data is the primary fixture, result, and live-stat source.
-- TheSportsDB may enrich team and player media or biography fields.
-- Governed competition imports preserve source, mapping, validation, receipt,
-  checksum, and coverage evidence.
-- Missing capability data stays unavailable; it is never represented as zero.
-- `POST /api/stats/query` parses supported questions into the finite
-  `QuerySpecV1` contract. It never executes SQL generated from user text.
-
-## Documentation
-
-Start at [docs/README.md](docs/README.md):
-
-- [Architecture](docs/architecture.md)
-- [Performance status and roadmap](docs/performance.md)
-- [Production release runbook](docs/runbooks/production-release.md)
-- [Production monitoring](docs/runbooks/production-monitoring.md)
-- [Navigation performance monitoring](docs/runbooks/navigation-performance-monitoring.md)
-
-Files under `docs/history/` are point-in-time evidence, not current operating
-instructions. The code, Prisma migrations, `render.yaml`, workflows, and live
-health/readiness responses take precedence if documentation drifts.
-
-## Repository map
-
-```text
-src/app/          Next.js pages and route handlers
-src/components/   Shared application UI
-src/lib/          Data access, policy, worker, analytics, and runtime modules
-prisma/           Schema, migrations, and seed data
-scripts/          Verification, monitoring, import, and maintenance tools
-docs/             Current architecture, performance, and operational guidance
-server.ts         Express, Next.js, Socket.IO, and worker launcher
-render.yaml       Production service contract
-```
+- [src/site](src/site/) contains the responsive interface, server rendering and browser navigation.
+- [src/edge](src/edge/) contains the Worker, authorisation, match archive, live updates and question API.
+- [src/lib/sport](src/lib/sport/) resolves competitions and names, defines statistics and calculates answers. Models can classify phrasing. Only application code calculates results.
+- [scripts/edge](scripts/edge/) has provisioning, archive validation and checks. [prisma](prisma/) owns the original schema history.
+- [cloudflare.config.ts](cloudflare.config.ts) and [vite.config.mts](vite.config.mts) define the active build.
+- The earlier [Express server](server.ts), [Next.js routes](src/app/), Socket.IO and [Render settings](render.yaml) are retained for recovery. Their commands are `npm run dev:node`, `npm run build`, `npm start` and `npm run smoke:server-startup`. Their simulation and credential settings in [.env.example](.env.example) apply only to that stack.

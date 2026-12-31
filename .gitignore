@@ -61,3 +61,17 @@ next-env.d.ts
 /graphify-out/.graphify_root
 /graphify-out/.graphify_labels.json
 /graphify-out/.rebuild.lock
+
+# Cloudflare Vite build output, local resources and developer secrets
+/.cloudflare/
+/.dev.vars*
+/dist/
+/.vite/
+/graphify-out/cache/last_query_stamp
+
+# Offline Super Netball research only
+/.artifacts/ssn-history/
+/.artifacts/impact-study/
+/.artifacts/impact-evidence/
+/.artifacts/anz-rotations/
+/.artifacts/impact-grades/
