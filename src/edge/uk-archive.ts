@@ -1,4 +1,5 @@
 import results from '../../data/results/nsl-2026.json';
+import footage from '../../data/results/nsl-2026-video.json';
 import {
   byDate,
   sourceFields,
@@ -12,7 +13,13 @@ import {
   type WireLine,
 } from '../lib/sport/data';
 import { UK_SUPER_LEAGUE, uk2026 } from '../lib/sport/leagues';
-import { nslValues, type NSLCounts, type ClubSeason, type MatchDetails } from '../lib/sport/nsl';
+import {
+  nslValues,
+  type NSLCounts,
+  type ClubSeason,
+  type MatchDetails,
+  type NSLVideo,
+} from '../lib/sport/nsl';
 import { calculateStandings } from '../lib/sport/standings';
 import { registerClubs, type Club } from './super-league';
 
@@ -63,6 +70,7 @@ export type Game = {
 // Static tuples are widened by JSON imports. uk-archive.test.ts checks all
 // registrations, scores, sources and leaders against the published table.
 const participants = results.players as Participant[];
+const videos: Record<string, NSLVideo[]> = footage;
 const games = new Map(
   (results.games as unknown as Game[]).map((g) => {
     // A UK final can repeat the same pairing twice, including the home side.
@@ -193,7 +201,7 @@ export function attachUKArchive(d: Directory) {
         FINAL_SCORE: 'AVAILABLE',
         TEAM_BOX_SCORE: 'AVAILABLE',
         PLAYER_BOX_SCORE: 'PARTIAL',
-        ...(game.final ? { LINEUPS: 'PARTIAL' } : {}),
+        ...(game.players.some((p) => p[4]?.selection) ? { LINEUPS: 'PARTIAL' } : {}),
         ...(game.breaks ? { PERIOD_SCORES: game.breaks.length === 3 ? 'AVAILABLE' : 'PARTIAL' } : {}),
       },
     });
@@ -242,6 +250,7 @@ export function ukReport(d: Directory, m: Fixture): Timeline {
   return {
     lines: ukLines(m),
     nslPlayers,
+    ...(videos[game.report] ? { nslVideos: videos[game.report] } : {}),
     quarters,
     flow: null,
     events: null,

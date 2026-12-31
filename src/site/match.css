@@ -1138,3 +1138,41 @@
 .league-report .toolbar {
   margin-top: 14px;
 }
+.league-video {
+  margin-top: 14px;
+}
+.league-video + .league-video {
+  border-top: 1px solid var(--stroke);
+  padding-top: 14px;
+}
+.league-video details {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.league-video summary {
+  cursor: pointer;
+  font-weight: 720;
+}
+.league-video dl > div {
+  margin-top: 12px;
+  border-top: 1px solid var(--stroke);
+  padding-top: 12px;
+}
+.league-video dt {
+  font-weight: 680;
+}
+.league-video dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.league-video dd a {
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.league-video dd a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}

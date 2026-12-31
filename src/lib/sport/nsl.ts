@@ -28,6 +28,8 @@ export type MatchDetails = {
   playerOfMatch?: boolean;
   calculated?: CalculatedFigure[];
   twos?: number;
+  // Some broadcasts report the total without splitting misses by range.
+  attempts?: number;
   oneAttempts?: number;
   twoAttempts?: number;
   twoMisses?: number;
@@ -54,6 +56,20 @@ export type MatchPlayer = {
   details?: MatchDetails;
 };
 
+// Times are seconds into the public video, not game-clock times. A broadcast
+// from another round can establish a figure without showing that match.
+export type NSLVideo = {
+  id: string;
+  title?: string;
+  fromRound?: number;
+  note?: string;
+  sheets?: number[];
+  breaks?: number[];
+  checks?: { at: number; label: string }[];
+  figures?: { at: number; player: string; stats: Omit<MatchDetails, 'calculated' | 'selection'> }[];
+  shots?: Record<string, { singles?: number[]; twos?: number[]; twoMisses?: number[] }>;
+};
+
 export function attributedPoints(rows: Pick<MatchPlayer, 'singles' | 'details'>[]) {
   return rows.reduce((sum, r) => sum + (r.singles ?? 0) + 2 * (r.details?.twos ?? 0), 0);
 }
@@ -63,7 +79,8 @@ export function usesCalculatedValue(metric: Metric, details?: MatchDetails) {
   const fields = details?.calculated;
   if (!fields?.length) return false;
   const scores = fields.includes('singles') || fields.includes('twos');
-  const attempts = fields.includes('oneAttempts') || fields.includes('twoAttempts');
+  const attempts =
+    details?.attempts == null && (fields.includes('oneAttempts') || fields.includes('twoAttempts'));
   if (metric === 'goals' || metric === 'points') return scores;
   if (metric === 'attempts') return attempts;
   if (metric === 'misses' || metric === 'accuracy') return scores || attempts;
@@ -81,7 +98,8 @@ export function reportedValues(
   const { twos, oneAttempts, twoAttempts, feeds, receives, gains, deflections, intercepts, pickups } =
     details ?? {};
   const known = singles !== null && twos !== undefined;
-  const attempts = oneAttempts != null && twoAttempts != null ? oneAttempts + twoAttempts : null;
+  const attempts =
+    details?.attempts ?? (oneAttempts != null && twoAttempts != null ? oneAttempts + twoAttempts : null);
   const goals = known ? singles + twos : null;
   return {
     singles,

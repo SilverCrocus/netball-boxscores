@@ -163,8 +163,14 @@ export function reportedDetail(singles: number | null, stats?: MatchDetails) {
     pieces.push(
       points + (points === 1 ? ' point' : ' points') + (usesCalculatedValue('points', stats) ? '*' : ''),
     );
+    if (stats.attempts != null) {
+      const goals = singles + stats.twos;
+      pieces.push(
+        goals + '/' + stats.attempts + ' shooting' + (usesCalculatedValue('goals', stats) ? '*' : ''),
+      );
+    }
   }
-  if (stats.twoMisses !== undefined)
+  if (stats.twoMisses !== undefined && stats.twoAttempts === undefined)
     pieces.push(stats.twoMisses + ' missed Super Shot' + (stats.twoMisses === 1 ? '' : 's'));
   const details = [
     ['feeds', 'feed'],

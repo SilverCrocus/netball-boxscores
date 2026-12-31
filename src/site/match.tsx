@@ -28,7 +28,7 @@ import { sumTimes } from '../lib/sport/court';
 import { calendarLink, elapsed, periodName, runStats } from '../lib/sport/game';
 import { matchUrl, playerUrl, teamUrl } from '../lib/sport/routes';
 import { labels, show, type Metric } from '../lib/sport/metrics';
-import { attributedPoints } from '../lib/sport/nsl';
+import { attributedPoints, type MatchPlayer, type NSLVideo } from '../lib/sport/nsl';
 import {
   Athlete,
   Badge,
@@ -596,6 +596,11 @@ function TeamStats({ m, lines }: { m: Fixture; lines: Line[] }) {
 }
 
 const publisher: Record<string, string> = {
+  'sportsgazette.co.uk': 'Sports Gazette',
+  'sportin.wales': 'Sportin Wales',
+  'podscan.fm': 'Sky Sports · Off the Court',
+  'www.thundernetball.co.uk': 'AO Thunder · Pathway squads',
+  'netball.teambath.com': 'Team Bath · NXT Gen line-up',
   'netball.sport': 'World Netball',
   'londonmavericks.co.uk': 'London Mavericks',
   'centrepassmedia.com': 'Centre Pass Media',
@@ -664,6 +669,93 @@ function TeamSheets({ m, report }: { m: Fixture; report: Timeline }) {
         court.
       </p>
     </>
+  );
+}
+
+function videoTime(seconds: number) {
+  if (seconds < 3600) return elapsed(seconds);
+  return Math.floor(seconds / 3600) + ':' + elapsed(seconds % 3600).padStart(5, '0');
+}
+
+function VideoSource({ video, names }: { video: NSLVideo; names: Map<string, string> }) {
+  const url = 'https://www.youtube.com/watch?v=' + video.id;
+  const entries: [string, number[]][] = [];
+  if (video.sheets) entries.push(['Team sheets', video.sheets]);
+  if (video.breaks) entries.push(['Scores at breaks', video.breaks]);
+  for (const [slug, goals] of Object.entries(video.shots ?? {})) {
+    for (const [field, label] of [
+      ['singles', '1pt'],
+      ['twos', '2pt'],
+      ['twoMisses', 'missed 2pt'],
+    ] as const) {
+      const times = goals[field];
+      if (times?.length) entries.push([(names.get(slug) ?? slug) + ' · ' + label, times]);
+    }
+  }
+  for (const { at, player, stats } of video.figures ?? []) {
+    const label = [
+      stats.oneAttempts != null || stats.attempts != null || stats.twos != null ? 'Shooting' : '',
+      reportedDetail(null, stats),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    entries.push([(names.get(player) ?? player) + ' · ' + label, [at]]);
+  }
+  for (const { at, label } of video.checks ?? []) entries.push([label, [at]]);
+  return (
+    <div className="league-video">
+      <a className="more-link" href={url} target="_blank" rel="noreferrer">
+        {video.title ??
+          (video.fromRound
+            ? 'Sky Sports · Round ' + video.fromRound + ' commentary'
+            : 'Sky Sports · Match replay')}
+        <ArrowUpRight size={16} />
+      </a>
+      {video.note && <p className="caption">{video.note}</p>}
+      {entries.length > 0 && (
+        <details open={entries.length < 3}>
+          <summary>Video timestamps</summary>
+          <dl>
+            {entries.map(([label, times]) => (
+              <div key={label + times[0]}>
+                <dt>{label}</dt>
+                <dd>
+                  {times.map((time) => (
+                    <a
+                      key={time}
+                      href={url + '&t=' + time + 's'}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={label + ' at ' + videoTime(time)}
+                    >
+                      {videoTime(time)}
+                    </a>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function MatchVideos({ videos, rows }: { videos: NSLVideo[]; rows: MatchPlayer[] }) {
+  const { person } = useSite();
+  const names = new Map<string, string>();
+  for (const { player } of rows) {
+    const p = person(player);
+    if (p?.nsl) names.set(p.nsl.slug, p.name);
+  }
+  return (
+    <section className="card">
+      <h3>Match videos</h3>
+      {videos.map((video) => (
+        <VideoSource key={video.id} video={video} names={names} />
+      ))}
+      <p className="caption">Videos open on YouTube. Availability varies by country.</p>
+    </section>
   );
 }
 
@@ -775,6 +867,7 @@ function LeagueReport({ m, report }: { m: Fixture; report: Timeline }) {
             ranges.
           </p>
         </section>
+        {report.nslVideos && <MatchVideos videos={report.nslVideos} rows={rows} />}
         {report.sources?.length && (
           <section className="card">
             <h3>Additional reports</h3>

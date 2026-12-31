@@ -69,8 +69,9 @@ export function About() {
           publishes 2026 results, team box scores and match leaders for one-point goals and rebounds. Its{' '}
           <a href="https://www.netballsl.com/statistics/?team=all&position=all&season=2026">player totals</a>{' '}
           cover the regular season. Match pages link to league and club reports, World Netball, the Trinidad
-          Guardian, Netball Junkie and Centre Pass Media for additional figures, scores at breaks and finals
-          team sheets. Some replacements appear only in match reports.
+          Guardian, Netball Junkie and Centre Pass Media. Where we checked public broadcasts for scoring, team
+          sheets or other figures, timestamps link to the footage. Some replacements appear only in match
+          reports.
         </p>
         <p>
           An asterisk marks a figure calculated from published totals when only one answer fits. A dash means
