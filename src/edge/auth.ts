@@ -2,33 +2,17 @@ import { normalizeEmail } from '../lib/email';
 import { canSchedule } from '../lib/sport/data';
 import type { Account } from '../lib/sport/data';
 import { HttpError, json, requireMethod } from './runtime';
+import { googleRoute } from './google';
+import { handle, newSessionToken, readCookie, sessionCookie } from './session';
 import type { Sports } from './store';
 
 const encoder = new TextEncoder();
-function toHex(buffer: Uint8Array) {
-  return Array.from(buffer, (n) => n.toString(16).padStart(2, '0')).join('');
-}
-async function handle(token: string) {
-  return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(token))));
-}
-
 type Action = 'teams' | 'favorites' | 'reminders';
 const actions: Action[] = ['teams', 'favorites', 'reminders'];
 export async function accountRoute(api: Sports): Promise<Response> {
   const path = api.url.pathname;
   const method = api.request.method;
-  const secure = api.url.protocol === 'https:';
-  const cookieName = secure ? '__Host-cp_session' : 'cp_local_session';
-  const cookie = (value: string) => ({
-    'Set-Cookie':
-      cookieName +
-      '=' +
-      value +
-      '; Path=/; Max-Age=' +
-      (value ? 2592000 : 0) +
-      '; HttpOnly; SameSite=Lax' +
-      (secure ? '; Secure' : ''),
-  });
+  const cookie = (value: string) => ({ 'Set-Cookie': sessionCookie(api, value) });
   if (method !== 'GET') api.assertOrigin();
   if (path === '/api/auth/signup' || path === '/api/auth/signin') {
     requireMethod(api.request, 'POST');
@@ -53,7 +37,7 @@ export async function accountRoute(api: Sports): Promise<Response> {
       // Identical response for an address already on file.
       return json({ success: true }, 201);
     }
-    const token = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    const token = newSessionToken();
     const authenticated = await api.query<boolean>('select centrepass_web.login($1,$2,$3) as result', [
       email,
       password,
@@ -62,13 +46,9 @@ export async function accountRoute(api: Sports): Promise<Response> {
     if (!authenticated) throw new HttpError(401, 'Check your email address and password and try again.');
     return json({ success: true }, 200, cookie(token));
   }
-  const current = api.request.headers
-    .get('Cookie')
-    ?.split(';')
-    .map((item) => item.trim())
-    .find((item) => item.startsWith(cookieName + '='))
-    ?.slice(cookieName.length + 1);
+  const current = readCookie(api, 'session');
   const digest = current && /^[\da-f]{64}$/.test(current) ? await handle(current) : null;
+  if (path === '/api/auth/google' || path === '/api/auth/callback/google') return googleRoute(api, digest);
   if (path === '/api/auth/signout') {
     requireMethod(api.request, 'POST');
     if (digest) await api.query("select centrepass_web.account($1,'logout') as result", [digest]);

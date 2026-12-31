@@ -58,9 +58,11 @@ A question about a **single quarter** ranks individual Q1–Q4 lines. A question
 
 ## Security and state
 
-Hyperdrive uses verified TLS and a dedicated, non-inheriting PostgreSQL role with execute rights on seven scoped functions. [Provisioning](../scripts/edge/provision.ts) checks role ownership, refuses unexpected privileges, installs the private schema in a transaction and checks public reads. The role has no direct table grants. Owner credentials stay out of Cloudflare application code.
+Hyperdrive uses verified TLS and a dedicated, non-inheriting PostgreSQL role with execute rights on eight scoped functions. [Provisioning](../scripts/edge/provision.ts) checks role ownership, refuses unexpected privileges, installs the private schema in a transaction and checks public reads. The role has no direct table grants. Owner credentials stay out of Cloudflare application code.
 
-[Authentication](../src/edge/auth.ts) uses email and password. [Account functions](../scripts/edge/account.sql) use bcrypt, preserve existing account IDs and store digests of new session tokens. The browser uses a secure, HTTP-only, host-scoped SameSite cookie. State changes require the matching origin. Session reads and preferences bypass public caches. Earlier sign-in cookies do not transfer. Existing users sign in again.
+[Authentication](../src/edge/auth.ts) supports email and password and optional [Google sign-in](../src/edge/google.ts). Both methods use the same [account functions](../scripts/edge/account.sql) and 30-day sessions. PostgreSQL stores bcrypt password hashes and digests of session tokens. The browser uses a secure, HTTP-only, host-scoped SameSite cookie. Account POST and DELETE requests require a matching origin. Session reads and preferences bypass public caches.
+
+The Worker starts Google’s authorization code flow with PKCE. A ten-minute HTTP-only cookie holds the verifier, state, nonce and internal return path. The Worker checks the callback state, verifies the signed ID token and requires a verified email. A Google identity is keyed by its stable subject in the existing `Account` table. The Worker discards Google tokens. A matching email cannot sign someone into an unlinked account. Connecting Google requires an explicit request from the same signed-in session and a matching email.
 
 Supabase retains application and account data. The cache contains only public match information. The [directory cache](../src/edge/catalogue.ts) revalidates the published data with PostgreSQL on each read. A database failure cannot authorise serving a stale edition. See [performance](performance.md) for measurements and limits.
 

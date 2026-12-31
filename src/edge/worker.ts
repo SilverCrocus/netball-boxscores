@@ -1,6 +1,7 @@
 import { eventCalendar } from '../lib/sport/game';
 import { ask } from './ask';
 import { accountRoute } from './auth';
+import { googleEnabled } from './google';
 import { type Background, type Bindings, HttpError, json, requireMethod } from './runtime';
 import { Sports } from './store';
 import { page } from './web';
@@ -43,12 +44,17 @@ function publicMatch(d: Directory, m: Fixture) {
 }
 async function readiness(api: Sports) {
   const before = Date.now();
-  const { db, analytics, account } = await api.query<{ db: boolean; analytics: boolean; account: boolean }>(`
+  const { db, analytics, account } = await api.query<{ db: boolean; analytics: boolean; account: boolean }>(
+    `
     select json_build_object(
       'db',json_array_length(centrepass_web.directory()->'matches')>0,
       'analytics',json_array_length(centrepass_web.lines(null))>0,
       'account',centrepass_web.account('') is null
-        and has_function_privilege(current_user,'centrepass_web.take_inference()','EXECUTE')) as result`);
+        and has_function_privilege(current_user,'centrepass_web.take_inference()','EXECUTE')
+        and (not $1::boolean or coalesce(has_function_privilege(current_user,
+          to_regprocedure('centrepass_web.google_login(text,text,text,boolean)'), 'EXECUTE'),false))) as result`,
+    [googleEnabled(api)],
+  );
   const ready = db && analytics && account;
   return json(
     {
@@ -348,6 +354,7 @@ const handler = {
           : value,
       );
     }
+    if (api.url.pathname === '/api/auth/callback/google') headers.set('Referrer-Policy', 'no-referrer');
     return new Response(request.method === 'HEAD' ? null : response.body, {
       status: response.status,
       headers,

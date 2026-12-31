@@ -57,9 +57,18 @@ Use `npx playwright install chromium` once or set `CP_BROWSER_CHANNEL=chrome` fo
 
 ## Database access
 
-[provision.ts](../../scripts/edge/provision.ts) installs private views, seven callable functions, and two small service tables. It verifies the approved Supabase project and refuses mismatched role ownership or direct table privileges. It does not replace the Prisma migration chain. Keep the login's random secret inside Hyperdrive and authorised secret storage.
+[provision.ts](../../scripts/edge/provision.ts) installs private views, eight callable functions, and two small service tables. It verifies the approved Supabase project and refuses mismatched role ownership or direct table privileges. It does not replace the Prisma migration chain. Keep the login's random secret inside Hyperdrive and authorised secret storage.
 
 For a database contract change, use the existing production target guard in a trusted shell. Supply `DATABASE_ENVIRONMENT=production`, the approved `EXPECTED_PRODUCTION_PROJECT_REF`, the distinct `REJECTED_PREVIEW_PROJECT_REF` and the guarded database URLs from secure storage. The owner connection needs trusted CA certificates. Initial installation also requires a distinct random `CENTREPASS_EDGE_PASSWORD`. Run `npm run edge:provision -- --production --check` first. It rolls back its transaction. After reviewing the checks for the intended change, use `npm run edge:provision -- --production --apply`. Never use a production owner URL as a Worker binding. Subsequent provisioning preserves the login password. Rotating a credential requires a coordinated Hyperdrive update and a readiness check.
+
+## Google sign-in
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure the audience and branding for CentrePass and create a **Web application** client. Register `https://www.centrepass.io/api/auth/callback/google` as an authorized redirect URI. Use a separate client for [local development](../../README.md#start-a-local-worker). The Worker requests only `openid email`. See [Google’s OpenID Connect guide](https://developers.google.com/identity/openid-connect/openid-connect).
+2. Before deploying the Worker, follow [Database access](#database-access) to install `centrepass_web.google_login` and update the session functions. The existing `User`, `Account` and `Session` tables need no Prisma migration. Keep `centrepass_web.start_session` private.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) on `centrepass`. Keep both out of client builds and source control. Follow [Publish a release](#publish-a-release). The Worker shows the button only when both values are present on the canonical site or loopback. The readiness check then verifies access to the Google database function.
+4. Check **Continue with Google** on the sign-in and registration screens. Cancel once and confirm password sign-in still works. With a test account, start from a match and confirm that Google returns you to it. For existing accounts, sign in with a password, select **Connect Google** in **My CentrePass** and choose the same email. Check that saved items survive sign-out and the next Google sign-in.
+
+Removing Google access prevents users who signed up only with Google from signing in again. Keep the identity records when rotating credentials or rolling back a release.
 
 ## Match publication
 

@@ -194,8 +194,10 @@ export function About() {
         <h2>Privacy and reminders</h2>
         <p>
           You can browse and ask questions without an account. If you sign up, CentrePass stores your email,
-          optional name, password hash and saved selections in Supabase. A secure session cookie keeps you
-          signed in for up to 30 days. Sign out on shared devices.
+          optional name and saved selections in Supabase. For password sign-in, we store a password hash.
+          If you choose Google, we use your verified email and Google account ID. We don’t keep Google
+          access tokens. A secure session cookie keeps you signed in for up to 30 days. Sign out on shared
+          devices.
         </p>
         <p>
           Cloudflare serves the site and limits repeated requests. For unfamiliar questions, we replace

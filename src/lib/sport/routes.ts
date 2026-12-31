@@ -1,4 +1,5 @@
 import {
+  canonical,
   editionPath,
   editionTitle,
   playerClubs,
@@ -63,6 +64,18 @@ export interface View {
 export const teamUrl = (team: Team, e: Edition) => '/team/' + team.slug + '?edition=' + e.id;
 export const playerUrl = (p: Pick<Player, 'id' | 'edition'>) => '/player/' + p.id + '?edition=' + p.edition;
 export const matchUrl = (m: Pick<Fixture, 'id'>) => '/match/' + m.id;
+export function afterLogin(path: string | null) {
+  if (!path || !/^\/(?![\/\\])/.test(path) || /[\x00-\x1F]/.test(path)) return '/settings';
+  const url = new URL(path, canonical);
+  if (
+    url.origin !== canonical ||
+    /^\/(?:auth|api|admin)(?:\/|$)/.test(url.pathname) ||
+    url.pathname.startsWith('//')
+  )
+    return '/settings';
+  return url.pathname + url.search + url.hash;
+}
+
 export function landing(d: Directory, now = Date.now()) {
   const active = d.editions.filter(
     (e) =>

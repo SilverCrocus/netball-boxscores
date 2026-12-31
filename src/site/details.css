@@ -866,6 +866,37 @@
   display: grid;
   gap: 19px;
 }
+.google-button {
+  border-color: #747775;
+  color: #1f1f1f;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  gap: 12px;
+}
+.login .google-button {
+  min-height: 50px;
+  font-size: 16px;
+}
+.auth-divider,
+.google-settings,
+.google-settings .caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.auth-divider {
+  color: var(--muted);
+  font-size: 14px;
+  gap: 15px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  height: 1px;
+  background: var(--stroke);
+  flex: 1;
+}
 .login label {
   display: block;
   font-size: 15px;
@@ -902,7 +933,8 @@
   font-size: 17px;
   margin-top: 4px;
 }
-.login p[role='alert'] {
+.login p[role='alert'],
+.google-error {
   color: #a91634;
   font-size: 15px;
   font-weight: 630;

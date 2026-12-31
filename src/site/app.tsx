@@ -101,7 +101,15 @@ function Frame({ panel }: { panel: OpenPanel }) {
     </>
   );
 }
-export function App({ initial, path }: { initial: Directory; path: string }) {
+export function App({
+  initial,
+  path,
+  googleEnabled = false,
+}: {
+  initial: Directory;
+  path: string;
+  googleEnabled?: boolean;
+}) {
   const [d, setData] = useState(initial);
   const [locationPath, setPath] = useState(path);
   const [panel, open] = useState<OpenPanel>(null);
@@ -257,7 +265,7 @@ export function App({ initial, path }: { initial: Directory; path: string }) {
   }
   return (
     <SiteContext.Provider
-      value={{ d, v, e, url, club, person, link, go, open, user, ready, logIn, save, message }}
+      value={{ d, v, e, url, club, person, link, go, open, user, ready, googleEnabled, logIn, save, message }}
     >
       <div onClick={navigate}>
         <Frame panel={panel} />

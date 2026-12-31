@@ -16,6 +16,8 @@ export interface Bindings {
   AI?: {
     run(model: string, data: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<unknown>;
   };
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   OPENAI_API_KEY?: string;
   RELEASE: string;
 }

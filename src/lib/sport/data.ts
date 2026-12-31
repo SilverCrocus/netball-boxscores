@@ -107,6 +107,7 @@ export type Directory = {
   standings: Standing[];
 };
 export type Account = {
+  googleLinked: boolean;
   id: string;
   email: string;
   name: string | null;

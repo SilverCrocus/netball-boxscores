@@ -27,6 +27,8 @@ export default defineConfig({
       PUBLIC_MATCHES: bindings.kv({ id: '97502968a68848b3b5105565b2f02e10' }),
       DB: bindings.hyperdrive({ id: '76443912803b4ade8f9e7471cd240596', dev: { connectionString: local } }),
       AUTH_LIMIT: bindings.rateLimit({ namespace: '491701', simple: { limit: 5, period: 60 } }),
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
       QUERY_LIMIT: bindings.rateLimit({ namespace: '491702', simple: { limit: 30, period: 60 } }),
       AI_LIMIT: bindings.rateLimit({ namespace: '491703', simple: { limit: 3, period: 60 } }),
       AI: bindings.ai(),
