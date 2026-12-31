@@ -48,6 +48,8 @@
     "impact:rotations": "tsx scripts/research/impact/fetch-rotations.ts",
     "impact:labels": "tsx scripts/research/impact/fetch-labels.ts",
     "impact:evidence": "tsx scripts/research/impact/run.ts",
+    "impact:grades": "tsx scripts/research/grades/fit-study.ts && tsx scripts/research/grades/joint.ts && tsx scripts/research/grades/run.ts",
+    "impact:grades:verify": "python3 scripts/research/grades/verify.py",
     "results:refresh": "tsx scripts/edge/refresh-results.ts",
     "results:uk": "tsx scripts/edge/refresh-super-league.ts",
     "profile:d1": "tsx scripts/edge/d1-profile.ts",

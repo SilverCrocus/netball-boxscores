@@ -74,3 +74,4 @@ next-env.d.ts
 /.artifacts/impact-study/
 /.artifacts/impact-evidence/
 /.artifacts/anz-rotations/
+/.artifacts/impact-grades/

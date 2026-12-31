@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>CentrePass • Impact evidence</title>
+    <style>
+      :root {
+        --ink: #101f36;
+        --muted: #506078;
+        --line: #dce3ec;
+        --bg: #f1f4f8;
+        --mint: #c2fa65;
+        --blue: #194db5;
+        font:
+          15px/1.48 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        background: var(--bg);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      main,
+      header > div,
+      footer {
+        max-width: 1120px;
+        margin: auto;
+        padding-inline: 26px;
+      }
+      header {
+        background: #0d1c32;
+        color: #fff;
+      }
+      header > div {
+        padding-block: 20px 30px;
+      }
+      .brand,
+      .flex,
+      .filters,
+      .modes,
+      .pages {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font-weight: 780;
+        font-size: 19px;
+        letter-spacing: -0.05em;
+        gap: 9px;
+      }
+      .brand svg {
+        color: var(--mint);
+      }
+      .label {
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        font-weight: 720;
+      }
+      .brand span {
+        margin-left: auto;
+        color: var(--mint);
+      }
+      h1,
+      h2,
+      h3 {
+        letter-spacing: -0.04em;
+        line-height: 1.13;
+      }
+      h1 {
+        font-size: clamp(28px, 4.3vw, 46px);
+        margin: 29px 0 9px;
+      }
+      h2 {
+        font-size: 25px;
+      }
+      h3 {
+        font-size: 18px;
+        margin: 20px 0 8px;
+      }
+      header p {
+        color: #deebff;
+        max-width: 795px;
+        line-height: 1.55;
+        font-size: 16px;
+      }
+      main {
+        padding-block: 21px 0;
+      }
+      .card {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        margin-bottom: 18px;
+        padding: 19px 22px;
+      }
+      small,
+      .hint,
+      footer {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .hint {
+        margin-top: 7px;
+      }
+      small {
+        display: block;
+        font-weight: 450;
+      }
+      .callout {
+        background: #edf3ff;
+        color: #173967;
+        padding: 12px 14px;
+        border-radius: 10px;
+        margin-top: 12px;
+      }
+      summary,
+      button,
+      select {
+        cursor: pointer;
+      }
+      summary {
+        font-weight: 670;
+      }
+      summary::marker {
+        color: var(--blue);
+      }
+      details[open] summary {
+        margin-bottom: 12px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        min-height: 40px;
+        border: 1px solid #bcc9da;
+        background: white;
+        padding: 7px 12px;
+        border-radius: 9px;
+      }
+      button {
+        font-weight: 600;
+      }
+      button:hover:not(:disabled) {
+        background: #eff4ff;
+      }
+      button:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #5085e7;
+        outline-offset: 2px;
+      }
+      button[aria-pressed='true'],
+      button[aria-pressed='true']:hover:not(:disabled) {
+        color: white;
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+      .modes {
+        margin-top: 16px;
+        gap: 6px;
+      }
+      .modes button {
+        font-size: 14px;
+      }
+      .filters {
+        margin-block: 12px 16px;
+        gap: 8px;
+      }
+      .filters input {
+        flex: 2;
+        min-width: 165px;
+      }
+      .filters select {
+        min-width: 100px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        line-height: 1.35;
+      }
+      th,
+      td {
+        padding: 11px 8px;
+        text-align: right;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        font-size: 12px;
+        font-weight: 610;
+        color: var(--muted);
+        background: #f4f7fa;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      td:first-child {
+        font-weight: 590;
+      }
+      th:first-child {
+        border-radius: 7px 0 0 0;
+      }
+      th:last-child {
+        border-radius: 0 7px 0 0;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      tbody tr:hover {
+        background: #f8faff;
+      }
+      .action {
+        border: 0;
+        background: none;
+        padding: 0;
+        min-height: 0;
+        text-align: left;
+        color: var(--blue);
+        font-size: 15px;
+      }
+      .action:hover:not(:disabled) {
+        text-decoration: underline;
+        background: none;
+      }
+      .num {
+        white-space: nowrap;
+      }
+      .grade {
+        display: inline-grid;
+        place-items: center;
+        min-width: 27px;
+        min-height: 27px;
+        border-radius: 7px;
+        padding-inline: 5px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+        background: #e8edf4;
+      }
+      .grade.A {
+        background: #d3f2dc;
+        color: #165536;
+      }
+      .grade.B {
+        background: #e0ebff;
+        color: #124193;
+      }
+      .grade.C {
+        background: #feecd3;
+        color: #804216;
+      }
+      .pages {
+        border-top: 1px solid var(--line);
+        padding-top: 13px;
+        font-size: 14px;
+        gap: 8px;
+      }
+      .pages span {
+        margin-right: auto;
+      }
+      #guide {
+        margin-top: 13px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #guide p + p {
+        margin-top: 8px;
+      }
+      .wrap {
+        overflow: auto;
+      }
+      .flex {
+        justify-content: space-between;
+      }
+      dialog {
+        border: none;
+        border-radius: 18px;
+        color: inherit;
+        width: min(610px, 96vw);
+        max-width: none;
+        max-height: 91dvh;
+        padding: 0;
+      }
+      dialog::backdrop {
+        background: #0713299c;
+      }
+      .dialog-top {
+        position: sticky;
+        top: 0;
+        background: var(--ink);
+        color: white;
+        padding: 17px 21px;
+        gap: 10px;
+        flex-wrap: nowrap;
+      }
+      .dialog-top small {
+        color: #d1dbed;
+      }
+      .dialog-top button {
+        background: #203653;
+        border-color: #405776;
+        font-size: 14px;
+        color: white;
+      }
+      .dialog-top button:hover:not(:disabled) {
+        background: #375077;
+      }
+      #body {
+        padding: 18px 22px 24px;
+      }
+      #body h3 {
+        margin-top: 18px;
+      }
+      #body p {
+        font-size: 14px;
+      }
+      #body p + p {
+        margin-top: 7px;
+      }
+      #body td,
+      #body th {
+        padding: 9px 5px;
+      }
+      #body table {
+        font-size: 13px;
+      }
+      footer {
+        padding-block: 0 32px;
+      }
+      footer p + p {
+        margin-top: 6px;
+      }
+      @media (max-width: 810px) {
+        .end-col {
+          display: none;
+        }
+        main,
+        header > div,
+        footer {
+          padding-inline: 14px;
+        }
+        .card {
+          padding: 16px 13px;
+        }
+        .hint {
+          max-width: 95%;
+        }
+      }
+      @media (max-width: 610px) {
+        .desk {
+          display: none;
+        }
+        .brand {
+          font-size: 17px;
+        }
+        .brand span {
+          font-size: 10px;
+        }
+        header > div {
+          padding-block: 15px 21px;
+        }
+        h1 {
+          margin-top: 20px;
+        }
+        header p {
+          font-size: 14px;
+        }
+        .card {
+          padding: 15px 11px;
+        }
+        .modes button {
+          padding-inline: 9px;
+          flex: auto;
+          min-height: 44px;
+        }
+        .filters input {
+          min-width: 100%;
+        }
+        .filters select {
+          flex: auto;
+          width: 37%;
+          font-size: 16px;
+        }
+        .filters input,
+        button {
+          font-size: 16px;
+        }
+        td,
+        th {
+          padding-inline: 4px;
+          font-size: 13px;
+        }
+        .action {
+          font-size: 14px;
+          min-height: 28px;
+        }
+        small,
+        th {
+          font-size: 12px;
+        }
+        td small {
+          max-width: 175px;
+        }
+        .dialog-top,
+        #body {
+          padding: 14px;
+        }
+        h2 {
+          font-size: 21px;
+        }
+        .pages span {
+          width: 100%;
+        }
+        .pages button {
+          flex: 1;
+        }
+        .wrap table {
+          min-width: 425px;
+        }
+      }
+      @media (max-width: 400px) {
+        .compact {
+          display: none;
+        }
+        .brand {
+          gap: 6px;
+        }
+        .brand span {
+          letter-spacing: 0.05em;
+        }
+        .dialog-top button {
+          padding: 6px 8px;
+        }
+        main,
+        header > div,
+        footer {
+          padding-inline: 9px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="brand">
+          <svg
+            aria-hidden="true"
+            width="29"
+            height="29"
+            viewBox="0 0 32 32"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+          >
+            <circle cx="16" cy="16" r="13" />
+            <path d="M4 11h24M4 21h24" />
+            <circle cx="16" cy="16" r="2.3" fill="currentColor" stroke="none" /></svg
+          >CentrePass <span class="label">SSN 2020–26 · Research</span>
+        </div>
+        <h1>Who would the team miss?</h1>
+        <p id="intro"></p>
+      </div>
+    </header>
+    <main>
+      <details class="card">
+        <summary>How well did the forecasts work?</summary>
+        <p id="test-intro"></p>
+        <div class="wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Forecast</th>
+                <th>Mean error</th>
+                <th>Change vs clubs</th>
+                <th>95% range of change</th>
+              </tr>
+            </thead>
+            <tbody id="models"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="shuffle"></p>
+        <p class="hint" id="minutes"></p>
+        <p class="hint">
+          These seasons had already been examined. The main comparison needs a 0.25-point gain, a clear
+          advantage over club and player benchmarks, and confirmation in a new season. No individual Impact
+          score has been cleared for publication.
+        </p>
+      </details>
+      <section class="card">
+        <h2>Player evidence</h2>
+        <p class="hint">
+          A positive estimate is the modelled drop in regulation scoring margin without the player at her
+          usual workload. Select a name for the rotation, uncertainty and checks.
+        </p>
+        <div class="modes" aria-label="Cases" role="group">
+          <button data-scope="focus" aria-pressed="true" id="focus"></button>
+          <button data-scope="signals" aria-pressed="false" id="signals"></button>
+          <button data-scope="coverage" aria-pressed="false">A and B coverage</button>
+          <button data-scope="all" aria-pressed="false" id="all"></button>
+        </div>
+        <div class="filters">
+          <input
+            type="search"
+            id="search"
+            aria-label="Find a player, club or bib"
+            placeholder="Player, club or bib"
+          />
+          <select id="year" aria-label="Season">
+            <option value="">All seasons</option>
+          </select>
+          <select id="grade" aria-label="Coverage">
+            <option value="">All grades</option>
+            <option>A</option>
+            <option>B</option>
+            <option>C</option>
+            <option>D</option>
+            <option value="outside">Outside</option>
+          </select>
+        </div>
+        <p class="hint" id="scope-help"></p>
+        <table aria-label="Player seasons" style="margin-top: 12px">
+          <thead>
+            <tr>
+              <th>Player &amp; club</th>
+              <th>Grade</th>
+              <th class="compact">Paired</th>
+              <th class="desk">Bench ≤5</th>
+              <th class="desk">Previous</th>
+              <th>Revised</th>
+              <th class="end-col">95% range</th>
+              <th class="end-col">Checks</th>
+            </tr>
+          </thead>
+          <tbody id="players"></tbody>
+        </table>
+        <div class="pages">
+          <span id="count" aria-live="polite"></span><button id="prev">Previous</button
+          ><button id="next">Next</button>
+        </div>
+        <details id="guide">
+          <summary>Read the grades and estimates</summary>
+          <p>
+            <b>A · Stronger coverage.</b> All time assigned. The proposed mix stays separable with any one
+            match removed, both in regulation and within five points. At least three games include close time
+            on and off, at least 15 close minutes off, and previously used lineups cover half the workload.
+          </p>
+          <p>
+            <b>B · Usable with limits.</b> At least two games with both states within five and a stable
+            comparison covering at least 90% of the workload. This can be a mix or individual pairs. Missing
+            minutes remain uncertain.
+          </p>
+          <p>
+            <b>C · Limited.</b> Some pairs survive or a proposed mix can be separated but is fragile or
+            incomplete. <b>D · Too little overlap.</b> Neither a separable mix nor a stable individual
+            pairing. <b>Outside.</b> Fewer than three appearances or under half the verified season time.
+          </p>
+          <p>
+            Paired is the share of normal minutes we can compare with a specific backup even after dropping
+            any one game. Bench ≤5 is total time off within five points, in minutes and seconds. The grades
+            measure comparison data. They say nothing about how good a player is.
+          </p>
+          <p>
+            Previous and revised are experimental estimates for the <em>entire</em> workload. The revision
+            gives different weight to event statistics for earlier and hypothetical lineups. A previous lineup
+            can cover proposed minutes without the player ever missing an entire game. Players with no
+            recorded time off can be pushed close to zero by this method. We withhold both values here in
+            those cases.
+          </p>
+          <p>
+            Ranges vary the model and matches in 2,000 refits. The separate joint check tests the 30 selected
+            cases together in 5,000 additional draws. Neither test corrects for every source of selection
+            bias.
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Based on verified Suncorp Super Netball regulation clocks, results, Net Points and substitutions. Each
+        row covers one player at one club in one regular season.
+      </p>
+      <p>
+        Private analysis · CentrePass Performance is unchanged. This review contains no published Impact
+        ratings.
+      </p>
+    </footer>
+    <dialog id="review" aria-labelledby="person">
+      <div class="flex dialog-top">
+        <div>
+          <h2 id="person"></h2>
+          <small id="team"></small>
+        </div>
+        <button id="close">Close</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <script type="application/json" id="data">
+      __PAYLOAD__
+    </script>
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id),
+        data = JSON.parse($('data').textContent),
+        rows = data.rows,
+        v = data.validation,
+        main = v.test;
+      const escape = (value) =>
+        String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      const num = (n, d = 2) =>
+        n == null
+          ? '—'
+          : Math.abs(n) < 0.5 * 10 ** -d
+            ? (0).toFixed(d)
+            : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(d);
+      const band = (r, d = 2) => (r ? num(r[0], d) + ' to ' + num(r[1], d) : '—');
+      const pct = (f) =>
+        f == null
+          ? '—'
+          : f > 0 && f < 0.0005
+            ? '<0.1%'
+            : f > 0.9995 && f < 1 - 1e-8
+              ? '>99.9%'
+              : (100 * f).toFixed(1) + '%';
+      const clock = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+      const minutes = (n) => (n > 0 && n < 0.05 ? '&lt;0.1' : n.toFixed(1));
+      const name = (r, id) =>
+        rows.find((x) => x.year === r.year && x.club === r.club && x.id === id)?.name || String(id);
+      const badge = (r) =>
+        '<span class="grade ' + r.grade + '">' + (r.grade === 'outside' ? 'Out' : r.grade) + '</span>';
+      const count = (fn) => rows.filter(fn).length;
+      const groups = {
+        focus: (r) => r.focus,
+        signals: (r) => r.focus && r.rules.interval,
+        coverage: (r) => r.grade === 'A' || r.grade === 'B',
+        all: () => true,
+      };
+      const scopes = {
+        focus:
+          'We can compare each player with her named backups even after removing any single match. Some minutes still have no named backup.',
+        signals:
+          'The middle 95% of estimates stay on one side of zero. Every range includes zero when all 30 are checked together.',
+        coverage:
+          'These cases have stable comparisons for at least 90% of normal time. The point estimates can still be wrong.',
+        all: 'Outside means the regular-player rule was not met. A dash means no estimate is shown. The grade describes the data.',
+      };
+      const rank = (r) => (r.clear ? 0 : r.rules.interval ? 1 : 2);
+      let scope = 'focus',
+        start = 0;
+      const size = 10;
+      $('intro').textContent =
+        'How much of the replacement plan can we check? ' +
+        count(groups.coverage) +
+        ' of ' +
+        count((r) => r.facts.regular) +
+        ' regular player-seasons have A or B coverage. The forecasts still can’t reliably distinguish individual scoring impact.';
+      $('focus').textContent = 'Original ' + count(groups.focus);
+      $('signals').textContent = 'Clear of zero · ' + count(groups.signals);
+      $('all').textContent = 'All ' + rows.length;
+      $('test-intro').textContent =
+        'One regular was missing in each of ' +
+        main.games +
+        ' matches across 2023–26. The model used earlier rounds and the identities of the missing players. Lower average absolute error is better.';
+      $('models').innerHTML = Object.entries({
+        clubs: 'Clubs only',
+        current: 'Previous formula',
+        split: 'Revised formula',
+        samePricePlayer: 'Same prices, player only',
+        first: 'Earlier workload model',
+        anchor: 'Player value preserved',
+      })
+        .map(([k, title]) => {
+          const m = main.models[k],
+            d = m.versusClubs;
+          return (
+            '<tr><td>' +
+            title +
+            '</td><td>' +
+            m.mae.toFixed(3) +
+            '</td><td>' +
+            (k === 'clubs' ? '—' : num(d.change, 3)) +
+            '</td><td>' +
+            (k === 'clubs' ? '—' : band(d.range, 3)) +
+            '</td></tr>'
+          );
+        })
+        .join('');
+      $('shuffle').textContent =
+        'Across ' +
+        v.sameWorkload.draws.toLocaleString('en-AU') +
+        ' shuffles of hourly value within each season, ' +
+        v.sameWorkload.asGood.toLocaleString('en-AU') +
+        ' did at least as well as the revised formula. The team and usual minutes stayed fixed. The error ranges resample complete rounds.';
+      for (const y of [...new Set(rows.map((r) => r.year))].sort((a, b) => b - a))
+        $('year').add(new Option(String(y), String(y)));
+      const rot = v.rotation?.AB;
+      if (rot)
+        $('minutes').textContent =
+          'The rotation forecast was more useful. In the ' +
+          rot.games +
+          ' absences with A or B coverage before the game, it misplaced ' +
+          rot.revised.toFixed(1) +
+          ' of 420 team minutes on average, versus ' +
+          rot.spare.toFixed(1) +
+          ' for a simple spare-capacity plan. It performed better in ' +
+          rot.wins +
+          ' of those matches.';
+      const eligible = (r) => r.facts.regular && r.off > 0;
+      function render() {
+        const q = $('search').value.trim().toLowerCase(),
+          year = $('year').value,
+          grade = $('grade').value;
+        const list = rows
+          .map((r, i) => ({ r, i }))
+          .filter(
+            ({ r }) =>
+              groups[scope](r) &&
+              (!year || r.year === Number(year)) &&
+              (!grade || r.grade === grade) &&
+              [r.name, r.team, r.role].some((x) => x.toLowerCase().includes(q)),
+          );
+        list.sort(
+          ({ r: a }, { r: b }) =>
+            (scope === 'focus' || scope === 'signals' ? rank(a) - rank(b) : 0) ||
+            b.year - a.year ||
+            a.name.localeCompare(b.name),
+        );
+        $('scope-help').textContent = scopes[scope];
+        $('players').innerHTML =
+          list
+            .slice(start, start + size)
+            .map(({ r, i }) => {
+              const visible = eligible(r);
+              return (
+                '<tr><td><button class="action" data-player="' +
+                i +
+                '">' +
+                escape(r.name) +
+                ' · ' +
+                r.year +
+                '</button><small>' +
+                escape(r.team) +
+                ' · ' +
+                escape(r.role) +
+                '</small></td><td>' +
+                badge(r) +
+                '</td><td class="compact">' +
+                escape(pct(r.peer?.fraction)) +
+                '</td><td class="desk">' +
+                clock(r.facts.closeSeconds) +
+                '</td><td class="desk num">' +
+                (visible ? num(r.current.estimate) : '—') +
+                '</td><td class="num"><b>' +
+                (visible ? num(r.split.estimate) : '—') +
+                '</b></td><td class="end-col num">' +
+                (visible ? band(r.split.range) : '—') +
+                '</td><td class="end-col">' +
+                (r.clear
+                  ? 'Passed individually'
+                  : !r.facts.regular
+                    ? 'Outside'
+                    : !r.off
+                      ? 'Never off'
+                      : r.rules.interval
+                        ? 'Limited'
+                        : 'Includes zero') +
+                '</td></tr>'
+              );
+            })
+            .join('') || '<tr><td colspan="8">No matches for these filters.</td></tr>';
+        $('count').textContent = list.length
+          ? String(start + 1) +
+            '–' +
+            Math.min(start + size, list.length) +
+            ' of ' +
+            list.length +
+            ' player-seasons'
+          : 'No matching player-seasons';
+        $('prev').disabled = !start;
+        $('next').disabled = start + size >= list.length;
+      }
+      function reset() {
+        start = 0;
+        render();
+      }
+      document.querySelectorAll('[data-scope]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            scope = b.dataset.scope;
+            document
+              .querySelectorAll('[data-scope]')
+              .forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
+            for (const id of ['search', 'year', 'grade']) $(id).value = '';
+            reset();
+          }),
+      );
+      $('search').oninput = reset;
+      $('year').onchange = reset;
+      $('grade').onchange = reset;
+      $('prev').onclick = () => {
+        start = Math.max(0, start - size);
+        render();
+      };
+      $('next').onclick = () => {
+        start += size;
+        render();
+      };
+      const why = {
+        outside_cohort: 'Below the regular-player threshold.',
+        not_separable:
+          'We cannot isolate the full mix from other lineup changes in both regulation and close play.',
+        depends_on_one_game: 'One match can determine whether the mix is separable.',
+        unassigned_minutes: 'Some minutes have no named backup.',
+        under_three_switch_games: 'Fewer than three games with close time both on and off.',
+        under_fifteen_close_minutes: 'Under 15 minutes off within five points.',
+        under_half_seen: 'Previously used lineups cover less than half the workload.',
+      };
+      function show(r) {
+        $('person').textContent = r.name + ' · ' + r.year;
+        $('team').textContent =
+          r.team + ' · ' + r.role + ' · ' + r.games + ' of ' + r.verified + ' verified games';
+        const f = r.facts,
+          s = r.split;
+        let html =
+          badge(r) +
+          ' <b>' +
+          {
+            A: 'Stronger coverage',
+            B: 'Usable with limits',
+            C: 'Limited coverage',
+            D: 'Too little overlap',
+            outside: 'Outside the regular group',
+          }[r.grade] +
+          '</b>';
+        html +=
+          '<p class="hint">' +
+          (r.shortfalls.length
+            ? r.shortfalls.map((k) => why[k]).join(' ')
+            : 'The full mix survives every match deletion, with enough close time and previously used lineups.') +
+          '</p>';
+        if (f.regular && !r.off)
+          html +=
+            '<p class="callout">Every verified regulation second was on court. The revision would remove the player’s event contribution. A near-zero estimate here would be misleading.</p>';
+        if (eligible(r)) {
+          if (r.year <= 2022)
+            html +=
+              '<p class="hint">This season helped set the model weights. Its estimate is retrospective.</p>';
+          if (r.joint?.excluded)
+            html +=
+              '<p class="hint">Leaving this season out of calibration gave ' +
+              num(r.joint.excluded.estimate) +
+              ' with a range of ' +
+              band(r.joint.excluded.range) +
+              '.</p>';
+          if (!f.closeSeconds)
+            html +=
+              '<p class="callout">No off-court time within five points. The estimate depends on other game situations and assumptions about the rotation.</p>';
+          html +=
+            '<h3>Expected margin lost per game</h3><table><thead><tr><th>Formula</th><th>Estimate</th><th>95% range</th></tr></thead><tbody><tr><td>Previous</td><td>' +
+            num(r.current.estimate) +
+            '</td><td>' +
+            band(r.current.range) +
+            '</td></tr><tr><td>Revised</td><td><b>' +
+            num(s.estimate) +
+            '</b></td><td>' +
+            band(s.range) +
+            '</td></tr></tbody></table>';
+          const issues = [];
+          if (!r.rules.named) issues.push('unassigned minutes');
+          if (!r.rules.identified) issues.push('a fragile or inseparable replacement mix');
+          if (!r.rules.draws) issues.push('missing refits');
+          if (!r.rules.interval) issues.push('a range that touches or crosses zero');
+          if (!r.rules.omission) issues.push('a change of sign or missing fit after dropping a game');
+          if (!r.rules.history) issues.push('dependence on previous seasons');
+          if (!r.rules.unshrunk) issues.push('no consistent independent lineup direction');
+          html +=
+            '<p class="callout">' +
+            (r.clear
+              ? 'Passed the individual checks. League-wide prediction remains unproven.'
+              : 'Reasons for caution include ' + issues.join(', ') + '.') +
+            '</p>';
+          html +=
+            '<p class="hint">Of ' +
+            r.requested.toLocaleString('en-AU') +
+            ' resamples, ' +
+            s.usable.toLocaleString('en-AU') +
+            ' yielded estimates. Removing one game at a time gave ' +
+            band(s.omissions) +
+            '. Excluding earlier player history gave ' +
+            num(s.withoutHistory) +
+            '.</p>';
+          if (r.joint)
+            html +=
+              '<p class="hint">The joint 95% range across the original group is ' +
+              band(r.joint.split.joint) +
+              '. A range including zero leaves both directions plausible.</p>';
+          html +=
+            '<p class="hint">The revised player term is ' +
+            num(s.own) +
+            ' points. Subtract the projected bench term of ' +
+            num(s.bench) +
+            ' and unnamed reserve term of ' +
+            num(s.reference) +
+            '. Components are rounded. Full estimates depend on assumptions about all replacements.</p>';
+        }
+        html +=
+          '<h3>Time and context</h3><p>' +
+          clock(r.off) +
+          ' off court in total, including ' +
+          clock(f.closeSeconds) +
+          ' within five points (minutes and seconds). ' +
+          f.switches +
+          ' games included close time both on and off.</p>';
+        html +=
+          '<p class="hint">' +
+          r.swaps.close +
+          ' close, single-bib changes with a named backup during a quarter. ' +
+          r.swaps.clean +
+          ' allowed two minutes on both sides without crossing the Super Shot boundary.</p>';
+        if (r.peer) {
+          html +=
+            '<h3>Who covers ' +
+            minutes(r.minutes) +
+            ' minutes?</h3><p>Previously used lineups cover ' +
+            minutes(r.seen) +
+            ' minutes. Another ' +
+            minutes(r.inferred) +
+            ' are inferred and ' +
+            minutes(r.unassigned) +
+            ' are unassigned.</p>';
+          if (r.peer.pairs.length)
+            html +=
+              '<table><thead><tr><th>Replacement</th><th>Minutes</th><th>Paired</th></tr></thead><tbody>' +
+              r.peer.pairs
+                .map(
+                  (q) =>
+                    '<tr><td>' +
+                    escape(name(r, q.id)) +
+                    '</td><td>' +
+                    minutes(q.demand * 60) +
+                    '</td><td>' +
+                    (q.stable ? 'Yes' : 'No') +
+                    '</td></tr>',
+                )
+                .join('') +
+              '</tbody></table>';
+          html +=
+            '<p class="hint">' +
+            escape(pct(r.peer.fraction)) +
+            ' of normal minutes have a stable comparison with a named reserve. This includes inferred rotations. ' +
+            (r.peer.portion == null
+              ? 'No partial score is available.'
+              : 'The effect for that portion alone is ' +
+                num(r.peer.portion) +
+                ' points. Remaining minutes are left open.') +
+            '</p>';
+        }
+        $('body').innerHTML = html;
+        $('review').showModal();
+        $('review').scrollTop = 0;
+      }
+      $('players').onclick = (e) => {
+        const b = e.target.closest('[data-player]');
+        if (b) show(rows[Number(b.dataset.player)]);
+      };
+      $('close').onclick = () => $('review').close();
+      render();
+    </script>
+  </body>
+</html>

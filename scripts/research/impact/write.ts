@@ -13,14 +13,14 @@ const output = '.artifacts/impact-evidence';
 function save(file: string, rows: string) {
   writeFileSync(join(output, file), rows, { mode: 0o600 });
 }
-function stringify(value: unknown) {
+export function stringify(value: unknown) {
   return JSON.stringify(value, (_, x) => {
     if (typeof x === 'number') assert(Number.isFinite(x), 'Cannot export missing or infinite values');
     return x;
   });
 }
-function csv(name: string, rows: Record<string, unknown>[]) {
-  if (rows.length === 0) return;
+export function asCsv(rows: Record<string, unknown>[]) {
+  if (rows.length === 0) return '';
   const columns = Object.keys(rows[0]);
   function cell(n: unknown) {
     if (n == null) return '';
@@ -35,13 +35,16 @@ function csv(name: string, rows: Record<string, unknown>[]) {
       .replaceAll('"', '""');
     return '"' + value + '"';
   }
-  save(
-    name + '.csv',
-    [columns.join(','), ...rows.map((row) => columns.map((c) => cell(row[c])).join(','))].join('\n') + '\n',
+  return (
+    [columns.join(','), ...rows.map((row) => columns.map((c) => cell(row[c])).join(','))].join('\n') + '\n'
   );
 }
 
-function labels() {
+function csv(name: string, rows: Record<string, unknown>[]) {
+  if (rows.length) save(name + '.csv', asCsv(rows));
+}
+
+export function labels() {
   const file = join(historyDir, 'labels.json');
   const historical: Record<number, Record<number, [string, number, number]>> = existsSync(file)
     ? JSON.parse(readFileSync(file, 'utf8'))

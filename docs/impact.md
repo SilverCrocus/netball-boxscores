@@ -132,6 +132,76 @@ The 691 club and season records cover 212 distinct players in 2020–26. Of 401 
 
 In the 2026 regular season Latanya Wilson was off for 41:05 in 13 verified Adelaide games, including 40:53 while leading by at least 16. The remaining 12 seconds were at +6. No time was within five. Including finals adds 13 close seconds. Full regulation comparisons lose identification if match 129490502 is dropped, but this dependency disappears after omitting entrants projected under one minute. Jamie-Lee Price played every regulation second in 13 verified games. For both players the four 15-minute entries, starting bib and personal change log in the other fixture also indicate a full game. Those rejected team replays remain excluded.
 
-### Public boundary
+## Coverage and calibration review
+
+**Use the coverage breakdown to describe rotation evidence. Keep the scoring estimates private.** The 30 most structurally stable club-seasons represent 26 different players. Every named comparison survives removal of each fixture in turn. That test alone says nothing about how many points the player is worth.
+
+After the evidence run above, use the same archive and Node version. The independent check requires Python 3 and NumPy.
+
+```sh
+npm run impact:grades
+npm run impact:grades:verify
+npx vitest run src/edge/impact-grades.test.ts
+```
+
+The [study](../scripts/research/grades/run.ts) writes to `.artifacts/impact-grades/`. Open `CentrePass-Impact-review.html` offline. The two player exports (`30-cases.csv` and `all-seasons.csv`) have separate columns for checks, coverage and experimental points. The public score is always blank. The full CSV retains the mechanical outputs for regulars who never leave court so the failure can be audited. The review withholds those numbers. See `reserve-pairs.csv` for the 2,262 individual comparisons, `forecasts.csv` for pregame grades and predictions, and `midseason.csv` for the halfway check. The JSON files retain the full calculations. The [independent checker](../scripts/research/grades/verify.py) rebuilds the clocks from events, solves the linear models again and tests the comparison space using an eigendecomposition. It also checks paired errors, exports and both kinds of sensitivity range.
+
+### Coverage is a property of a comparison
+
+After each match is removed, try to separate the regular and each projected reserve in regulation and within five points. Sum [only the supported minutes](../scripts/research/grades/support.ts). Divide by the player's entire usual workload, including unassigned time. If 50 of 55 minutes are supported, the partial estimate covers 50 minutes. The remaining five carry no estimate. Support can include projected lineups. The direct share from previously used sevens is recorded separately.
+
+| Grade | Original 30 | All 691 | Rule |
+| --- | ---: | ---: | --- |
+| A | 14 | 14 | All minutes named, both exact tests survive deleting any game, at least three games with close minutes on and off, at least 15 close minutes off and half the workload in previously used lineups. |
+| B | 8 | 138 | At least two such games and a stable comparison for at least 90% of normal minutes, through the mix, the smaller mix or individual reserves. |
+| C | 8 | 148 | Some stable pair minutes or a separable mix in both settings, with weaker coverage or stability. |
+| D | 0 | 101 | No such mix and no individually supported reserve minutes. |
+| Outside | 0 | 290 | Fewer than three appearances or under half the available regulation time. |
+
+The [first version](../scripts/research/grades/coverage.ts) counted only the mix. It gave 22 A/B cases using the exact named mix, or 76 if dropping entrants under one projected minute was allowed. A follow-up checked each recipient separately, giving 152 A/B records for 86 players. The original 30 grades stayed the same. Requiring individual-pair coverage of 80%, 90%, 95%, 99% and 100% yields 192, 152, 111, 52 and 21 cases. Requiring 10 or 20 close minutes moves the A count to 15 or 13. These thresholds describe available data. They do not give confidence probabilities. The letters use no rating, sign or award. A and B cover 16 of 60 regulars in 2026. All five 2026 members of the original 30 are A and every one has a range that includes zero.
+
+The original 30 have overlapping limitations. Nine had unassigned minutes, 24 had an interval spanning zero, and 15 changed direction in the unpenalised fit when a match was removed. In 27 there was at least one close, within-quarter swap with a named reserve while all 13 other positions stayed fixed. Only 15 had a two-minute window on each side of such a change within a single scoring regime.
+
+### What happened later
+
+[Rebuild each grade](../scripts/research/grades/before.ts) before that round. Of the 51 single absences, just three had A/B under the first rule and nine under the wider rule. In those nine, the rotation model misplaced an average of 41.03 of 420 team minutes versus 58.60 with spare capacity. It improved all nine. The scores for those same games missed by 8.86 points using the supported portion alone versus 8.80 using clubs. The other 42 games had errors of 55.37 and 65.24 player-minutes for the two rotation plans.
+
+Across [404 midseason regulars](../scripts/research/grades/repeat.ts), 60 of 89 A/B and 123 of 315 C/D cases had at least two more games with time on and off while within five. For a simple comparison, 132 of 198 players with two prior such games had two more. A named reserve made a direct swap with the regular during a quarter with the margin within five at the change in 62 of 89 A/B cases. The A/B group averaged less playing time. The first rule gave 41 of 54, and the extra 35 contributed 19 successes. Those differences are descriptive. The grade is best understood as a record of available comparisons. It does not establish a scoring advantage.
+
+### Test of the point conversion
+
+The [primary candidate](../scripts/research/grades/prices.ts) keeps the earlier within-game scoreboard correction. It splits the remaining player-minus-replacement contribution into minutes covered by previously used sevens and the balance. It fits nonnegative conversions to the 59 development games, penalising each squared coefficient by the sum of squares of its own input. Rates were 0.22976 and 0. In 10,000 development-round draws the latter was zero 5,128 times. A zero here means this particular fit found no extra positive weight for those event differences. It does not mean the missing players are replaceable.
+
+| Forecast for the same 51 single absences | Mean absolute error | Change vs clubs | Paired 95% range |
+| --- | ---: | ---: | ---: |
+| Clubs | 8.424 | — | — |
+| Earlier workload model | 8.344 | −0.081 | −0.349 to +0.169 |
+| Previous replacement model | 8.587 | +0.163 | −0.306 to +0.608 |
+| Split conversion | 8.412 | −0.013 | −0.274 to +0.243 |
+| Same split prices, player alone | 8.274 | −0.150 | −0.408 to +0.122 |
+| Preserve the player's value and discount reserves | 8.579 | +0.154 | −0.249 to +0.528 |
+
+The primary candidate improved 27 of 51 forecasts. Its error changed by −0.176 versus the previous formula (−0.477 to +0.134) and +0.138 versus keeping only the player's own part (−0.055 to +0.340). The advantage over clubs came entirely from 2026. Dropping that season makes error 0.124 points worse. Shuffling the adjustment per hour among absences in the same season while keeping the affected team and time fixed did at least as well in 4,977 of 10,000 draws. This diagnostic is not a significance test. With multiple absences the revision missed by 7.327 vs 7.997 for clubs, but the earlier workload model missed by 6.917. A [two-minute substitution comparison](../scripts/research/grades/swaps.ts) called 67 of 145 non-tied changes correctly for the new player rates.
+
+A follow-up exposed a serious limitation. All 16 never-off regulars landed between −0.22 and +0.11 because no previously used seven excluded them. The split model matched 25 of the 70 historical award selections versus 36 for the previous model. A [further experiment](../scripts/research/grades/anchor.ts) kept the original player conversion and estimated reserve discounts constrained between zero and one, with projected cover weighted no more than observed cover. It gave observed reserves full weight and projected reserves 16.3% weight. It recovered 36 selections but worsened single-absence error. The awards check whether the model recognises highly rated players. They cannot establish what happens during an absence.
+
+### What survived the individual checks
+
+The same six of the 30 had a positive central 95% range in the previous and split formulas. All six stayed positive in the repeat run. The ranges below are the paired 2,000-draw sensitivity ranges under the split formula, in points per game at normal workload.
+
+| Player and season | Grade | Previous | Split | Range | Additional evidence |
+| --- | --- | ---: | ---: | ---: | --- |
+| Steph Fretwell 2024 | B | +4.82 | +1.82 | +0.21 to +4.94 | Passed the individual checks. Earlier sevens covered 31% of her workload. |
+| Jess Anstiss 2020 | B | +2.19 | +1.11 | +0.04 to +2.52 | Passed the individual checks. Only 9m 44s off in close play. A development season. |
+| Shimona Jok 2025 | B | +6.17 | +5.51 | +0.28 to +11.22 | Unpenalised sign depends on a match. No close one-for-one swap within a quarter. |
+| Helen Housby 2023 | C | +9.58 | +4.80 | +0.21 to +11.09 | Unpenalised sign changes and 25.5% of normal minutes have no named replacement. |
+| Liz Watson 2020 | A | +4.72 | +4.02 | +0.19 to +8.89 | Unpenalised estimate disagrees. The range includes zero when 2020 is excluded from calibration. |
+| Remi Kamo 2024 | C | +2.49 | +1.24 | +0.04 to +3.21 | Unpenalised sign changes and 42.6% of normal minutes have no named replacement. |
+
+The [joint sensitivity check](../scripts/research/grades/joint.ts) used 5,000 new draws, sharing conversion draws across seasons and resampled games within a season. For each draw take the largest absolute change among the 30, scaled by each estimate's resampled standard deviation. The 95th percentile was 4.07. Using this common multiplier gives −3.30 to +6.94 for Fretwell and −1.39 to +3.61 for Anstiss. All 30 include zero. These stress ranges condition on the selected group, keep prior seasons fixed and do not correct for the full model search. They establish neither causation nor zero value.
+
+The split calibration and initial grade thresholds were specified before scoring this candidate. Earlier tests had already used these seasons. Pair coverage, joint ranges, shuffles, split player-only pricing and the reserve discounts were follow-up analyses. The [forecast comparison](../scripts/research/grades/audit.ts) retains the 0.25-point hurdle, the paired error requirements and the need for an untouched season. A useful next test would record verified availability independently before kickoff and evaluate the fixed predictions as lineups change. Leave Impact, wins added and ladder effects unpublished.
+
+## Public boundary
 
 `npm run impact:clocks` derives only the 2025 and 2026 regular-season bench times, margin contexts and counts of games with both close on and off time. `npm run performance:validate` checks those facts against the published archive. [Search](../src/lib/sport/impact-evidence.ts) requires one player, the right club and the exact verified matches with scoring and on-court coverage. It falls back to the aggregate historical test if coverage changes. The private report, estimated rates, substitute names, raw game replays and resampling results are outside the public build.
